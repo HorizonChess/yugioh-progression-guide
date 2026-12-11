@@ -74,3 +74,51 @@ export function declarableCard(engine: Engine, opcodes: readonly (bigint | numbe
     for (const code of engine.codes()) if (declarable(engine, code, opcodes)) return code;
     return null;
 }
+
+/** What the bot knows of the rival's cards when it names one: never their hidden cards. */
+export interface KnownCards {
+    /** Cards it saw in the rival's hand (revealed to it), still there. */
+    inHand: readonly number[];
+    /** Cards the rival has shown this duel (DuelSession.shown), and those face up on their side now. */
+    shown: readonly number[];
+}
+
+/** When it knows nothing that fits: staples a rival of the early sets was most likely to play. */
+const STAPLES = [
+    12580477, // Raigeki
+    55144522, // Pot of Greed
+    83764718, // Monster Reborn
+    44095762, // Mirror Force
+    26202165, // Sangan
+    78010363, // Witch of the Black Forest
+    89631139, // Blue-Eyes White Dragon
+    77585513, // Jinzo
+    4206964, // Trap Hole
+];
+
+/**
+ * The card the bot names for "declare a card name" (Mind Crush, Prohibition, Question), by rule of
+ * thumb, always one the question's filter allows:
+ * 1. A card it saw in the rival's hand: Mind Crush hits it, Prohibition stops it being played.
+ * 2. A card the rival showed that they may have more of (fewer than 3 seen), the one seen most:
+ *    a card whose every copy is already used up can't be in their hand or Deck.
+ * 3. A staple of the early sets (`STAPLES`), then any card the filter allows.
+ * Cards are named by their original passcode: a card played as an older version, or an
+ * alternate artwork, is the same card to the engine.
+ */
+export function cardToName(engine: Engine, opcodes: readonly (bigint | number | string)[], known: KnownCards): number | null {
+    const base = (code: number) => engine.cardData(code)?.alias || code;
+    const tally = (codes: readonly number[]) => {
+        const n = new Map<number, number>();
+        for (const c of codes) if (c) n.set(base(c), (n.get(base(c)) ?? 0) + 1);
+        return n;
+    };
+    const hand = tally(known.inHand), shown = tally(known.shown);
+    const byCount = (n: Map<number, number>) => [...n.entries()].sort((a, b) => b[1] - a[1]).map(([code]) => code);
+    const preferred = [
+        ...byCount(hand),
+        ...byCount(shown).filter((code) => (shown.get(code) ?? 0) < 3),
+        ...STAPLES,
+    ];
+    return declarableCard(engine, opcodes, preferred);
+}
