@@ -94,7 +94,7 @@ export function connectLocalDuel(
     const onFailure = (event: ErrorEvent) => onError(event.message || "The duel engine failed to start");
     worker.addEventListener("message", onWorker);
     worker.addEventListener("error", onFailure);
-    send({ type: "open", base: BASE, duelId, conn, device });
+    send({ type: "open", base: BASE, duelId, conn, device, botDir: `${location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/bot` });
 
     return {
         answer: (seq, answer) => send({ type: "answer", seq, answer }),
