@@ -182,6 +182,11 @@ class Tracker {
         if (ub) this.slots.set(ka, ub); else this.slots.delete(ka);
         if (ua) this.slots.set(kb, ua); else this.slots.delete(kb);
     }
+    /** A pile whose cards were all exchanged for others (the Graveyard swapped with the Deck): new cards, new uids. */
+    renew(controller: number, location: number) {
+        const p = this.pile(controller, location);
+        for (let i = 0; i < p.length; i++) p[i] = this.fresh();
+    }
     /** If the engine's count of a pile differs from what was tracked, believe the engine. */
     fit(controller: number, location: number, count: number) {
         const p = this.pile(controller, location);
@@ -898,6 +903,13 @@ export class DuelSession {
                 case M.SHUFFLE_DECK:
                     this.deckTop[m.player as Team] = this.deckNext[m.player as Team] = null;
                     out.push({ k: 'shuffle', team: m.player as Team });
+                    break;
+                case M.SWAP_GRAVE_DECK:
+                    // Exchange of the Spirit: the Graveyard now holds what was the Deck (its count is fit
+                    // when it's next shown), none of the cards it held. The board draws the piles as they
+                    // are; the engine shuffles the new Deck, and says so.
+                    this.tracker.renew(m.player, L.GRAVE);
+                    this.deckTop[m.player as Team] = this.deckNext[m.player as Team] = null;
                     break;
                 case M.SHUFFLE_HAND:
                     out.push({ k: 'hand-shuffle', team: m.player as Team });
