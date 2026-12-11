@@ -114,9 +114,38 @@ export default function PreGame({ duelId, view, busy, onAct, onGiveUp }: {
                     ? <div className="dl-card"><p>Your deck is in.{siding.rivalDone ? "" : ` Waiting for ${rival}'s…`}</p></div>
                     : <SideDecking key={view.game} deck={siding.deck} rival={rival} rivalDone={siding.rivalDone} busy={busy} onDone={(deck) => onAct({ deck })} />)}
 
+                {!view.rival.bot && <CallOff ask={view.callOff} rival={rival} busy={busy} onAct={onAct} />}
+
                 <button type="button" className="rm-back" onClick={onGiveUp}>Give the match up</button>
             </div>
         </div>
+    );
+}
+
+/**
+ * Calling the match off before a game starts, with the rival's leave (as on the board): for a rival
+ * who never throws a hand or hands in a deck. Nobody wins and nothing is recorded.
+ */
+function CallOff({ ask, rival, busy, onAct }: { ask: DuelPregameView["callOff"]; rival: string; busy: boolean; onAct: (action: PregameAction) => void }) {
+    if (ask === "asking") return (
+        <div className="dl-card pg-calloff" role="alert">
+            <p><b>{rival}</b> asks to call the match off. Nobody wins and nothing is recorded.</p>
+            <div className="dl-row">
+                <button type="button" className="dl-btn dl-btn--main" disabled={busy} onClick={() => onAct({ callOff: true })}>Call it off</button>
+                <button type="button" className="dl-btn dl-btn--quiet" disabled={busy} onClick={() => onAct({ callOff: false })}>Keep playing</button>
+            </div>
+        </div>
+    );
+    if (ask === "asked") return (
+        <div className="dl-card pg-calloff">
+            <p>You asked to call the match off. Waiting for {rival}…</p>
+            <div className="dl-row"><button type="button" className="dl-btn dl-btn--quiet" disabled={busy} onClick={() => onAct({ callOff: false })}>Take it back</button></div>
+        </div>
+    );
+    return (
+        <button type="button" className="rm-back" disabled={busy} onClick={() => onAct({ callOff: true })} title={`Nobody wins and nothing is recorded, if ${rival} agrees`}>
+            Call the match off
+        </button>
     );
 }
 

@@ -694,6 +694,59 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         expect((await kaiba.call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'rival' })).statusCode).toBe(201);
     });
 
+    it('calls a rival match off before a game starts, when the rival never throws a hand: only when both agree', async () => {
+        const yami = await player('Yami');
+        const kaiba = await player('Kaiba');
+        const id = (await yami.call('POST', '/api/series', { name: 'Battle City', mode: 'duo', startSetIndex: 0, packsPerSet: 12 })).json().series.id;
+        const { code } = (await yami.call('POST', `/api/series/${id}/invites`)).json();
+        await kaiba.call('POST', '/api/invites/accept', { code });
+        for (const userId of [await withDeck(yami, id), await withDeck(kaiba, id)]) {
+            await packSessions(app.db).insertOne({ _id: new ObjectId(), seriesId: new ObjectId(id), userId, setIndex: 0, setName: TIMELINE[0]!, source: 'set', packs: [], flipped: [], stage: 'saved', active: true, createdAt: new Date(), updatedAt: new Date() } as never);
+        }
+        const duel = (await yami.call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'rival' })).json().duel;
+        await kaiba.call('POST', `/api/duels/${duel.id}/accept`, { deckId: 'main' });
+        const y = { cookie: yami.cookie }, k = { cookie: kaiba.cookie };
+        // Yami throws; Kaiba never does. Taking back a request nobody made does nothing.
+        await pregame(duel.id, y, { rps: 'rock' });
+        expect((await pregame(duel.id, y, { callOff: false })).statusCode).toBe(409);
+
+        // Yami asks: Kaiba is asked, on the screen and in the bell. Asking twice does nothing.
+        expect((await pregame(duel.id, y, { callOff: true })).json().pregame.callOff).toBe('asked');
+        expect((await pregame(duel.id, y, { callOff: true })).statusCode).toBe(409);
+        expect((await lookAt(duel.id, k)).pregame.callOff).toBe('asking');
+        await app.settleBackground();
+        expect((await kaiba.call('GET', '/api/notifications')).json().notifications[0]).toMatchObject({ type: 'duel-call-off', payload: { from: 'Yami', duelId: duel.id, done: false } });
+
+        // Kaiba refuses: the match goes on, and nobody is asked any more.
+        expect((await pregame(duel.id, k, { callOff: false })).json().duel.status).toBe('pregame');
+        expect((await lookAt(duel.id, y)).pregame.callOff).toBeUndefined();
+
+        // Asked again, Yami takes it back; asked once more, Kaiba agrees: off, with no winner.
+        await pregame(duel.id, y, { callOff: true });
+        await pregame(duel.id, y, { callOff: false });
+        expect((await lookAt(duel.id, k)).pregame.callOff).toBeUndefined();
+        await pregame(duel.id, y, { callOff: true });
+        expect((await pregame(duel.id, k, { callOff: true })).json().duel.status).toBe('cancelled');
+        await app.settleBackground();
+        expect((await yami.call('GET', '/api/notifications')).json().notifications[0]).toMatchObject({ type: 'duel-call-off', payload: { from: 'Kaiba', duelId: duel.id, done: true } });
+        const stored = await app.db.collection('duels').findOne({ _id: new ObjectId(duel.id) });
+        expect(stored).toMatchObject({ status: 'cancelled', winner: null, match: { over: true, winner: null } });
+        expect(stored!.pre).toBeUndefined();
+        expect(stored!.openKey).toBeUndefined();
+        // Nothing booked, and a new challenge can be sent; a called-off match takes no more steps.
+        const series = await seriesCollection(app.db).findOne({ _id: new ObjectId(id) });
+        expect(series!.matchHistory).toEqual([]);
+        expect((await pregame(duel.id, k, { rps: 'paper' })).statusCode).toBe(409);
+        expect((await kaiba.call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'rival' })).statusCode).toBe(201);
+    });
+
+    it("can't call a match against the bot off: there's no one to ask (giving up ends practice)", async () => {
+        const { duel, token } = (await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [] }, setName: TIMELINE[0], against: 'bot' } })).json();
+        const mine = { 'x-duel-token': token };
+        expect((await pregame(duel.id, mine, { callOff: true })).statusCode).toBe(409);
+        expect((await lookAt(duel.id, mine)).pregame.callOff).toBeUndefined();
+    });
+
     it('opens a match on rock-paper-scissors, and lets the loser of a game side deck and choose who goes first', async () => {
         const SANGAN = 26202165;
         const started = await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [], side: [SANGAN, SANGAN] }, setName: TIMELINE[0], against: 'bot' } });

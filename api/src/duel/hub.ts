@@ -450,6 +450,43 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             && deck.extra.every((c) => engine.isExtra(c)) && !deck.main.some((c) => engine.isExtra(c));
     }
 
+    /**
+     * Calling a match off before one of its games starts (a rival who never throws a hand or hands
+     * in a deck), as on the board: one asks, the other agrees, and the match ends with no winner and
+     * nothing booked. Against the bot there's no one to ask: giving up ends a practice match.
+     */
+    async function pregameCallOff(duel: DuelDoc, seat: Seat, agree: boolean): Promise<DuelDoc | DuelProblem> {
+        if (duel.players.some((p) => p.bot)) return 'not-now';
+        const asked = duel.callOffBy ?? null, other = (1 - seat) as Seat;
+        const me = duel.players[seat]!, rival = duel.players[other]!;
+        const tell = (done: boolean) => {
+            if (rival.userId && duel.seriesId) app.notify(rival.userId, 'duel-call-off', duel.seriesId, { from: me.name, setName: duel.setName, duelId: duel._id.toHexString(), done });
+        };
+        if (!agree) {
+            if (asked === null) return 'not-now';
+            await duels().updateOne({ _id: duel._id, status: 'pregame' }, { $unset: { callOffBy: '' }, $set: { updatedAt: new Date() } });
+            delete duel.callOffBy;
+            return duel;
+        }
+        if (asked !== other) {
+            if (asked === seat) return 'not-now';
+            await duels().updateOne({ _id: duel._id, status: 'pregame' }, { $set: { callOffBy: seat, updatedAt: new Date() } });
+            duel.callOffBy = seat;
+            tell(false);
+            return duel;
+        }
+        // Both agree: the whole match is off, as when a game is called off.
+        const match: MatchInfo = { ...duel.match!, over: true, winner: null };
+        const done = await duels().findOneAndUpdate(
+            { _id: duel._id, status: 'pregame' },
+            { $set: { status: 'cancelled', match, winner: null, reason: 'Both players agreed to call the match off', updatedAt: new Date() }, $unset: { openKey: '', pre: '', callOffBy: '' } },
+            { returnDocument: 'after' },
+        );
+        if (!done) return 'not-now';
+        tell(true);
+        return done;
+    }
+
     /** The first pregame of a match between two seated players, with the decks they registered. */
     function openMatch(id: ObjectId, players: DuelPlayer[], decks: [MatchDeck, MatchDeck], games: MatchGames = 3): Pick<DuelDoc, 'status' | 'players' | 'match' | 'pre'> {
         const duel = {
@@ -487,7 +524,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             : undefined;
         const updated = await duels().findOneAndUpdate(
             { _id: duel._id, status: 'pregame' },
-            { $set: { status: 'active', players, seats, setup, match, ...(rps ? { rps } : {}), updatedAt: new Date() }, $unset: { pre: '' } },
+            { $set: { status: 'active', players, seats, setup, match, ...(rps ? { rps } : {}), updatedAt: new Date() }, $unset: { pre: '', callOffBy: '' } },
             { returnDocument: 'after' },
         );
         if (!updated) return duel;
@@ -778,6 +815,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 const fresh = await duels().findOne({ _id: duel._id });
                 if (!fresh || fresh.status !== 'pregame' || !fresh.pre || !fresh.match) return 'not-now' as const;
                 const pre = fresh.pre, m = fresh.match;
+                if ('callOff' in action) return pregameCallOff(fresh, seat, action.callOff);
                 if ('rps' in action) {
                     // One hand a round; nothing to throw once it's decided.
                     if (pre.chooser !== null || pre.rps[seat]) return 'not-now' as const;
@@ -809,6 +847,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 }),
                 // Side decking, from game 2 on: your deck as it stands, never the rival's.
                 ...(m.game > 1 ? { siding: { deck: pre.decks[seat] ?? m.current[seat], done: !!pre.decks[seat], rivalDone: !!pre.decks[other] } } : {}),
+                ...(duel.callOffBy === seat ? { callOff: 'asked' as const } : duel.callOffBy === other ? { callOff: 'asking' as const } : {}),
             };
         },
         matchView,
@@ -821,7 +860,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 const match: MatchInfo = { ...fresh.match, over: true, winner };
                 await duels().updateOne(
                     { _id: fresh._id, status: 'pregame' },
-                    { $set: { status: 'finished', match, winner: null, reason: `${fresh.players[seat]!.name} gave the match up`, updatedAt: new Date() }, $unset: { openKey: '', pre: '' } },
+                    { $set: { status: 'finished', match, winner: null, reason: `${fresh.players[seat]!.name} gave the match up`, updatedAt: new Date() }, $unset: { openKey: '', pre: '', callOffBy: '' } },
                 );
                 if (fresh.kind === 'rival') await recordResult(fresh, fresh.players[winner]!, fresh.players[seat]!);
             });
