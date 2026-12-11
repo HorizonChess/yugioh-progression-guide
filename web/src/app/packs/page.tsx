@@ -17,6 +17,7 @@ import { ownedCountsById } from "@/lib/collection";
 import OpeningSummary from "@/components/packs/OpeningSummary";
 import SetCardList from "@/components/packs/SetCardList";
 import { usePackOpening } from "@/hooks/usePackOpening";
+import { dropFlight } from "@/lib/pack-flight";
 
 /**
  * The PACKS screen (route: /packs). Four states:
@@ -112,7 +113,11 @@ function PacksPageContent() {
                 const [cards, unsaved] = await Promise.all([set ? fetchCardsInSet(set.set_name) : null, activeOpening("set")]);
                 if (!live) return;
                 if (cards) setSetCards(cards);
-                if (unsaved && unsaved.setName === set?.set_name) startReveal(unsaved);
+                if (unsaved && unsaved.setName === set?.set_name) {
+                    // The cards come back in the store's place: the campaign's flying pack has nowhere to land.
+                    dropFlight();
+                    startReveal(unsaved);
+                }
             } catch (e) {
                 console.error("Error loading data:", e);
             }

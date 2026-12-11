@@ -21,6 +21,7 @@ const context = await browser.newContext(phone ? { viewport: { width: 390, heigh
 const page = await context.newPage();
 const problems = [];
 page.on("pageerror", (e) => problems.push(e.message));
+if (process.env.CONSOLE) page.on("console", (m) => m.type() === "error" && console.log("  [console]", m.text().slice(0, 300)));
 
 /** Tear the pack (a swipe across its strip on phones, a click on desktop) and wait for its cards. */
 async function openPack() {
@@ -89,6 +90,39 @@ try {
     check(stageAt >= 0, `the opener came back (${stageAt} ms)`);
     check(await page.getByText("Pack 2 of 12").isVisible(), "on the same pack");
     check(storeSeen === 0, `no pack art in the middle first (seen ${storeSeen} times)`);
+
+    // Coming back the way a player does: the campaign's Open Packs, whose pack art flies toward the
+    // pack screen. The opener resumes (no store, so nothing for the art to land on): the flying copy
+    // mustn't be left in the middle of the screen over the cards (user report, 2026-12-11).
+    await page.unroute(/\/api\/|cardinfo\.php/);
+    await page.goto(`${BASE}/collection/`, { waitUntil: "networkidle" });
+    await page.route(/\/api\/|cardinfo\.php/, async (route) => { await new Promise((r) => setTimeout(r, SLOW)); await route.continue(); });
+    // (dispatchEvent: on a phone, the dev server's own "N" button sits over the Campaign tab.)
+    await page.locator('a[href*="timeline"]:visible').first().dispatchEvent("click");
+    await page.waitForURL(/timeline/, { timeout: 20000 });
+    const openPacks = page.getByRole("link", { name: "Open Packs" }).first();
+    await openPacks.waitFor({ timeout: 30000 });
+    await page.waitForTimeout(800);
+    await openPacks.click();
+    let ghostAfter = 0, ghostShot = false, stage2 = -1;
+    for (let t = 0; t < 14000; t += 100) {
+        const seen = await page.evaluate(() => ({
+            stage: document.querySelectorAll(".ps-card").length,
+            ghost: [...document.querySelectorAll("[data-pack-flight]")].some((el) => el.getBoundingClientRect().width > 0),
+        }));
+        if (seen.stage && stage2 < 0) stage2 = t;
+        // (Once the cards are back, give a landing its moment, then no copy may be there.)
+        if (stage2 >= 0 && t > stage2 + 600 && seen.ghost) {
+            ghostAfter++;
+            if (!ghostShot) (ghostShot = true), await page.screenshot({ path: outPath(`pack-resume-ghost-${phone ? "phone" : "desktop"}.png`) });
+        }
+        if (stage2 >= 0 && t > stage2 + 11000) break;
+        await page.waitForTimeout(100);
+    }
+    await page.screenshot({ path: outPath(`pack-resume-campaign-${phone ? "phone" : "desktop"}.png`) });
+    check(stage2 >= 0, `from the campaign's Open Packs, the opener came back (${stage2} ms)`);
+    check(await page.getByText("Pack 2 of 12").isVisible(), "on the same pack");
+    check(ghostAfter === 0, `no flying pack art left over the cards (seen ${ghostAfter} times in 11 s)`);
     check(problems.length === 0, `no page errors ${problems.join(" | ")}`);
 } finally {
     await browser.close();

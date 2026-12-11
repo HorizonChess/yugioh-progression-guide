@@ -74,6 +74,24 @@ export function endFlights() {
     sweep();
 }
 
+/**
+ * The pack screen won't show its pack: it resumed a half-done opening, whose cards come up in its
+ * place. The flying copy has nothing to land on, so it fades out where it is (it was left hovering
+ * in the middle of the screen, over the cards, until its 10 s timer: longer on a phone).
+ */
+export function dropFlight() {
+    const f = flight;
+    sweep();
+    if (!f) return;
+    flight = null;
+    f.tween?.kill();
+    clearTimeout(f.timer);
+    const gone = () => f.el.remove();
+    gsap.to(f.el, { opacity: 0, duration: 0.25, ease: "power1.out", onComplete: gone });
+    // (A phone pauses frames in a hidden tab: the timer takes the copy off if they never come.)
+    setTimeout(gone, 400);
+}
+
 /** Whether a pack is on its way to the pack screen (which then shouldn't slide in under it). */
 export const packInFlight = () => flight !== null;
 
