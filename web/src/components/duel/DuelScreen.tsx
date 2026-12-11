@@ -14,7 +14,7 @@ import RpsShowdown from "./RpsShowdown";
 import { DesktopBoard, PhoneBoard } from "./Boards";
 import { NameDeclare } from "./NameDeclare";
 import { cardImage, type CardMarks, type Pose } from "./parts";
-import { DUEL_MATS, setDuelPrefs, useDuelPrefs } from "./duel-prefs";
+import { DUEL_ASKS, DUEL_MATS, setDuelPrefs, useDuelPrefs } from "./duel-prefs";
 import { asset } from "@/lib/utils";
 import { sfx } from "./sfx";
 import { useDuel, type LocalGame } from "./useDuel";
@@ -557,9 +557,11 @@ export default function DuelScreen({ duelId, local, onLeave, onNext }: {
     } else if (duelMenu === "open") {
         question = sheet("Duel menu", <div className="df-sheet__options">
             {option(prefs.sound ? "Sound: on" : "Sound: off", () => setDuelPrefs({ sound: !prefs.sound }), { note: "The duel's sound effects" })}
-            {option(prefs.chain === "auto" ? "Ask me to respond: when it matters" : "Ask me to respond: at every chance", () => setDuelPrefs({ chain: prefs.chain === "auto" ? "always" : "auto" }), {
-                note: prefs.chain === "auto" ? "Only when your rival plays something, or a card of yours is made for the moment" : "Stops at every point where a card of yours could be activated",
-            })}
+            {/* When to be asked to respond: each tap steps to the next setting. */}
+            {(() => {
+                const at = Math.max(0, DUEL_ASKS.findIndex((a) => a.id === prefs.chain));
+                return option(`Ask me to respond: ${DUEL_ASKS[at]!.name}`, () => setDuelPrefs({ chain: DUEL_ASKS[(at + 1) % DUEL_ASKS.length]!.id }), { note: `${DUEL_ASKS[at]!.note}. Tap for the next` });
+            })()}
             {/* The mat's look: each tap steps to the next, and the board behind the menu changes at once. */}
             {(() => {
                 const at = Math.max(0, DUEL_MATS.findIndex((m) => m.id === prefs.mat));
@@ -587,7 +589,7 @@ export default function DuelScreen({ duelId, local, onLeave, onNext }: {
                 // once) skip the yes or no: only their order is yours.
                 // On top of a card of your own (your rival let it be): another card of yours can join the chain.
                 // One effect that must happen, with cards you could use before it (seen only when you
-                // asked to be stopped at every chance): say which one it is, and that the rest can wait.
+                // asked to be stopped at every chance, or in a Draw or Standby Phase when asked then): say which one it is, and that the rest can wait.
                 const musts = [...new Set(prompt.options.filter((o) => o.must).map((o) => name(o.code)))];
                 const lone = loneMust(prompt) !== null, extras = prompt.forced && prompt.options.some((o) => !o.must);
                 const forcedHint = lone ? "Tap it to go on, or use another glowing card first"

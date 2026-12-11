@@ -428,6 +428,8 @@ export function useDuel(duelId: string | null, onEvent?: (e: DuelEvent, view: Du
     const watchdog = useRef<ReturnType<typeof setTimeout>>(undefined);
     /** Where this page is in the duel's frames (the server's cursor): a reconnect is shown what it missed. */
     const cursor = useRef<string | null>(null);
+    /** The Draw or Standby Phase ("turn:phase") whose question you said no to: its other windows pass. */
+    const passedPhase = useRef<string | null>(null);
     useEffect(() => {
         if (!duelId) return;
         const onMessage = (m: DuelServerMessage) => {
@@ -436,14 +438,21 @@ export function useDuel(duelId: string | null, onEvent?: (e: DuelEvent, view: Du
             cursor.current = m.cursor ?? null;
             let next = m.state;
             const p = next.prompt;
+            const ask = duelPrefs().chain;
+            // A Draw or Standby Phase, for those who want to be asked then (no card can be used then
+            // as an action, on either turn): the first window of the phase. Passed, the phase's
+            // other windows don't ask again.
+            const phaseKey = `${next.view.turn}:${next.view.phase}`;
+            const early = ask === "phases" && (next.view.phase === "DP" || next.view.phase === "SP");
+            const askNow = early && passedPhase.current !== phaseKey;
             // A chain window that doesn't need you: pass it without asking.
-            if (p?.kind === "chain" && p.quiet && p.pass !== null && duelPrefs().chain === "auto") {
+            if (p?.kind === "chain" && p.quiet && p.pass !== null && ask !== "always" && !askNow) {
                 conn.current?.answer(next.seq, { kind: "choice", id: p.pass });
                 next = { ...next, prompt: null };
             }
             // One effect that must happen now (an upkeep), listed with cards you could use first: it
             // just happens. Those cards are offered again right after, like any other moment.
-            const lone = p?.kind === "chain" && p.forced && duelPrefs().chain === "auto" ? loneMust(p) : null;
+            const lone = p?.kind === "chain" && p.forced && ask !== "always" && !early ? loneMust(p) : null;
             if (lone !== null) {
                 conn.current?.answer(next.seq, { kind: "choice", id: lone });
                 next = { ...next, prompt: null };
@@ -474,6 +483,7 @@ export function useDuel(duelId: string | null, onEvent?: (e: DuelEvent, view: Du
         const s = latest.current;
         if (!s?.prompt) return;
         sfx.click();
+        if (s.prompt.kind === "chain" && s.prompt.quiet && a.kind === "choice" && a.id === s.prompt.pass) passedPhase.current = `${s.view.turn}:${s.view.phase}`;
         conn.current?.answer(s.seq, a);
         latest.current = { ...s, prompt: null };
         setAnsweredKind(s.prompt.kind);

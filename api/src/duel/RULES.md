@@ -20,7 +20,7 @@ keep the rules they started with.
 | One mandatory effect (Ekibyo Drakmord destroying its monster) | It activates | "Must" is no choice | 2 |
 | Several copies of **the same** mandatory effect at once (two Masks of the Accursed in a Standby Phase) | Chained in any order | Every order comes to the same thing | 3 |
 | Several **different** mandatory effects at once | **The player picks the order**, told that all of them happen | The order can matter (the rules let the player choose) | — |
-| One mandatory effect listed with cards that could be activated first (Imperial Order's upkeep in a Standby Phase, with Waboku Set) | **The page** lets the effect happen, unless the player asked to be stopped at every chance; the Set cards are offered again right after | The engine asks both as one forced question, but only the upkeep must happen. Acting before it is a real (rare) choice, so it's kept for "at every chance" | — |
+| One mandatory effect listed with cards that could be activated first (Imperial Order's upkeep in a Standby Phase, with Waboku Set) | **The page** lets the effect happen, unless the player asked to be stopped at every chance (or in Draw and Standby Phases); the Set cards are offered again right after | The engine asks both as one forced question, but only the upkeep must happen. Acting before it is a real (rare) choice, so it's kept for "at every chance" | — |
 
 In a forced question the server marks what must happen (`must` on a chain option): never a Set card
 or a card in the hand (those are activations), nor a face-up card whose script has only optional
@@ -57,7 +57,17 @@ respond: when it matters", as Master Duel's *Auto*) a moment is asked about:
   as that card's effect: "Use Black Luster Soldier's effect: Attack again?", not "Respond to
   Magician of Faith?" (`optionalTrigger` in engine.ts; the prompt's `trigger`).
 
+"Ask me to respond: also in Draw and Standby Phases" asks as "when it matters", and also once in
+each Draw and Standby Phase (yours and the rival's) where a card of yours could be activated. There
+are no actions in those phases, so otherwise nothing could be used then (Waboku Set, used in the
+rival's Standby Phase). A phase has more than one window (the Draw Phase has two): saying No to one
+passes the rest of that phase. When one mandatory effect comes with cards that could be activated
+first (an upkeep), the question is shown in those phases rather than resolved on its own.
+
 "Ask me to respond: at every chance" (Master Duel's *ON*) asks at every moment a card could be used.
+
+The duel menu steps through the three; the choice is kept in the browser (`duel-prefs.ts`) and
+applied by the page (`useDuel`): the server marks the windows (`quiet`), the page passes them.
 
 How it's asked (page, `DuelScreen`): first a plain **Yes / No**, saying what's happening. With a chain
 going: "Respond to Mirror Force?", or "Chain another card?" on top of your own. Without one, the
