@@ -733,12 +733,19 @@ export class DuelSession {
     get botToThink(): boolean {
         return !!this.botWaiting && !!this.handle;
     }
-    /** The bot makes the decision the duel stopped at, and the duel goes on to the next stop. */
-    botThink(): void {
+    /** The bot's question the duel stopped at (`pauseForBot`), for a bot that thinks elsewhere (net/netbot.ts). */
+    get botQuestion(): { readonly m: OcgMessage; readonly team: Team } | null {
+        return this.handle ? this.botWaiting : null;
+    }
+    /**
+     * The bot makes the decision the duel stopped at, and the duel goes on to the next stop. `answer`:
+     * one already made for it (by the trained bot, which thinks asynchronously).
+     */
+    botThink(answer?: OcgResponse): void {
         const waiting = this.botWaiting;
         if (!waiting || !this.handle) return;
         this.botWaiting = null;
-        this.feed(this.botDecides(waiting.m, waiting.team));
+        this.feed(answer ?? this.botDecides(waiting.m, waiting.team));
         this.run();
     }
 
