@@ -21,7 +21,7 @@ const CARDS: [number, string, string, number][] = [
     [90357090, 'Silver Fang', 'Normal Monster', 3], [15025844, 'Mystical Elf', 'Normal Monster', 3], [54652250, 'Man-Eater Bug', 'Flip Effect Monster', 3],
     [66788016, 'Fissure', 'Spell Card', 2], [83764718, 'Monster Reborn', 'Spell Card', 1], [53129443, 'Dark Hole', 'Spell Card', 1],
     [59197169, 'Yami', 'Spell Card', 2], [4206964, 'Trap Hole', 'Trap Card', 3], [17814387, 'Reinforcements', 'Trap Card', 3], [50045299, 'Dragon Capture Jar', 'Trap Card', 2],
-    [26202165, 'Sangan', 'Effect Monster', 3],
+    [26202165, 'Sangan', 'Effect Monster', 3], [5318639, 'Mystical Space Typhoon', 'Spell Card', 3],
 ];
 // 40 cards: everything above, as many copies as listed, minus a few to land on 40.
 const DECK = [26202165, ...CARDS.flatMap(([id, , , n]) => Array<number>(n).fill(id)).slice(0, 39)];
@@ -243,6 +243,16 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         const stored = await app.db.collection('duels').findOne({ _id: new ObjectId(duel.id) });
         expect(stored).toMatchObject({ status: 'finished' });
         expect(stored!.answers.length).toBeGreaterThan(20);
+        // What each side showed in game 1 is kept with the match, for the bot's side decking: game 1
+        // played again from its answers (it was played on the device), and only cards of that side's own deck.
+        const game2 = await app.db.collection('duels').findOne({ _id: new ObjectId(games[1]!) });
+        const shown = game2!.match.shown as [number[], number[]];
+        for (const team of [0, 1] as const) {
+            const seat = stored!.seats[team] as 0 | 1;
+            expect(shown[seat].length).toBeGreaterThan(0);
+            const own = [...stored!.setup.decks[team].main, ...stored!.setup.decks[team].extra];
+            expect(shown[seat].filter((c) => !own.includes(c))).toEqual([]);
+        }
         // No game is left open, so a new practice match can start.
         expect(await app.db.collection('duels').countDocuments({ openKey: { $exists: true } })).toBe(0);
         // A 2002 series plays Sangan as first printed (its errata came in 2016), and shows it as the player's own Sangan.
@@ -494,7 +504,9 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         const botSeat = (stored!.players as { bot: boolean }[]).findIndex((p) => p.bot);
         expect(stored!.players[botSeat]).toMatchObject({ name: 'Joey Wheeler', bot: true, level: 'normal', duelist: 'joey', era: 'bc' });
         const joey = duelistDeck(duelistById('joey')!, 'bc').deck;
-        expect(stored!.match.registered[botSeat]).toEqual({ main: joey.main, extra: joey.extra, side: [] });
+        // With his list's side deck, to side with between games.
+        expect(joey.side).toHaveLength(7);
+        expect(stored!.match.registered[botSeat]).toEqual({ main: joey.main, extra: joey.extra, side: joey.side });
         expect(stored!.match.registered[1 - botSeat]).toMatchObject({ main: DECK });
 
         // The game is dealt with Joey's deck on his side, and the board names him.
@@ -519,6 +531,7 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         const built = duelistDeck(duelistById('kaiba')!, 'bc+');
         expect(built.competitive).toBe(true);
         expect(built.deck).not.toEqual(duelistDeck(duelistById('kaiba')!, 'bc').deck);
+        // (This list has no side deck.)
         expect(stored!.match.registered[botSeat]).toEqual({ main: built.deck.main, extra: built.deck.extra, side: [] });
     });
 
@@ -798,5 +811,38 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         // Losing again loses the match, 0-2: no third game.
         await app.inject({ method: 'POST', url: `/api/duels/${next}/concede`, headers: mine });
         expect((await lookAt(next, mine)).match).toEqual({ game: 2, games: 3, score: [0, 2], over: true, winner: 'opp' });
+    });
+
+    it('lets the bot side deck between games, from the cards you showed it', async () => {
+        const MST = 5318639, MIRROR_FORCE = 44095762, REINFORCEMENTS = 17814387, MYSTICAL_ELF = 15025844;
+        // The bot plays a mirror of your deck, side deck and all.
+        const registered = { main: DECK, extra: [], side: [MST, MST, MST] };
+        const { duel, token } = (await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: registered, setName: TIMELINE[0], against: 'bot' } })).json();
+        const mine = { 'x-duel-token': token };
+        await ready(duel.id, [mine]);
+        // In game 1 you show plenty of backrow (as if sprung over the game), then give the game up.
+        const before = await app.db.collection('duels').findOne({ _id: new ObjectId(duel.id) });
+        const seat = before!.players.findIndex((p: { bot: boolean }) => !p.bot), botSeat = 1 - seat;
+        const shown: number[][] = [[], []];
+        shown[seat] = [MIRROR_FORCE, REINFORCEMENTS, REINFORCEMENTS, 4206964];
+        await app.db.collection('duels').updateOne({ _id: new ObjectId(duel.id) }, { $set: { 'match.shown': shown } });
+        await app.inject({ method: 'POST', url: `/api/duels/${duel.id}/concede`, headers: mine });
+
+        // Game 2: the bot has sided in its three Typhoons, for its three weakest cards (the Mystical Elves).
+        const next: string = (await lookAt(duel.id, mine)).match.next;
+        const stored = await app.db.collection('duels').findOne({ _id: new ObjectId(next) });
+        const sided = stored!.pre.decks[botSeat];
+        expect(sided.main.filter((c: number) => c === MST)).toHaveLength(3);
+        expect(sided.main).not.toContain(MYSTICAL_ELF);
+        expect(sided.side.sort()).toEqual([MYSTICAL_ELF, MYSTICAL_ELF, MYSTICAL_ELF]);
+        expect(sided.main).toHaveLength(40);
+        // What you showed is kept with the match; your own deck is yours to side, as it stands.
+        expect(stored!.match.shown[seat]).toEqual(expect.arrayContaining(shown[seat]!));
+        expect((await lookAt(next, mine)).pregame.siding).toMatchObject({ deck: registered, done: false, rivalDone: true });
+        // It's the deck the bot is dealt.
+        await ready(next, [mine]);
+        const game2 = await app.db.collection('duels').findOne({ _id: new ObjectId(next) });
+        const botTeam = game2!.seats.indexOf(botSeat);
+        expect(game2!.setup.decks[botTeam].main.filter((c: number) => c === MST)).toHaveLength(3);
     });
 });

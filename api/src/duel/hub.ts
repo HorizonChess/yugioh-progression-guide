@@ -54,6 +54,8 @@ export interface MatchInfo {
     over?: boolean;
     /** The seat that won the match (null: drawn, or called off). */
     winner?: Seat | null;
+    /** The cards each seat has shown its rival in the match's games so far: the bot side decks from them. */
+    shown?: [number[], number[]];
 }
 
 export interface PreGame {
@@ -139,6 +141,7 @@ export async function ensureDuelIndexes(db: Db): Promise<void> {
 }
 
 import { decodeAnswer as decode, encodeAnswer as encode } from '@ygo/duel/answers';
+import { sideDeck } from '@ygo/duel/side';
 export { encode, decode };
 const newSeed = (): DuelSetup['seed'] => {
     const b = randomBytes(32);
@@ -561,6 +564,15 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             if (duel.kind === 'rival' && m.winner !== null && m.winner !== undefined) await recordResult(duel, seats[m.winner]!, seats[1 - m.winner]!);
             return;
         }
+        // The bot side decks for the next game from what its rival showed in this one and those before.
+        const botSeats = ([0, 1] as const).filter((s) => seats[s]!.bot);
+        const decks: [MatchDeck | null, MatchDeck | null] = [null, null];
+        if (botSeats.length === 1) {
+            const shown = await shownIn(duel);
+            if (shown) m.shown = [[...(m.shown?.[0] ?? []), ...shown[0]], [...(m.shown?.[1] ?? []), ...shown[1]]];
+            const bot = botSeats[0]!;
+            decks[bot] = sideDeck(await loadEngine(), m.registered[bot], m.shown?.[1 - bot] ?? [], m.game);
+        }
         // The loser chooses who goes first next; after a drawn game, a coin picks who chooses.
         const chooser = (wonSeat === null ? randomBytes(1)[0]! & 1 : 1 - wonSeat) as Seat;
         const now = new Date();
@@ -572,7 +584,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             ...(duel.guestTokenHash ? { guestTokenHash: duel.guestTokenHash, expiresAt: new Date(now.getTime() + GUEST_DUEL_MS) } : {}),
             mode: duel.mode, setup: null, engineVersion: duel.engineVersion, answers: [], winner: null, reason: null,
             match: { ...m, game: m.game + 1 },
-            pre: { rps: [null, null], chooser, why: wonSeat === null ? 'coin' : 'lost', first: null, decks: [null, null] },
+            pre: { rps: [null, null], chooser, why: wonSeat === null ? 'coin' : 'lost', first: null, decks },
             createdAt: now, updatedAt: now,
         };
         settle(next);
@@ -580,6 +592,35 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         await duels().insertOne(next);
         await duels().updateOne({ _id: duel._id }, { $set: { match: m, next: next._id } });
         duel.next = next._id;
+    }
+
+    /**
+     * The cards each seat showed its rival in a finished game (see `DuelSession.shown`): from the
+     * session still in memory, or the game played again from its stored answers (a game played on
+     * the device). Null if it can't be played again: the bot then plays its deck as registered.
+     */
+    async function shownIn(duel: DuelDoc): Promise<[number[], number[]] | null> {
+        const bySeat = (session: DuelSession): [number[], number[]] => {
+            const byTeam = [session.shown(0), session.shown(1)];
+            return duel.seats ? [byTeam[duel.seats.indexOf(0)]!, byTeam[duel.seats.indexOf(1)]!] : [byTeam[0]!, byTeam[1]!];
+        };
+        const cached = live.get(duel._id.toHexString());
+        if (cached) return bySeat(cached.session);
+        let session: DuelSession | null = null;
+        try {
+            const stored = await duels().findOne({ _id: duel._id });
+            if (!stored?.setup) return null;
+            const engine = await loadEngine();
+            await unknownCards(stored.setup.decks.flatMap((d) => [...d.main, ...d.extra]));
+            session = new DuelSession(engine, stored.setup);
+            session.start(stored.answers.map(decode));
+            return bySeat(session);
+        } catch (error) {
+            app.log.warn({ err: error, duel: duel._id }, "a finished game couldn't be played again for the bot's side decking");
+            return null;
+        } finally {
+            session?.destroy();
+        }
     }
 
     const send = (socket: WebSocket, message: DuelServerMessage) => {
@@ -623,7 +664,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         if (duelist) {
             const { id: era, deck: theirs } = duelistDeck(duelist, chosen?.era);
             const bot: DuelPlayer = { userId: null, name: duelist.name, deckId: null, bot: true, level: duelist.level, duelist: duelist.id, era };
-            return openMatch(id, [me, bot], [deck, { main: theirs.main, extra: theirs.extra, side: [] }], games);
+            return openMatch(id, [me, bot], [deck, { main: theirs.main, extra: theirs.extra, side: theirs.side ?? [] }], games);
         }
         const bot: DuelPlayer = against === 'solo'
             ? { userId: null, name: 'Solo Practice', deckId: null, bot: true }

@@ -194,8 +194,8 @@ export const DUELISTS: readonly Duelist[] = [
     },
 ];
 
-/** `url`: the list's page on YGOPRODeck. */
-export type DuelistDeck = { main: number[]; extra: number[]; url: string };
+/** `url`: the list's page on YGOPRODeck. `side`: the list's side deck, where it has one (the bot sides with it between games). */
+export type DuelistDeck = { main: number[]; extra: number[]; side?: number[]; url: string };
 const DECKS = decks as Record<string, DuelistDeck>;
 
 export function duelistById(id: string): Duelist | undefined {

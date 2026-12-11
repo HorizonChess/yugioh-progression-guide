@@ -300,6 +300,12 @@ export class DuelSession {
     result: { winner: Team | null; reason: string; calledOff?: boolean } | null = null;
     /** Who has asked to call the duel off, while the other hasn't answered. */
     callOffBy: Team | null = null;
+    /**
+     * The cards each team has shown its rival this duel (by uid, or by the reveal): face up on the
+     * field or in a pile both players see, activated, or revealed to the rival. Never a card the rival
+     * only saw the back of. The bot side decks from what its rival showed (side.ts, `shown`).
+     */
+    private shownBy: [Map<string, number>, Map<string, number>] = [new Map(), new Map()];
     private handle: OcgDuelHandle | null = null;
     private tracker = new Tracker();
     private question: Question | null = null;
@@ -653,6 +659,7 @@ export class DuelSession {
             const messages = core.duelGetMessage(this.handle);
             const events = this.apply(messages);
             if (events.length) this.backPoint = null;
+            if (!this.options.unwatched) this.noteShown(events);
             if (events.length && !this.replayQueue.length && !this.options.unwatched) for (const t of [0, 1] as const) this.pushFrame(this.eventsFor(events, t), t);
             if (this.result || status === OcgProcessResult.END) {
                 this.result ??= { winner: null, reason: 'The duel ended' };
@@ -1082,6 +1089,28 @@ export class DuelSession {
     }
 
     /** The events as `team` may see them: sides instead of teams, hidden cards without codes. */
+    /** Notes the cards these events show a team's rival (see `shownBy`). */
+    private noteShown(events: TeamEvent[]) {
+        for (const e of events) {
+            if (e.k === 'move' && e.public && e.code) this.shownBy[e.team].set(e.uid, e.code);
+            else if (e.k === 'activate' && e.code) this.shownBy[e.team].set(e.uid ?? `a:${e.code}`, e.code);
+            else if (e.k === 'reveal' && e.viewer !== e.owner) {
+                const seen = new Map<number, number>();
+                for (const code of e.codes) {
+                    const n = (seen.get(code) ?? 0) + 1;
+                    seen.set(code, n);
+                    // The same card shown twice is one card: keyed by its code and how many of it this reveal held.
+                    this.shownBy[e.owner].set(`r:${code}:${n}`, code);
+                }
+            }
+        }
+    }
+
+    /** The cards `team` has shown its rival this duel, by the engine's codes (see `shownBy`). */
+    shown(team: Team): number[] {
+        return [...this.shownBy[team].values()];
+    }
+
     private eventsFor(events: TeamEvent[], team: Team): DuelEvent[] {
         const side = (t: Team | null): Side => (t === team ? 'me' : 'opp');
         return events.map((e): DuelEvent => {
