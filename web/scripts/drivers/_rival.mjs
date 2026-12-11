@@ -60,8 +60,10 @@ export async function signUp(browser, name, viewport = { width: 1440, height: 90
     /**
      * Plays this player's side of a duel over its socket: `play(prompt, state)` answers what the test
      * cares about (null for the plain answer). `events`: everything this player was shown.
+     * `delay` (ms): a pause before each answer, so the board isn't left far behind (it then skips
+     * its animations to catch up) when a test plays many turns.
      */
-    const play = async (duelId, choose = () => null) => {
+    const play = async (duelId, choose = () => null, { delay = 0 } = {}) => {
         const cookie = (await context.cookies(API)).map((c) => `${c.name}=${c.value}`).join("; ");
         const events = [];
         let answered = -1, socket = null, stopped = false;
@@ -77,7 +79,8 @@ export async function signUp(browser, name, viewport = { width: 1440, height: 90
                 answered = m.state.seq;
                 const answer = choose(p, m.state) ?? plainAnswer(p);
                 if (process.env.RIVAL_DEBUG) console.log("rival ->", JSON.stringify(answer));
-                socket.send(JSON.stringify({ type: "answer", seq: m.state.seq, answer }));
+                const send = () => socket.send(JSON.stringify({ type: "answer", seq: m.state.seq, answer }));
+                if (delay) setTimeout(send, delay); else send();
             });
             socket.on("close", () => !stopped && setTimeout(connect, 500));
             socket.on("error", () => {});

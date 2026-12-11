@@ -90,8 +90,10 @@ const nextPaint = () => new Promise<void>((r) => requestAnimationFrame(() => req
  * A card dealt off a deck: a card back leaves the deck and flies to where the card now is (a hand,
  * the Graveyard, the field), and the card appears there. `reveal`: it turns face-up as it arrives.
  */
-async function deal(uid: string, side: Side, reveal: boolean, sound: boolean, landed?: () => void) {
-    const target = document.querySelector<HTMLElement>(`[data-uid="${uid}"]`);
+async function deal(uid: string, side: Side, reveal: boolean, sound: boolean, landed?: () => void, pile?: string) {
+    // A card milled under others (three at once to the Graveyard) isn't drawn itself: it flies to the pile.
+    const card = document.querySelector<HTMLElement>(`[data-uid="${uid}"]`);
+    const target = card ?? (pile ? document.querySelector<HTMLElement>(`[data-pile="${side}:${pile}"]`) : null);
     const deck = document.querySelector<HTMLElement>(`[data-pile="${side}:deck"]`);
     const arena = document.querySelector<HTMLElement>(".df-arena");
     if (!target || !deck || !arena) return;
@@ -101,7 +103,7 @@ async function deal(uid: string, side: Side, reveal: boolean, sound: boolean, la
     ghost.className = "df-ghost";
     Object.assign(ghost.style, { left: `${d.left - a.left}px`, top: `${d.top - a.top}px`, width: `${d.width}px`, height: `${d.height}px` });
     arena.appendChild(ghost);
-    target.style.opacity = "0";
+    if (card) card.style.opacity = "0";
     if (sound) sfx.draw();
     const dx = t.left + t.width / 2 - (d.left + d.width / 2), dy = t.top + t.height / 2 - (d.top + d.height / 2);
     const sx = t.width / d.width, sy = t.height / d.height;
@@ -118,10 +120,10 @@ async function deal(uid: string, side: Side, reveal: boolean, sound: boolean, la
         { transform: `translate(${dx}px, ${dy}px) scale(${reveal ? 0.02 : 1} , 1) scale(${sx}, ${sy})`, filter: "drop-shadow(0 2px 3px rgba(0,0,0,.6))" },
     ], { duration: rival ? 720 : 460, easing: "cubic-bezier(.45,.05,.35,1)", fill: "forwards" });
     ghost.remove();
-    target.style.opacity = "";
+    if (card) card.style.opacity = "";
     landed?.();
     // The face comes round: the card opens out from edge-on.
-    const face = reveal ? target.querySelector<HTMLElement>("img") : null;
+    const face = reveal && card ? card.querySelector<HTMLElement>("img") : null;
     if (face) await anim(face, [{ transform: "scaleX(0.02)" }, { transform: "scaleX(1)" }], { duration: 150, easing: "ease-out" });
 }
 
@@ -298,13 +300,13 @@ export function useDuel(duelId: string | null, onEvent?: (e: DuelEvent, view: Du
             }
             const before = shownRef.current;
             // Cards that left a deck (drawn, searched, milled, summoned straight from it) fly out of it.
-            const dealt: { uid: string; side: Side; reveal: boolean }[] = [];
+            const dealt: { uid: string; side: Side; reveal: boolean; pile?: string }[] = [];
             for (const s of ["me", "opp"] as const) {
                 const had = new Set(before ? before[s].hand.map((c) => c.uid) : []);
                 const deckBefore = before ? before[s].deck : frame.view[s].deck + frame.view[s].hand.length;
                 if (deckBefore > frame.view[s].deck) for (const c of frame.view[s].hand) if (!had.has(c.uid)) dealt.push({ uid: c.uid, side: s, reveal: s === "me" });
             }
-            for (const e of frame.events) if (e.k === "move" && e.from === "deck" && e.to !== "hand") dealt.push({ uid: e.uid, side: e.side, reveal: e.to === "grave" || e.to === "banished" });
+            for (const e of frame.events) if (e.k === "move" && e.from === "deck" && e.to !== "hand") dealt.push({ uid: e.uid, side: e.side, reveal: e.to === "grave" || e.to === "banished", pile: e.to });
             // They're hidden from the moment the hand shows: it starts without them, and each appears as it lands.
             const dealing = dealt.length && pace === 1 ? dealt.map((c) => c.uid) : [];
             setEffects((x) => ({ ...x, dealing }));
@@ -324,7 +326,7 @@ export function useDuel(duelId: string | null, onEvent?: (e: DuelEvent, view: Du
                 const nth = { me: 0, opp: 0 };
                 await Promise.all(dealt.map((c) =>
                     sleep(nth[c.side]++ * 150)
-                        .then(() => deal(c.uid, c.side, c.reveal, loud && c.side === "me", () => flushSync(() => setEffects((x) => ({ ...x, dealing: x.dealing.filter((u) => u !== c.uid) }))))),
+                        .then(() => deal(c.uid, c.side, c.reveal, loud && c.side === "me", () => flushSync(() => setEffects((x) => ({ ...x, dealing: x.dealing.filter((u) => u !== c.uid) }))), c.pile)),
                 ));
             }
             for (const e of frame.events) if (e.k === "shuffle" && loud) {
