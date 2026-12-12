@@ -301,13 +301,19 @@ export interface DuelPregameView {
     chooser?: { side: Side; why: 'rps' | 'lost' | 'coin'; hands?: { mine: RpsHand; theirs: RpsHand }; chosen: boolean };
     /** Side decking (game 2 on): your deck as it stands, and whether each of you is done. */
     siding?: { deck: MatchDeck; done: boolean; rivalDone: boolean };
+    /** Calling the match off (a rival match only), as on the board: `asked` you've asked, `asking` your rival asks you. */
+    callOff?: 'asked' | 'asking';
 }
 
-/** What a player does before a game: throw a hand, choose who goes first, or hand in their deck. */
+/**
+ * What a player does before a game: throw a hand, choose who goes first, hand in their deck, or
+ * call the match off (`true` asks, or agrees to the rival's asking; `false` takes it back or refuses).
+ */
 export const PregameActionSchema = z.union([
     z.strictObject({ rps: z.enum(['rock', 'paper', 'scissors']) }),
     z.strictObject({ first: z.boolean() }),
     z.strictObject({ deck: MatchDeckSchema }),
+    z.strictObject({ callOff: z.boolean() }),
 ]);
 export type PregameAction = z.infer<typeof PregameActionSchema>;
 

@@ -8,13 +8,15 @@
 // one the engine plays and one in the progression's pool (out in the TCG before the cutoff). A
 // card is kept at most three times (a fan's list may have more), and Extra Deck monsters go to the
 // Extra Deck whichever part the list had them in. A deck left with fewer than 40 cards fails.
+// The list's side deck is kept too, for the bot to side deck with between games of a match: its
+// cards count toward the three copies, and one the engine or the pool doesn't have is left out.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { CUTOFF_DATE, DUELISTS, canonicalCardId, type DuelistDeck } from '@ygo/shared';
 
 interface Row { type: number; name: string }
 interface ApiCard { id: number; name: string; card_images?: { id: number }[]; misc_info?: { tcg_date?: string }[] }
-interface ApiDeck { deckNum: number; pretty_url: string; main_deck: string | null; extra_deck: string | null }
+interface ApiDeck { deckNum: number; pretty_url: string; main_deck: string | null; extra_deck: string | null; side_deck: string | null }
 
 const TYPE_EXTRA = 0x40 | 0x2000 | 0x800000 | 0x4000000; // Fusion, Synchro, Xyz, Link
 const root = path.resolve(import.meta.dirname, '../..');
@@ -63,15 +65,22 @@ for (const { key, source } of lists) {
     const { name, deckNum, format } = source;
     const raw = await fetchDeck(name, deckNum, format);
     const listed = [...(JSON.parse(raw.main_deck ?? '[]') as string[]), ...(JSON.parse(raw.extra_deck ?? '[]') as string[])].map(Number);
-    const deck: DuelistDeck = { main: [], extra: [], url: `https://ygoprodeck.com/deck/${raw.pretty_url}` };
+    const sideListed = (JSON.parse(raw.side_deck ?? '[]') as string[]).map(Number);
+    const deck: DuelistDeck = { main: [], extra: [], side: [], url: `https://ygoprodeck.com/deck/${raw.pretty_url}` };
     const copies = new Map<string, number>();
     let dropped = 0;
-    for (const id of listed) {
+    const sideNotes: string[] = [];
+    for (const [i, id] of [...listed, ...sideListed].entries()) {
+        const inSide = i >= listed.length;
         const code = canonicalCardId(id);
         const row = engine[code];
         const date = firstOut.get(id) ?? firstOut.get(code);
-        if (!row) problems.push(`${key}: the engine doesn't know ${id}`);
-        else if (!date || date >= CUTOFF_DATE) problems.push(`${key}: ${row.name} isn't in the pool (first out ${date ?? 'never in the TCG'})`);
+        const problem = !row ? `the engine doesn't know ${id}` : !date || date >= CUTOFF_DATE ? `${row.name} isn't in the pool (first out ${date ?? 'never in the TCG'})` : null;
+        if (problem && inSide) {
+            sideNotes.push(problem);
+            continue;
+        }
+        if (problem) problems.push(`${key}: ${problem}`);
         if (!row) continue;
         const n = (copies.get(row.name) ?? 0) + 1;
         copies.set(row.name, n);
@@ -79,11 +88,13 @@ for (const { key, source } of lists) {
             dropped++;
             continue;
         }
-        ((row.type & TYPE_EXTRA) !== 0 ? deck.extra : deck.main).push(code);
+        (inSide ? deck.side! : (row.type & TYPE_EXTRA) !== 0 ? deck.extra : deck.main).push(code);
     }
     if (deck.main.length < 40) problems.push(`${key}: only ${deck.main.length} Main Deck cards`);
+    if (!deck.side!.length) delete deck.side;
     out[key] = deck;
-    console.log(`${key.padEnd(16)} ${deck.main.length}/${deck.extra.length}${dropped ? ` (${dropped} copies over 3 left out)` : ''}  ${name}`);
+    console.log(`${key.padEnd(16)} ${deck.main.length}/${deck.extra.length}/${deck.side?.length ?? 0}${dropped ? ` (${dropped} copies over 3 left out)` : ''}  ${name}`);
+    for (const note of sideNotes) console.log(`  side deck: ${note}, left out`);
 }
 if (problems.length) {
     console.error(`\n${problems.join('\n')}`);
@@ -98,7 +109,7 @@ console.log(`\nWrote ${Object.keys(out).length} decks.`);
 const host = process.env.NEXT_PUBLIC_IMAGE_HOST
     ?? readFileSync(path.join(root, 'web/.env.local'), 'utf-8').match(/^NEXT_PUBLIC_IMAGE_HOST=(.+)$/m)?.[1]?.trim();
 if (host) {
-    const codes = [...new Set(Object.values(out).flatMap((d) => [...d.main, ...d.extra]))];
+    const codes = [...new Set(Object.values(out).flatMap((d) => [...d.main, ...d.extra, ...(d.side ?? [])]))];
     const missing: number[] = [];
     const has = async (file: string): Promise<boolean> => {
         for (let attempt = 0; attempt < 5; attempt++) {

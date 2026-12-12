@@ -2,7 +2,7 @@ import {
     OcgLocation as L, OcgMessageType as M, OcgPosition as P, OcgResponseType as R, SelectBattleCMDAction as B, SelectIdleCMDAction as I,
     type OcgMessage, type OcgResponse,
 } from 'ocgcore-wasm';
-import { declarableCard } from './declare';
+import { cardToName } from './declare';
 import { evaluate } from './bot-eval';
 import { simulate, type Through } from './bot-sim';
 import { BOT_LEVELS as PLAYABLE, type BotLevel as PlayableLevel } from '@ygo/shared';
@@ -364,17 +364,17 @@ function attackWith(m: BattleMsg, duel: DuelSession, index: number, atk: number)
     return { type: R.SELECT_BATTLECMD, action: B.SELECT_BATTLE, index };
 }
 
-/** For "declare a card name": a card the rival has shown (the one seen most), else Raigeki. */
 /**
- * The card the bot names: the one the rival shows most, among those the question's filter allows
- * (a card outside it is refused: "declare a monster card name"), else any card it allows.
+ * For "declare a card name": a card it saw in the rival's hand, else one the rival showed and may
+ * have more of, else a staple (declare.ts, `cardToName`). What the rival showed is what this duel
+ * noted; in the look-ahead's copies, which note nothing, what's face up on their side now.
  */
 function announceCard(m: Extract<OcgMessage, { type: M.ANNOUNCE_CARD }>, duel: DuelSession, team: Team): number {
     const opp = duel.view(team).opp;
-    const seen = new Map<number, number>();
-    for (const c of [...opp.grave, ...opp.banished, ...opp.monsters, ...opp.spells]) if (c?.code) seen.set(c.code, (seen.get(c.code) ?? 0) + 1);
-    const preferred = [...[...seen.entries()].sort((a, b) => b[1] - a[1]).map(([code]) => code), 12580477];
-    return declarableCard(duel.engine, m.opcodes, preferred) ?? preferred[0]!;
+    const now = [...opp.grave, ...opp.banished, ...opp.monsters, ...opp.spells, opp.field].flatMap((c) => (c?.code ? [c.code] : []));
+    const noted = duel.shown((1 - team) as Team);
+    const known = { inHand: opp.hand.flatMap((c) => (c.code ? [c.code] : [])), shown: noted.length ? noted : now };
+    return cardToName(duel.engine, m.opcodes, known) ?? 12580477;
 }
 
 /**
