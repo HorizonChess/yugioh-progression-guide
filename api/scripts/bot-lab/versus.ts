@@ -11,7 +11,10 @@ import { DUELISTS, duelistDeck } from '@ygo/shared';
 import { botAnswer, type BotLevel } from '@ygo/duel/bot';
 import { loadEngine } from '../../src/duel/engine';
 import { DUEL_RULES, DuelSession, type Team } from '@ygo/duel/session';
-import { botAnswer as prevAnswer } from './prev/bot';
+// prev/ is a local copy and git-ignored, so it isn't there on GitHub: load it by a path the type
+// check doesn't follow (a fixed './prev/bot' import broke CI's typecheck).
+const prevPath = './prev/bot';
+const { botAnswer: prevAnswer } = (await import(prevPath)) as typeof import('@ygo/duel/bot');
 
 const [level = 'hard', pairs = '10', prevLevel = level] = process.argv.slice(2);
 const engine = await loadEngine();
