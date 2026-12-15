@@ -123,8 +123,11 @@ export const recordDeviceAnswers = (duelId: string, body: DeviceAnswers) =>
     apiRequest<{ duel: DuelSummary; match?: DuelMatchView }>("POST", `/api/duels/${duelId}/answers`, body, tokenHeader(duelId));
 
 /** A step before a game of a match: a hand thrown, who goes first, or the side-decked deck. */
+/** A pregame step that started the game: how rock-paper-scissors went (when it decided this game) and whether you go first. */
+export interface PregameStarted { rps?: NonNullable<DuelMatchView["rps"]>; first: boolean }
+
 export const pregameAct = (duelId: string, action: PregameAction) =>
-    apiRequest<{ duel: DuelSummary; pregame?: DuelPregameView }>("POST", `/api/duels/${duelId}/pregame`, action, tokenHeader(duelId));
+    apiRequest<{ duel: DuelSummary; pregame?: DuelPregameView; started?: PregameStarted }>("POST", `/api/duels/${duelId}/pregame`, action, tokenHeader(duelId));
 
 export const acceptDuel = async (duelId: string, deckId: string) => (await apiRequest<{ duel: DuelSummary }>("POST", `/api/duels/${duelId}/accept`, { deckId })).duel;
 

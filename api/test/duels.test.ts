@@ -760,6 +760,28 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         expect((await lookAt(duel.id, mine)).pregame.callOff).toBeUndefined();
     });
 
+    it('says how rock-paper-scissors went when the bot wins it: the throw that loses starts the game at once', async () => {
+        // The bot throws at random: new matches until it wins one (a tie is thrown again).
+        for (let match = 0; match < 40; match++) {
+            const { duel, token } = (await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [], side: [] }, setName: TIMELINE[0], against: 'bot' } })).json();
+            const mine = { 'x-duel-token': token };
+            let res = (await pregame(duel.id, mine, { rps: 'rock' })).json();
+            for (let i = 0; i < 30 && res.pregame?.rps; i++) res = (await pregame(duel.id, mine, { rps: 'rock' })).json();
+            if (res.pregame) {
+                // You won: you choose, under the showdown; nothing has started.
+                expect(res.started).toBeUndefined();
+                await app.inject({ method: 'POST', url: `/api/duels/${duel.id}/concede`, headers: mine });
+                continue;
+            }
+            // The bot won and chose to go first, in the same step: the reply says so, for the showdown
+            // to play before the game is dealt.
+            expect(res.duel.status).toBe('active');
+            expect(res.started).toEqual({ rps: { mine: 'rock', theirs: 'paper', won: false }, first: false });
+            return;
+        }
+        throw new Error('the bot never won rock-paper-scissors');
+    });
+
     it('opens a match on rock-paper-scissors, and lets the loser of a game side deck and choose who goes first', async () => {
         const SANGAN = 26202165;
         const started = await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [], side: [SANGAN, SANGAN] }, setName: TIMELINE[0], against: 'bot' } });

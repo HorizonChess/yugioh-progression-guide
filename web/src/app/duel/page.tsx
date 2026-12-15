@@ -8,10 +8,10 @@ import GuideSprite from "@/components/layout/GuideSprite";
 import { useAuth } from "@/context/AuthContext";
 import { useProgression } from "@/context/ProgressionContext";
 import { fetchAllSets } from "@/lib/api";
-import { acceptDuel, carryGuestToken, concedeDuel, declineDuel, duelPath, getDuel, getDuelRecord, guestDuelToken, pregameAct, type DuelSummary } from "@/lib/duel-client";
+import { acceptDuel, carryGuestToken, concedeDuel, declineDuel, duelPath, getDuel, getDuelRecord, guestDuelToken, pregameAct, type DuelSummary, type PregameStarted } from "@/lib/duel-client";
 import type { DuelPregameView, PregameAction } from "@ygo/shared";
 import type { LocalGame } from "@/components/duel/useDuel";
-import PreGame from "@/components/duel/PreGame";
+import PreGame, { RpsResult } from "@/components/duel/PreGame";
 import { gameConfirm } from "@/components/ui/GameDialog";
 import { latestDeck, markDeckUsed } from "@/lib/deck-choice";
 import { ruleLines } from "@/lib/guide/lines";
@@ -38,6 +38,8 @@ function DuelPageContent() {
     /** Before a game of a match: what's still to be done, and whether a step of mine is on its way. */
     const [pregame, setPregame] = useState<DuelPregameView | null>(null);
     const [acting, setActing] = useState(false);
+    /** Your throw lost rock-paper-scissors and started the game (the bot chose at once): its showdown, until Duel!. */
+    const [lost, setLost] = useState<(PregameStarted & { rps: NonNullable<PregameStarted["rps"]>; rival: string }) | null>(null);
     /** Once the game is on: whether it's played on this device (a practice game against the bot), and how. */
     const [local, setLocal] = useState<{ id: string; game?: LocalGame } | undefined>(undefined);
     // A guest's practice duel opens with the token this browser kept. The server can't see it, so
@@ -95,6 +97,8 @@ function DuelPageContent() {
     if (error) return <Message text={error} onBack={() => router.push(home)} />;
     // (Also between a match's games: the next game's page, while its duel loads.)
     if (!id || !duel || duel.id !== id) return <Message text="Shuffling the decks…" />;
+    // Before the decks are shuffled and dealt (the board loads behind it).
+    if (lost) return <RpsResult duelId={id} rps={lost.rps} first={lost.first} rival={lost.rival} onDuel={() => setLost(null)} />;
     if (broken && duel.status === "active") {
         const rival = duel.kind === "rival";
         const end = () => void concedeDuel(id).then(() => router.push(home)).catch((e: Error) => setError(e.message));
@@ -148,7 +152,9 @@ function DuelPageContent() {
     if (duel.status === "pregame" && pregame) {
         const act = (action: PregameAction) => {
             setActing(true);
-            pregameAct(id, action).then(({ duel: d, pregame: p }) => {
+            const rival = pregame.rival.name;
+            pregameAct(id, action).then(({ duel: d, pregame: p, started }) => {
+                if (started?.rps && !started.rps.won) setLost({ ...started, rps: started.rps, rival });
                 setDuel(d);
                 setPregame(p ?? null);
             }).catch((e: Error) => setError(e.message)).finally(() => setActing(false));
