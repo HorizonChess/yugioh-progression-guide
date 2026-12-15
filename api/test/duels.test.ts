@@ -822,7 +822,9 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         await ready(duel.id, [mine]);
         // In game 1 you show plenty of backrow (as if sprung over the game), then give the game up.
         const before = await app.db.collection('duels').findOne({ _id: new ObjectId(duel.id) });
-        const seat = before!.players.findIndex((p: { bot: boolean }) => !p.bot), botSeat = 1 - seat;
+        // A started game keeps its players in turn order (by team); the match's decks and what was shown
+        // are by seat. `seats` maps one to the other: who went first is down to rock-paper-scissors.
+        const seat = before!.seats[before!.players.findIndex((p: { bot: boolean }) => !p.bot)], botSeat = 1 - seat;
         const shown: number[][] = [[], []];
         shown[seat] = [MIRROR_FORCE, REINFORCEMENTS, REINFORCEMENTS, 4206964];
         await app.db.collection('duels').updateOne({ _id: new ObjectId(duel.id) }, { $set: { 'match.shown': shown } });
