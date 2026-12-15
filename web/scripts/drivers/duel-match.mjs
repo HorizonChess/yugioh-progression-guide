@@ -48,6 +48,8 @@ try {
     let chose = false;
     for (let i = 0; i < 40 && !(await page.locator(".df-phases").count()); i++) {
         if (await button("Paper").count()) await button("Paper").click().catch(() => {});
+        // The bot won and chose at once: its showdown, before the game is dealt.
+        else if (await button("Duel!").count()) await button("Duel!").click().catch(() => {});
         else if (await button("Go second").count()) {
             check((await page.getByText("You won, so you choose who goes first.").count()) === 1, "winning it, you choose who goes first");
             await page.screenshot({ path: outPath(`duel-match-choose-${tag}.png`) });

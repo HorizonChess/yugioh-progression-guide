@@ -248,7 +248,12 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
         const after = await app.duels.pregame(duel, seat as Seat, body.data);
         if (typeof after === 'string') return fail(reply, after);
         // The game may have started on this very step: then the players have teams, not seats.
-        return { duel: summary(after), ...(after.status === 'pregame' ? { pregame: app.duels.pregameView(after, seat as Seat) } : {}) };
+        if (after.status === 'pregame') return { duel: summary(after), pregame: app.duels.pregameView(after, seat as Seat) };
+        // Started: how rock-paper-scissors went (when it decided this game) and whether you go first,
+        // so a throw that loses to the bot (it chooses at once) shows the showdown before the deal.
+        const team = after.seats ? after.seats.indexOf(seat as Seat) : seat;
+        const rps = app.duels.matchView(after, team as Team)?.rps;
+        return { duel: summary(after), started: { ...(rps ? { rps } : {}), first: team === 0 } };
     });
 
     app.post('/duels/:duelId/concede', { preHandler: loadUser }, async (request, reply) => {

@@ -1,6 +1,6 @@
 // Rock-paper-scissors as a showdown: against the bot, throw Rock until each outcome has been seen.
 // Winning, the pregame shows both cards turned over and then asks who goes first; losing, the bot
-// chooses at once and the board opens on the showdown (its hand, and that it chose to go first);
+// chooses at once and its showdown plays before the game is dealt (its hand, and that it chose to go first);
 // a tie shows both cards, then asks for another throw.
 //
 //   npm run test-server -w @ygo/api   (WEB_DIST serves the built web on the same port)
@@ -36,12 +36,12 @@ try {
             const rock = page.locator(".pg-rps[aria-label='Rock']");
             await rock.or(page.locator(".rps, .df-phases")).first().waitFor({ timeout: 15000 });
             if (await page.locator(".df-rps .rps").count()) {
-                // Lost: the bot chose at once, and the board opens on the showdown.
+                // Lost: the bot chose at once; its showdown plays before the game is dealt.
                 await page.waitForTimeout(2600);
                 const text = (await page.locator(".df-rps").textContent()) ?? "";
                 if (!seen.lose) {
                     await shot("lose");
-                    check(/Practice Bot wins!/.test(text) && /chose to go first/.test(text), `lost: the board shows it (${text.replace(/\s+/g, " ").trim()})`);
+                    check(/Practice Bot wins!/.test(text) && /chose to go first/.test(text), `lost: the showdown shows it (${text.replace(/\s+/g, " ").trim()})`);
                     check((await page.locator(".df-rps .rps-face").count()) === 2, "both hands are turned over");
                 }
                 seen.lose = true;

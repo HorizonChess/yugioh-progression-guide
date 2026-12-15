@@ -22,6 +22,37 @@ export const rpsSeenKey = (duelId: string) => `ygo-rps-seen:${duelId}`;
 /** How long the showdown must be on screen to count as seen (its cards turn over and strike by then). */
 const RPS_SEEN_MS = 2400;
 
+/**
+ * Rock-paper-scissors lost to a rival who chose at once (the bot): your throw started the game, so the
+ * showdown plays here, before the decks are shuffled and dealt, and the game opens on Duel!. (It was
+ * played on the board, over the opening deal: you saw the result only once the game had started.)
+ */
+export function RpsResult({ duelId, rps, first, rival, onDuel }: {
+    duelId: string;
+    rps: { mine: RpsHand; theirs: RpsHand; won: boolean };
+    /** You go first. */
+    first: boolean;
+    rival: string;
+    onDuel: () => void;
+}) {
+    const go = () => {
+        // Seen: the board doesn't play it again.
+        sessionStorage.setItem(rpsSeenKey(duelId), "1");
+        onDuel();
+    };
+    const winnerFirst = first === rps.won;
+    return (
+        <div className="df-arena">
+            <div className="df-rps" onClick={go}>
+                <RpsShowdown mine={rps.mine} theirs={rps.theirs} rival={rival}>
+                    <p className="df-rps__first">{rps.won ? "You" : rival} chose to go {winnerFirst ? "first" : "second"}.</p>
+                    <button type="button" className="df-opt">Duel!</button>
+                </RpsShowdown>
+            </div>
+        </div>
+    );
+}
+
 export default function PreGame({ duelId, view, busy, onAct, onGiveUp }: {
     duelId: string;
     view: DuelPregameView;
