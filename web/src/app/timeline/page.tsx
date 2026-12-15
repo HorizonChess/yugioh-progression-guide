@@ -126,7 +126,7 @@ export default function Timeline() {
                 layout above this page.) */}
             <section className="relative flex flex-col items-center justify-center gap-[clamp(0.75rem,3vh,2rem)] py-[clamp(0.5rem,2vh,1.5rem)] min-h-0 min-w-0">
                 <div className="animate-in slide-in-from-top-10 duration-700">
-                    <CartoucheButton href="/deck-builder" className="w-[clamp(12rem,min(18vw,26vh),17rem)]">
+                    <CartoucheButton href="/deck-builder" className="timeline-lead">
                         Prepare Your Deck
                     </CartoucheButton>
                 </div>
