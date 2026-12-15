@@ -25,8 +25,9 @@ import StatsPanel from "@/components/timeline/StatsPanel";
  *
  * Layout is a full-height CSS grid (timeline / HUD; the nav is hoisted to the
  * root layout above this page). Element sizes are vh/clamp-driven so the whole
- * page fits any screen height without a page scrollbar; only the carousel
- * scrolls horizontally.
+ * page fits most screen heights without a page scrollbar; only the carousel
+ * scrolls horizontally. A screen too short for it all (a phone turned sideways)
+ * scrolls the page up and down.
  */
 export default function Timeline() {
     const { currentSetIndex, matchHistory, hasLoaded, series } = useProgression();
@@ -50,10 +51,14 @@ export default function Timeline() {
 
     // Auto-scroll to the current set on load
     useEffect(() => {
-        if (!loading && !isPhone && scrollContainerRef.current) {
+        const rail = scrollContainerRef.current;
+        if (!loading && !isPhone && rail) {
             const currentElement = document.getElementById(`set-${currentSetIndex}`);
             if (currentElement) {
-                currentElement.scrollIntoView({ behavior: "smooth", inline: "center", block: "center" });
+                // Along the rail only: scrollIntoView would also scroll the page down on a short
+                // screen, taking "Prepare Your Deck" up under the top bar.
+                const r = rail.getBoundingClientRect(), e = currentElement.getBoundingClientRect();
+                rail.scrollTo({ left: rail.scrollLeft + e.left - r.left - (r.width - e.width) / 2, behavior: "smooth" });
             }
         }
     }, [loading, currentSetIndex, isPhone]);
@@ -120,11 +125,14 @@ export default function Timeline() {
     }
 
     return (
-        <main className="h-full w-full overflow-hidden text-white font-sans selection:bg-primary selection:text-black grid grid-rows-[1fr_auto] grid-cols-[minmax(0,1fr)]">
+        <main className="h-full w-full overflow-x-hidden overflow-y-auto text-white font-sans selection:bg-primary selection:text-black grid grid-rows-[1fr_auto] grid-cols-[minmax(0,1fr)]">
             {/* Row 1: Timeline region — fills the 1fr row. min-w-0 stops the wide
                 carousel from expanding the grid. (The nav is hoisted to the root
-                layout above this page.) */}
-            <section className="relative flex flex-col items-center justify-center gap-[clamp(0.75rem,3vh,2rem)] py-[clamp(0.5rem,2vh,1.5rem)] min-h-0 min-w-0">
+                layout above this page.) It never gets shorter than what's in it:
+                squeezed on a short screen (a phone turned sideways), the centred
+                column spilled out above, under the top bar, and below, over the
+                buttons. There the page scrolls instead. */}
+            <section className="relative flex flex-col items-center justify-center gap-[clamp(0.75rem,3vh,2rem)] py-[clamp(0.5rem,2vh,1.5rem)] min-w-0">
                 <div className="animate-in slide-in-from-top-10 duration-700">
                     <CartoucheButton href="/deck-builder" className="timeline-lead">
                         Prepare Your Deck
