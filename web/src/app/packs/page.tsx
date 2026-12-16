@@ -11,6 +11,7 @@ import GuideSprite from "@/components/layout/GuideSprite";
 import { errataLine, pullLine, ruleLines } from "@/lib/guide/lines";
 import { errataBetween, ruleChangeAt } from "@ygo/shared";
 import { guide, seed } from "@/lib/guide/store";
+import { useTour } from "@/lib/guide/useTour";
 import StoreView from "@/components/packs/StoreView";
 import PackStageView from "@/components/packs/PackStageView";
 import { ownedCountsById } from "@/lib/collection";
@@ -34,6 +35,7 @@ import { dropFlight } from "@/lib/pack-flight";
 function PacksPageContent() {
     const { currentSetIndex, series, rewards, repo, hasLoaded, openPacks, activeOpening, flip, saveOpening, reroll, collection } = useProgression();
     const { user } = useAuth();
+    const tour = useTour();
     const router = useRouter();
     const searchParams = useSearchParams();
 
@@ -144,6 +146,8 @@ function PacksPageContent() {
             await flushFlips();
             await saveOpening(openingId.current);
             openingId.current = null;
+            // The tour's first step is done; the binder is where this goes next anyway.
+            tour.did("packs", { quiet: true });
             router.push("/collection");
         } catch (error) {
             alertRepoError(error);
@@ -222,8 +226,9 @@ function PacksPageContent() {
                         saidOnFlip.current.add(card.id);
                         setTimeout(() => guide.say(line), 700);
                     }}
-                    onNextPack={pack.handleNextPack}
-                    onOpenAll={pack.handleOpenAll}
+                    // The pack leaves the table, and with it whatever he was saying about its cards.
+                    onNextPack={() => { guide.dropCards(); pack.handleNextPack(); }}
+                    onOpenAll={() => { guide.dropCards(); pack.handleOpenAll(); }}
                     onBack={handleDiscardAndExit}
                 />
             </div>

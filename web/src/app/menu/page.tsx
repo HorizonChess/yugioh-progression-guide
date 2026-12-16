@@ -7,25 +7,33 @@ import { PENDING_JOIN_KEY } from "@/lib/duo-client";
 import { asset } from '@/lib/utils';
 import SaveSlotList from "@/components/layout/SaveSlotList";
 import { useAuth } from "@/context/AuthContext";
-import { useProgression } from "@/context/ProgressionContext";
+import { alertRepoError, useProgression } from "@/context/ProgressionContext";
+import { useNotifications } from "@/context/NotificationsContext";
 import GuideSprite from "@/components/layout/GuideSprite";
 import { useWelcome } from "@/lib/guide/welcome";
 import MenuItem, { MenuItemData } from "@/components/menu/MenuItem";
 import MenuSignIn from "@/components/menu/MenuSignIn";
 import MenuOptions from "@/components/menu/MenuOptions";
+import NewRunSetup from "@/components/menu/NewRunSetup";
+
+type View = "menu" | "runs" | "new" | "signin" | "options";
 
 /**
- * The main MENU (route: /menu), on the hieroglyph wall: slanted lacquer tablets
- * on the left (Campaign flips to the save-slot list), Yugi in the torchlight on
- * the right (above the menu on phones), and a status footer. SIGN IN and SIGN
- * OUT stay here; BACK TO TITLE goes to the title screen (/), where new players
- * sign up.
+ * The main MENU (route: /menu), on the hieroglyph wall: slanted lacquer tablets on the
+ * left, Yugi in the torchlight on the right (above the menu on phones), and a status
+ * footer. The golden tablet is always the way to play: CONTINUE goes straight back onto
+ * the last run's road, or NEW GAME opens the run setup when there's no run yet. LOAD GAME
+ * lists them all. SIGN IN and SIGN OUT stay here; BACK TO TITLE goes to the title screen
+ * (/), where new players sign up. Arriving from the title with no run (/menu/?start)
+ * opens the setup at once.
  */
 export default function Menu() {
-    const [view, setView] = useState<"menu" | "saves" | "signin" | "options">("menu");
-    const { activeSeriesId } = useProgression();
+    const [view, setView] = useState<View>("menu");
+    const { seriesList, activeSeriesId, hasLoaded, loadSeries } = useProgression();
     const { user, loading, signOut } = useAuth();
+    const { invites } = useNotifications();
     const router = useRouter();
+    const ready = !loading && hasLoaded;
 
     // A join link opened while signed out picks up again once signed in.
     useEffect(() => {
@@ -40,27 +48,54 @@ export default function Menu() {
         if (code) router.replace(`/join/?code=${encodeURIComponent(code)}`);
     }, [loading, user, router]);
 
+    // Straight from the title with nothing to continue: the first thing to do is start a run.
+    const nothingYet = seriesList.length === 0 && invites.length === 0;
+    useEffect(() => {
+        if (!ready || !new URLSearchParams(window.location.search).has("start")) return;
+        router.replace("/menu/");
+        if (nothingYet) setView("new");
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the runs are known
+    }, [ready]);
+
+    // The run to carry on with: the one in play, else the one played last.
+    const last = seriesList.find((s) => s.id === activeSeriesId) ?? [...seriesList].sort((a, b) => b.lastPlayed - a.lastPlayed)[0];
+    const carryOn = async () => {
+        if (!last) return;
+        await loadSeries(last.id).catch(alertRepoError);
+        router.push("/timeline");
+    };
+
+    const play: MenuItemData = last
+        ? { label: "CONTINUE", action: () => void carryOn(), description: `${last.name} · Stage ${last.currentSetIndex + 1}${last.currentSetName ? ` · ${last.currentSetName}` : ""}` }
+        : { label: "NEW GAME", action: () => setView("new"), description: user ? "Start your first run" : "Start your first run, as a guest on this device" };
+    const runs: MenuItemData[] = nothingYet
+        ? []
+        : [{
+              label: "LOAD GAME",
+              action: () => setView("runs"),
+              description: invites.length
+                  ? `${invites.length} invite${invites.length === 1 ? "" : "s"} waiting`
+                  : `${seriesList.length} run${seriesList.length === 1 ? "" : "s"} · switch, or start a new one`,
+          }];
     const account: MenuItemData[] = !user
         ? [{ label: "SIGN IN", action: () => setView("signin"), description: "Keep your progress in an account", guide: "account" }]
         : [{ label: "SIGN OUT", action: () => void signOut(), description: `Signed in as ${user.duelistName}`, guide: "account" }];
-    const menuItems: MenuItemData[] = loading
+    const menuItems: MenuItemData[] = !ready
         ? []
         : [
-              { label: "CAMPAIGN MODE", action: () => setView("saves"), description: user ? "Continue your progression journey" : "Playing as a guest, on this device" },
-              {
-                  label: "CARD COLLECTION",
-                  href: "/collection",
-                  description: activeSeriesId ? "View your acquired cards" : "Pick a save in Campaign Mode first",
-                  disabled: !activeSeriesId,
-              },
+              play,
+              ...runs,
               { label: "OPTIONS", action: () => setView("options"), description: "Sound and the guide", guide: "options" },
               ...account,
               { label: "BACK TO TITLE", href: "/", description: user ? "Return to the title screen" : "Return to the title screen, to sign up or play as a guest" },
           ];
 
-    // Yugi's hello on the main menu, then a word on Campaign Mode's list the first time it opens.
-    useWelcome("menu", !loading && view === "menu", { account: user ? "member" : "guest" });
-    useWelcome("campaign", view === "saves", { account: user ? "member" : "guest" });
+    // Yugi's hello wherever the player starts, then a word on the screen in front of them.
+    const who = { account: user ? "member" : "guest" } as const;
+    useWelcome("hello", ready && (view === "menu" || view === "new"), who);
+    useWelcome("menu", ready && view === "menu", who);
+    useWelcome("campaign", view === "runs", who);
+    useWelcome("new-run", view === "new", who);
 
     return (
         <main className="menu-screen">
@@ -72,7 +107,7 @@ export default function Menu() {
                     <span className="menu-yugi__glow" />
                 </div>
 
-                {/* The menu, or the save-slot list once Campaign is chosen */}
+                {/* The menu, or the screen one of its tablets opens */}
                 <div className="menu-screen__left">
                     <div className="menu-word">
                         <small>The road through history</small>
@@ -80,18 +115,23 @@ export default function Menu() {
                     </div>
                     {view !== "menu" ? (
                         <div className="menu-form animate-in slide-in-from-left-10 fade-in duration-300">
-                            <button onClick={() => setView("menu")} className="menu-back">‹ Back to the menu</button>
-                            {view === "saves" ? <SaveSlotList /> : view === "options" ? <MenuOptions /> : <MenuSignIn onDone={() => setView("menu")} />}
+                            <button onClick={() => setView(view === "new" && !nothingYet ? "runs" : "menu")} className="menu-back">
+                                {view === "new" && !nothingYet ? "‹ Back to load game" : "‹ Back to the menu"}
+                            </button>
+                            {view === "runs" ? <SaveSlotList onNew={() => setView("new")} />
+                                : view === "new" ? <NewRunSetup onCancel={() => setView(nothingYet ? "menu" : "runs")} />
+                                : view === "options" ? <MenuOptions />
+                                : <MenuSignIn onDone={() => setView("menu")} />}
                         </div>
                     ) : (
                         <div className="menu-items animate-in slide-in-from-left-10 fade-in duration-300">
                             {menuItems.map((item, idx) =>
                                 item.href ? (
-                                    <Link key={idx} data-guide={item.guide} href={item.disabled ? "#" : item.href} className={`block group relative ${item.disabled ? "cursor-not-allowed" : ""}`} aria-disabled={item.disabled || undefined}>
+                                    <Link key={item.label} data-guide={item.guide} href={item.href} className="block group relative">
                                         <MenuItem item={item} main={idx === 0} />
                                     </Link>
                                 ) : (
-                                    <button key={idx} data-guide={item.guide} onClick={item.action} disabled={item.disabled} className={`block w-full text-left group relative ${item.disabled ? "cursor-not-allowed" : ""}`}>
+                                    <button key={item.label} data-guide={item.guide} onClick={item.action} className="block w-full text-left group relative">
                                         <MenuItem item={item} main={idx === 0} />
                                     </button>
                                 )

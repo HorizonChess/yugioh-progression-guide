@@ -5,7 +5,7 @@ import type { RewardEntry, RivalReward, WheelPrize } from "@/lib/rewards";
 import type { SavedDeck } from "@/lib/storage";
 import { RepoError, type CreateSeriesInput, type GameRepository, type Opening, type OpenOptions, type PlayerView, type SeriesView } from "./types";
 
-interface ServerSeries extends Omit<SeriesView, "lastPlayed" | "matchHistory" | "pendingReport" | "openingsSaved"> {
+interface ServerSeries extends Omit<SeriesView, "lastPlayed" | "matchHistory" | "pendingReport" | "openingsSaved" | "record"> {
     matchHistory: { setName: string; winnerId: string | null; at: string }[];
     updatedAt: string;
     /** Only on a single series. */
@@ -53,8 +53,10 @@ export class RemoteRepo implements GameRepository {
     }
 
     private series({ updatedAt, pendingReport, openingsSaved, ...s }: ServerSeries): SeriesView {
+        const wins = s.matchHistory.filter((m) => m.winnerId === this.userId).length;
         return {
             ...s,
+            record: { wins, losses: s.matchHistory.length - wins },
             lastPlayed: Date.parse(updatedAt),
             pendingReport: pendingReport ?? null,
             openingsSaved: openingsSaved ?? [],

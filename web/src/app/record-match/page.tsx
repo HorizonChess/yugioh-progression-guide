@@ -1,6 +1,7 @@
 "use client";
 
 import { useWelcome } from "@/lib/guide/welcome";
+import { useTour } from "@/lib/guide/useTour";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
 import { RepoError, type PendingReport } from "@/lib/repo/types";
 import { fetchAllSets, CardSet } from "@/lib/api";
@@ -101,7 +102,10 @@ export default function RecordMatchPage() {
     // In duo the result waits for the rival; the page then shows it as pending.
     // Yugi on the result. In solo the opponent is the set; in duo, the rival.
     const rivalName = series?.members.find((m) => m.id !== userId)?.duelistName ?? "your rival";
+    const tour = useTour();
     const cheer = (won: boolean) => {
+        // On the tour: after his word on the result, where the prize is kept.
+        tour.did("duel");
         const after = won ? (streak > 0 ? streak + 1 : 1) : streak < 0 ? streak - 1 : -1;
         guide.say(resultLine(won, { mode: series?.mode ?? "solo", rival: rivalName, streak: after, next: sets[currentSetIndex + 1]?.set_name, seed: seed() }));
     };

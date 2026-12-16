@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { asset } from '@/lib/utils';
 import { useProgression } from "@/context/ProgressionContext";
 import { Sfx } from "@/components/packs/stage/fx";
-import { guide, serverState, type Spoken } from "@/lib/guide/store";
+import { usePathname, useRouter } from "next/navigation";
+import { guide, serverState, waitsForTap, type Spoken } from "@/lib/guide/store";
 import type { Mood } from "@/lib/guide/lines";
-import { useSpotlight } from "@/components/layout/GuideSpotlight";
+import { skipTour } from "@/lib/guide/welcome";
+import { cardTarget, findTarget, useSpotlight } from "@/components/layout/GuideSpotlight";
 
 /* Each mood is cropped to the same 338x700 frame with his feet on the bottom edge, so he
    stands in the same spot whatever his mood (the old sprites were 640 px squares with him
@@ -22,6 +24,8 @@ const STONE = asset("/ui/stone_texture.webp");
 const TYPE_MS = 22;
 /** How long he stays once the words are out: time to read them, then a beat. */
 const readMs = (text: string) => 2600 + text.length * 30;
+/** A line with a button stays longer: time to decide. */
+const GO_MS = 8000;
 
 /**
  * Yugi, the guide. Like characters in old games, he slides in from the left edge when
@@ -37,11 +41,28 @@ const readMs = (text: string) => 2600 + text.length * 30;
  * screen that already shows him (the main menu's painting).
  *
  * A line with a `target` lights up what it's about (GuideSpotlight), and he stands where
- * he won't cover it.
+ * he won't cover it. A line about a card rings that card softly wherever a list on the page
+ * shows it, without dimming or moving anything. A word on a card never waits for a tap.
+ *
+ * He follows the player: lines that pointed at a screen are dropped on leaving it, and a
+ * welcome line whose target goes away (the player did what it said) goes with it.
+ *
+ * A line can carry a button (`go`): the tour's way to the next screen. Tour lines also show
+ * which step they are, and a way to skip the rest.
  */
 export default function GuideSprite({ at: standAt, bare = false }: { at?: string; bare?: boolean }) {
     const { isGuideVisible } = useProgression();
-    const { line: current, more } = useSyncExternalStore(guide.subscribe, guide.state, serverState);
+    const router = useRouter();
+    const pathname = usePathname().replace(/(.)\/$/, "$1");
+    // The store learns which screen this is before the screen's own welcome speaks, and how to
+    // tell whether what a line points at is here (a line with a button stands by itself).
+    useEffect(() => {
+        guide.presentBy((l) => !l.target || !!l.go || !!findTarget(l.target));
+        guide.at(pathname);
+    }, [pathname]);
+    const { line: current, more: waiting } = useSyncExternalStore(guide.subscribe, guide.state, serverState);
+    // Only a conversation holds for a tap; words on cards move along by themselves.
+    const more = current && waitsForTap(current) ? waiting : 0;
     // The last line stays on the tablet while he slides away.
     const [shown, setShown] = useState<Spoken | null>(current);
     if (current && current !== shown) setShown(current);
@@ -64,7 +85,7 @@ export default function GuideSprite({ at: standAt, bare = false }: { at?: string
         // Words out: with more to say he waits for a tap; after the last line, time to read, then away.
         if (typedOut) {
             if (more) return;
-            const t = setTimeout(next, readMs(text));
+            const t = setTimeout(next, readMs(text) + (current?.go ? GO_MS : 0));
             return () => clearTimeout(t);
         }
         const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -75,6 +96,7 @@ export default function GuideSprite({ at: standAt, bare = false }: { at?: string
             setTyped((n) => n + 1);
         }, typed === 0 ? 550 : TYPE_MS);
         return () => clearTimeout(t);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- `current` changes with `text` and `next`
     }, [onStage, typed, typedOut, more, text, next]);
 
     // A tap finishes the line, then moves on.
@@ -85,19 +107,28 @@ export default function GuideSprite({ at: standAt, bare = false }: { at?: string
     // While he has more to say (▼) he stays until his tablet is tapped, so a stray tap
     // doesn't cut a conversation short.
     const root = useRef<HTMLDivElement>(null);
-    const { spot, rise } = useSpotlight(root, current?.target, onStage, current?.at);
+    const aboutCard = !current?.target && current?.card !== undefined;
+    const { spot, rise } = useSpotlight(root, current?.target ?? (aboutCard ? cardTarget(current.card!) : undefined), onStage, current?.at, { soft: aboutCard, onLost: next });
+    const go = current?.go;
     useEffect(() => {
         if (!onStage || !window.matchMedia("(max-width: 767px)").matches) return;
         const away = (e: PointerEvent) => {
-            if (!more && !root.current?.contains(e.target as Node)) tap();
+            // Not while he's offering a button: a stray tap would take it away.
+            if (!more && !go && !root.current?.contains(e.target as Node)) tap();
         };
         document.addEventListener("pointerdown", away, true);
         return () => document.removeEventListener("pointerdown", away, true);
-    }, [onStage, tap, more]);
+    }, [onStage, tap, more, go]);
+
+    const take = () => {
+        go?.run?.();
+        if (go?.href) router.push(go.href);
+        next();
+    };
 
     return (
         <>
-        {spot && onStage && <div className="guide-spot" style={spot} aria-hidden="true" />}
+        {spot && onStage && <div className={`guide-spot ${aboutCard ? "guide-spot--card" : ""}`} style={spot} aria-hidden="true" />}
         <div
             ref={root}
             aria-hidden={!onStage}
@@ -109,22 +140,31 @@ export default function GuideSprite({ at: standAt, bare = false }: { at?: string
                     <img src={SPRITE[shown?.mood ?? "neutral"]} alt="" />
                 </button>
             )}
-            <button type="button" className="guide__tablet" onClick={tap} tabIndex={onStage ? 0 : -1} aria-label={more ? "Next" : undefined}>
-                <span className="guide__plate">Yugi</span>
-                {onStage && current ? (
-                    <>
-                        <span className="sr-only" role="status">{current.text}</span>
-                        {/* The whole line is laid out from the start (the untyped part invisible), so the tablet doesn't grow as he speaks. */}
-                        <span className={`guide__text ${typedOut && more ? "guide__text--more" : ""}`} aria-hidden="true">
-                            {text.slice(0, typed)}
-                            <span className="guide__rest">{text.slice(typed)}</span>
-                            <span className="guide__caret">▼</span>
-                        </span>
-                    </>
-                ) : (
-                    shown && <span className="guide__text">{shown.text}</span>
+            <div className="guide__col">
+                {onStage && (go || current?.tour) && (
+                    <div className="guide__acts">
+                        {current?.tour && <span className="guide__step"><i>Tour · </i>{current.tour.step} of {current.tour.of}</span>}
+                        {current?.tour && <button type="button" className="guide__skip" onClick={() => skipTour()}>Skip tour</button>}
+                        {go && <button type="button" className="guide__go" onClick={take}>{go.label} ›</button>}
+                    </div>
                 )}
-            </button>
+                <button type="button" className="guide__tablet" onClick={tap} tabIndex={onStage ? 0 : -1} aria-label={more ? "Next" : undefined}>
+                    <span className="guide__plate">Yugi</span>
+                    {onStage && current ? (
+                        <>
+                            <span className="sr-only" role="status">{current.text}</span>
+                            {/* The whole line is laid out from the start (the untyped part invisible), so the tablet doesn't grow as he speaks. */}
+                            <span className={`guide__text ${typedOut && more ? "guide__text--more" : ""}`} aria-hidden="true">
+                                {text.slice(0, typed)}
+                                <span className="guide__rest">{text.slice(typed)}</span>
+                                <span className="guide__caret">▼</span>
+                            </span>
+                        </>
+                    ) : (
+                        shown && <span className="guide__text">{shown.text}</span>
+                    )}
+                </button>
+            </div>
         </div>
         </>
     );

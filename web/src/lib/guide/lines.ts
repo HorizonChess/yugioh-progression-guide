@@ -12,8 +12,14 @@ import timelineJson from "@/data/guide/timeline.json";
 import type { DuelModeId, RuleEra } from "@ygo/shared";
 
 export type Mood = "neutral" | "happy" | "sad";
-/** `target`: a CSS selector for what he points at while the line is up (the welcome's spotlight). */
-export type Line = { key: string; text: string; mood: Mood; priority: number; target?: string };
+/** A button on his tablet: where the line leads (the tour's "take me there"), or something to do. */
+export type Go = { label: string; href?: string; run?: () => void };
+/**
+ * `target`: a CSS selector for what he points at while the line is up (the welcome's spotlight).
+ * `card`: the card the line is about; it's ringed wherever it shows in a list on the page.
+ * `go`: a button under his words. `tour`: which step of the first-run tour this is.
+ */
+export type Line = { key: string; text: string; mood: Mood; priority: number; target?: string; card?: number; go?: Go; tour?: { step: number; of: number } };
 export type GuideCard = { id: number; name: string; rarity?: string };
 
 /** Lines on a card; with `until` (a set code) they're only said up to that set, as a card's worth depends on what's out by then. */
@@ -63,7 +69,7 @@ export function cardText(card: GuideCard, stage: number, seed = 0): string | nul
 /** Looking at a card in a list or close-up. */
 export function cardTip(card: GuideCard, stage: number, seed = 0): Line | null {
     const text = cardText(card, stage, seed);
-    return text ? { key: `card:${card.id}`, text, mood: "neutral", priority: PRIORITY.tip } : null;
+    return text ? { key: `card:${card.id}`, text, mood: "neutral", priority: PRIORITY.tip, card: card.id } : null;
 }
 
 const RARITY_RANK = ["Ghost Rare", "Ultimate Rare", "Secret Rare", "Ultra Rare", "Super Rare", "Rare", "Short Print", "Common"];
@@ -82,19 +88,24 @@ export function setDetails(setCode: string, setName: string, cards: GuideCard[],
     const anyOwned = cards.some((c) => owned(c.id) > 0);
     const noted = cards.filter((c) => notesAt(c.name, stage)).sort(byRarity);
     let text: string | null = null;
+    /** The card he picked to talk about, ringed in the list. */
+    let about: GuideCard | undefined;
     if (!anyOwned) {
         if (note?.intro?.length) text = pick(note.intro, seed);
     } else {
         const have = noted.filter((c) => owned(c.id) > 0);
         const missing = noted.filter((c) => owned(c.id) === 0);
-        if (have.length && (seed % 2 === 0 || !missing.length)) text = cardText(pick(have.slice(0, 3), seed), stage, seed);
-        else if (missing.length) {
+        if (have.length && (seed % 2 === 0 || !missing.length)) {
+            about = pick(have.slice(0, 3), seed);
+            text = cardText(about, stage, seed);
+        } else if (missing.length) {
             const lines = ["No {name} yet... it's in here somewhere. Keep opening!", "Still looking for {name}? The heart of the cards will bring it!"];
-            text = fill(pick(lines, seed), { name: pick(missing.slice(0, 3), seed).name });
+            about = pick(missing.slice(0, 3), seed);
+            text = fill(pick(lines, seed), { name: about.name });
         }
     }
     if (!text || text.length > 140) return null;
-    return { key: `details:${setCode}:${anyOwned ? "owned" : "new"}`, text, mood: "neutral", priority: PRIORITY.details };
+    return { key: `details:${setCode}:${anyOwned ? "owned" : "new"}`, text, mood: "neutral", priority: PRIORITY.details, ...(about ? { card: about.id } : {}) };
 }
 
 export type HaulCard = GuideCard & { isNew: boolean; copies: number };
@@ -110,7 +121,7 @@ export function copyLine(card: HaulCard, stage: number, seed = 0): Line | null {
     if (!m || card.copies < 2 || card.copies > m.want || stage > lastStage(m.until)) return null;
     const head = card.copies === m.want && m.want > 2 ? pick(["That's {n} {name}, a full set!", "Your {nth} {name}!"], seed) : pick(["A {nth} {name}!", "Another {name}!"], seed);
     const text = `${fill(head, { name: card.name, n: card.copies, nth: ORDINAL[card.copies] ?? "" })} ${m.why}`;
-    return { key: `copy:${card.id}:${card.copies}`, text, mood: "happy", priority: PRIORITY.pull };
+    return { key: `copy:${card.id}:${card.copies}`, text, mood: "happy", priority: PRIORITY.pull, card: card.id };
 }
 
 /**
@@ -118,7 +129,7 @@ export function copyLine(card: HaulCard, stage: number, seed = 0): Line | null {
  * copy that makes your deck better (copyLine). A repeat of anything else gets nothing.
  */
 export function pullLine(card: HaulCard, stage: number, seed = 0): Line | null {
-    if (card.isNew) return worthSaying(card, stage) ? { key: `pull:${card.id}`, text: cardText(card, stage, seed)!, mood: "happy", priority: PRIORITY.pull } : null;
+    if (card.isNew) return worthSaying(card, stage) ? { key: `pull:${card.id}`, text: cardText(card, stage, seed)!, mood: "happy", priority: PRIORITY.pull, card: card.id } : null;
     return copyLine(card, stage, seed);
 }
 

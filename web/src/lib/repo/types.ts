@@ -28,6 +28,8 @@ export interface SeriesSummary {
     currentSetIndex: number;
     currentSetName: string | null;
     lastPlayed: number;
+    /** This player's duels in it so far. */
+    record: { wins: number; losses: number };
 }
 
 /** A duo result waiting for the other player to confirm it. */

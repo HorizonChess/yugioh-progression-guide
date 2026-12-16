@@ -78,6 +78,10 @@ export class LocalRepo implements GameRepository {
             currentSetIndex: save.currentSetIndex,
             currentSetName: save.currentSetName ?? timeline[save.currentSetIndex]?.set_name ?? null,
             lastPlayed: save.lastPlayed,
+            record: {
+                wins: save.matchHistory.filter((m) => m.winner === "player").length,
+                losses: save.matchHistory.filter((m) => m.winner === "opponent").length,
+            },
         };
     }
 

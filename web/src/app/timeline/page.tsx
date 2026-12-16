@@ -1,7 +1,7 @@
 "use client";
 
-import { useAuth } from "@/context/AuthContext";
-import { useWelcome } from "@/lib/guide/welcome";
+import { tourOnRoad, useReplays } from "@/lib/guide/welcome";
+import { useTour } from "@/lib/guide/useTour";
 import { useProgression } from "@/context/ProgressionContext";
 import { fetchAllSets, CardSet } from "@/lib/api";
 import { useEffect, useState, useRef } from "react";
@@ -30,8 +30,7 @@ import StatsPanel from "@/components/timeline/StatsPanel";
  * scrolls the page up and down.
  */
 export default function Timeline() {
-    const { currentSetIndex, matchHistory, hasLoaded, series } = useProgression();
-    const userId = useAuth().user?.id;
+    const { currentSetIndex, matchHistory, hasLoaded, series, collection } = useProgression();
     const [sets, setSets] = useState<CardSet[]>([]);
     const [loading, setLoading] = useState(true);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -90,13 +89,18 @@ export default function Timeline() {
         }
     };
 
-    // Yugi's tour of the game, the first time a run's road is shown (a duo run has its own).
-    useWelcome("tour", hasLoaded && !loading && !!series && sets.length > 0, {
-        mode: series?.mode,
-        set: sets[currentSetIndex]?.set_name,
-        packs: series?.rules.packsPerSet,
-        rival: series?.members.find((m) => m.id !== userId)?.duelistName,
-    });
+    // Yugi's tour, from a fresh run's road: the intro, then the way to the packs. Back here
+    // mid-tour, he points to the step the player is on (lib/guide/welcome.ts).
+    const { run, who } = useTour();
+    const replays = useReplays();
+    const fresh = !!series && matchHistory.length === 0 && Object.keys(collection).length === 0 && currentSetIndex === series.rules.startSetIndex;
+    const setName = sets[currentSetIndex]?.set_name;
+    const roadReady = hasLoaded && !loading && !!series && sets.length > 0;
+    useEffect(() => {
+        if (!roadReady || !run) return;
+        const t = setTimeout(() => tourOnRoad(run, { ...who, set: setName }, fresh), 900);
+        return () => clearTimeout(t);
+    }, [roadReady, run, who, setName, fresh, replays]);
 
     if (!hasLoaded || loading) {
         return (

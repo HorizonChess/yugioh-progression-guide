@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, ReactNode } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { guide } from '@/lib/guide/store';
+import { backLine } from '@/lib/guide/welcome';
 import { gameAlert } from '@/components/ui/GameDialog';
 import { Collection } from '@/lib/collection';
 import { LocalRepo } from '@/lib/repo/local';
@@ -31,6 +32,8 @@ interface ProgressionContextType {
     activeSeriesId: string | null;
     series: SeriesView | null;
     me: PlayerView | null;
+    /** The other duelist's name in a duo run. */
+    rivalName: string | undefined;
 
     // Shortcuts into the active series
     currentSetIndex: number;
@@ -143,6 +146,10 @@ export function ProgressionProvider({ children }: { children: ReactNode }) {
         };
     }, [repo, authLoading]);
 
+    // Yugi judges a card by where the run stands, wherever its close-up opens.
+    const stageNow = active?.series.currentSetIndex ?? 0;
+    useEffect(() => guide.setStage(stageNow), [stageNow]);
+
     const refreshList = useCallback(async () => setSeriesList(await repo.listSeries()), [repo]);
 
     const refresh = useCallback(async (seriesId?: string) => {
@@ -175,7 +182,7 @@ export function ProgressionProvider({ children }: { children: ReactNode }) {
 
     /** Runs a command on the active series, then reloads it unless told not to. */
     const onActive = <T,>(command: (id: string) => Promise<T>, reload = true) => async (): Promise<T> => {
-        if (!activeSeriesId) throw new RepoError('Pick a save first');
+        if (!activeSeriesId) throw new RepoError('Pick a run first');
         const result = await command(activeSeriesId);
         if (reload) await reloadActive(activeSeriesId);
         return result;
@@ -219,6 +226,7 @@ export function ProgressionProvider({ children }: { children: ReactNode }) {
             activeSeriesId,
             series: active?.series ?? null,
             me: active?.me ?? null,
+            rivalName: active?.series.members.find((m) => m.id !== userId)?.duelistName,
 
             currentSetIndex: active?.series.currentSetIndex ?? 0,
             collection: active?.me.collection ?? EMPTY_COLLECTION,
@@ -251,7 +259,11 @@ export function ProgressionProvider({ children }: { children: ReactNode }) {
             importCollection: (cardIds, mode) => onActive((id) => repo.importCollection(id, cardIds, mode))(),
 
             isGuideVisible,
-            toggleGuide: () => setGuide(!isGuideVisible),
+            toggleGuide: () => {
+                setGuide(!isGuideVisible);
+                // Back on, in a run: he offers to show the player around again.
+                if (!isGuideVisible && activeSeriesId) setTimeout(() => guide.say(backLine()), 400);
+            },
             setGuideVisible: setGuide,
         }}>
             {children}

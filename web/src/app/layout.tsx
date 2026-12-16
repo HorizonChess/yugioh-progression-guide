@@ -7,6 +7,7 @@ import { NotificationsProvider } from "@/context/NotificationsContext";
 import GlobalBackground from "@/components/layout/GlobalBackground";
 import AppNav, { PhoneTabBar } from "@/components/layout/AppNav";
 import SeriesGate from "@/components/layout/SeriesGate";
+import ImageReady from "@/components/layout/ImageReady";
 import CardEraSync from "@/components/layout/CardEraSync";
 import { GameDialogHost } from "@/components/ui/GameDialog";
 import LongPressDetails from "@/components/card/LongPressDetails";
@@ -23,8 +24,13 @@ const VISIBLE_HEIGHT = `(function(){var d=document.documentElement,v=window.visu
  * shimmer where a picture is still on its way. Inline and first in <body>, so it
  * hears images in the first HTML as well as every one added later (load and error
  * don't bubble, but they can be caught on the way down).
+ *
+ * Until React has hydrated the page (ImageReady calls __imgReady), an image is not
+ * touched: an attribute React didn't render is a hydration mismatch. Its shimmer is
+ * stopped by a rule for its src in a <style> of the script's own instead, and the
+ * attribute is set once React is in. A few seconds in, it stops waiting regardless.
  */
-const IMAGE_READY = `(function(){function m(e){var t=e.target;if(t&&t.tagName==="IMG")t.setAttribute("data-loaded","")}document.addEventListener("load",m,true);document.addEventListener("error",m,true)})()`;
+const IMAGE_READY = `(function(){var ok=false,q=[],st;function set(t){t.setAttribute("data-loaded","")}function m(e){var t=e.target;if(!t||t.tagName!=="IMG")return;if(ok)return set(t);q.push(t);var s=t.getAttribute("src");if(!s)return;if(!st){st=document.createElement("style");document.head.appendChild(st)}st.textContent+='img[src="'+s.replace(/[\\\\"]/g,"\\\\$&")+'"]{animation:none!important;background:none!important}'}window.__imgReady=function(){if(ok)return;ok=true;q.forEach(set);q=[];if(st)st.remove()};setTimeout(window.__imgReady,5000);document.addEventListener("load",m,true);document.addEventListener("error",m,true)})()`;
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -60,6 +66,7 @@ export default function RootLayout({
             buttons behind the toolbar. Size the app from what is actually visible. */}
         <script dangerouslySetInnerHTML={{ __html: VISIBLE_HEIGHT }} />
         <script dangerouslySetInnerHTML={{ __html: IMAGE_READY }} />
+        <ImageReady />
         <AuthProvider>
         <ProgressionProvider>
         <NotificationsProvider>

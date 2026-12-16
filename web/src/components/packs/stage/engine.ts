@@ -92,6 +92,8 @@ export function createPackStage(stage: HTMLElement, o: StageOptions): PackStage 
         el.idx = idx;
         el.className = "ps-card" + (s.owned === 0 ? " ps-card--new" : "");
         el.dataset.tier = s.tier;
+        // Yugi rings the card he's talking about (GuideSpotlight).
+        el.dataset.cardId = String(s.card.id);
         Object.assign(el.style, { width: cw + "px", height: cw / ASPECT + "px", fontSize: Math.max(7, cw * 0.062) + "px" });
         el.innerHTML = `<div class="ps-tilt"><div class="ps-inner"><div class="ps-face ps-back"><img alt="" src="${o.cardBack}"></div>` +
             `<div class="ps-face ps-front"><img alt=""><div class="ps-holo"></div><div class="ps-glare"></div></div></div></div>`;

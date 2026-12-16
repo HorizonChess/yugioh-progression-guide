@@ -1,5 +1,5 @@
-// Yugi's welcome, played for real by a new guest: the main menu's hello, Campaign Mode,
-// a new run's form, creating it, the timeline tour, then the first visit to each screen.
+// Yugi's welcome, played for real by a new guest: the main menu's hello, the new run's
+// setup, beginning it, the tour's start on the road, then the first visit to each screen.
 // Taps through every line as a player would, checks each spotlight is on screen and Yugi
 // doesn't cover it, and stacks the shots (desktop and phone) into out/guide/welcome-flow-*.png.
 // Needs the dev server.
@@ -63,17 +63,15 @@ for (const [size, options] of Object.entries(SIZES)) {
         await page.waitForTimeout(600);
     }
 
-    // 1. The main menu: hello, Campaign Mode, the account, Options.
+    // 1. The main menu: hello, and the golden tablet.
     await page.goto(`${BASE}/menu/`, { waitUntil: "networkidle" });
     await listen("Menu");
-    // 2. Campaign Mode's list, then the new run's form.
-    await press(page.getByRole("button", { name: /CAMPAIGN MODE/ }));
-    await listen("Campaign");
-    await press(page.locator("[data-guide='new-game']"));
+    // 2. The golden tablet (New Game, with no run yet): the new run's setup.
+    await press(page.getByRole("button", { name: /^NEW GAME/ }));
     await listen("New run");
-    // 3. Create it; the road and the tour.
+    // 3. Begin it; straight onto the road, and the tour.
     await page.locator("form input").first().fill("First Run");
-    await press(page.locator("form button[type='submit'], form button:has-text('Create'), form button:has-text('START')").first());
+    await press(page.locator("[data-guide='begin']"));
     await page.waitForURL(/timeline/, { timeout: 15000 }).catch(async () => {
         await page.goto(`${BASE}/timeline/`, { waitUntil: "networkidle" });
     });

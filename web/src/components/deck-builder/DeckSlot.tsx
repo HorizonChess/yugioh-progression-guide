@@ -70,6 +70,7 @@ export default function DeckSlot({ card, index, onClick, onDoubleClick, onContex
             onDragLeave={handleDragLeave}
         >
             <div
+                data-card-id={card?.id}
                 className={`
                     relative aspect-[59/86] h-[96%] max-w-[96%] transition-all box-border
                     border-[0.5px] border-slate-outline/30

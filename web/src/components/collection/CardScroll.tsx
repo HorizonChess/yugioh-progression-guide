@@ -201,7 +201,7 @@ export default function CardScroll({ slots, chapters, activeChapter, onChapter, 
                     const art = s.card.card_images[0]!.image_url_small;
                     return (
                         <figure key={s.key} data-key={s.key} data-chapter={s.chapter} className="cvault" data-tier={s.tier} style={{ "--i": n % cols } as React.CSSProperties}>
-                            <button type="button" className="cvault__card" onClick={() => onOpen(s)} aria-label={s.count > 1 ? `${s.card.name}, ${s.count} copies` : s.card.name}
+                            <button type="button" className="cvault__card" data-card-id={s.card.id} onClick={() => onOpen(s)} aria-label={s.count > 1 ? `${s.card.name}, ${s.count} copies` : s.card.name}
                                 onPointerMove={tilt} onPointerLeave={untilt} {...bind(s)}>
                                 {/* the spare copies: the edges of up to two more cards under it, the deepest drawn first */}
                                 {[2, 1].filter((k) => k < Math.min(s.count, 3)).map((k) => (

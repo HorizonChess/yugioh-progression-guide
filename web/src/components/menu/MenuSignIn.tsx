@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import * as auth from "@/lib/auth-client";
 
-const field = "w-full bg-black border border-gray-700 p-2 text-white text-sm focus:border-[var(--primary)] outline-none";
-const label = "text-xs text-gray-500 uppercase font-bold block mb-1";
-const link = "text-xs text-gray-400 hover:text-white";
+// The menu panel's own look, shared with the run list and the new-run setup.
+const field = "slots__field";
+const label = "slots__label block";
+const link = "slots__quiet";
 
 /** The menu's own sign-in (and forgot-password) box; signing up still happens on the title screen's letter. */
 export default function MenuSignIn({ onDone }: { onDone: () => void }) {
@@ -37,8 +38,8 @@ export default function MenuSignIn({ onDone }: { onDone: () => void }) {
     };
 
     return (
-        <form onSubmit={submit} aria-label={forgot ? "Forgot password" : "Sign in"} className="w-full max-w-md bg-gray-900 p-4 rounded border border-[var(--primary)] space-y-3">
-            <h3 className="text-xl font-bold text-white uppercase tracking-widest">{forgot ? "Reset Password" : "Sign In"}</h3>
+        <form onSubmit={submit} aria-label={forgot ? "Forgot password" : "Sign in"} className="signin">
+            <h2>{forgot ? "Reset Password" : "Sign In"}</h2>
             <div>
                 <label className={label} htmlFor="menu-identifier">{forgot ? "Email" : "Email or duelist name"}</label>
                 <input
@@ -59,21 +60,21 @@ export default function MenuSignIn({ onDone }: { onDone: () => void }) {
                 </div>
             )}
             {notice && (
-                <p role="status" className={`text-xs ${notice.error ? "text-red-400" : "text-green-400"}`}>
+                <p role="status" className={`signin__notice ${notice.error ? "signin__notice--error" : ""}`}>
                     {notice.text}
                 </p>
             )}
-            <div className="flex items-center justify-between gap-2">
+            <div className="signin__row">
                 {forgot ? (
                     <span />
                 ) : (
                     <a href={auth.GOOGLE_START_URL} className={link}>Sign in with Google</a>
                 )}
-                <button type="submit" disabled={busy} className="text-xs bg-[var(--primary)] text-black px-3 py-1 rounded font-bold hover:bg-yellow-400 disabled:opacity-50">
+                <button type="submit" disabled={busy} className="slots__create">
                     {forgot ? "SEND RESET LINK" : busy ? "SIGNING IN…" : "SIGN IN"}
                 </button>
             </div>
-            <div className="flex gap-4 pt-1 border-t border-gray-800">
+            <div className="signin__row signin__row--foot">
                 <button type="button" onClick={() => { setForgot(!forgot); setNotice(null); }} className={link}>
                     {forgot ? "Back to sign in" : "Forgot password?"}
                 </button>

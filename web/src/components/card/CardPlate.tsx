@@ -1,7 +1,9 @@
 "use client";
 
 import NavArrow from "@/components/ui/NavArrow";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { cardTip } from "@/lib/guide/lines";
+import { guide, seed } from "@/lib/guide/store";
 import { useSwipeClose } from "@/lib/dismiss";
 import { createPortal } from "react-dom";
 import { plate, type StageCard } from "@/components/packs/stage/plate";
@@ -82,8 +84,12 @@ const isPhone = () => typeof matchMedia !== "undefined" && matchMedia("(max-widt
  * sliding in beside it on wide screens or rising in a sheet under it on phones;
  * closing flies it back. `action` adds a button under the details (e.g. ban this
  * card). Click outside or press Escape to close.
+ *
+ * While it's open Yugi only talks about this card: his word on it (if he has one) goes up
+ * at once, and whatever else he was saying waits until it closes. `quiet` leaves him out
+ * (a duel, where he doesn't coach).
  */
-export function CardCloseUp({ card, onClose, action, mark = false, onPrev, onNext, position, from }: {
+export function CardCloseUp({ card, onClose, action, mark = false, onPrev, onNext, position, from, quiet = false }: {
     card: StageCard;
     onClose: () => void;
     action?: ReactNode;
@@ -96,7 +102,15 @@ export function CardCloseUp({ card, onClose, action, mark = false, onPrev, onNex
     position?: string;
     /** The element showing the card now (on the page, under the close-up): it flies out of and back into it. */
     from?: () => Element | null | undefined;
+    quiet?: boolean;
 }) {
+    const cardId = card.card.id;
+    useEffect(() => {
+        if (quiet) return;
+        guide.focus(cardId, cardTip(card.card, guide.stage(), seed()));
+        return () => guide.focus(null);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once per card shown
+    }, [cardId, quiet]);
     const tilt = useRef<HTMLDivElement>(null);
     // On phones a pull down on the card or its sheet closes it, as with any bottom sheet.
     const rootEl = useRef<HTMLDivElement>(null);

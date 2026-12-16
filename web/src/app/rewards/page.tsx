@@ -2,6 +2,7 @@
 
 import NavArrow from "@/components/ui/NavArrow";
 import { useWelcome } from "@/lib/guide/welcome";
+import { useTour } from "@/lib/guide/useTour";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
 import { useAuth } from "@/context/AuthContext";
 import { fetchAllSets, fetchCardsByIds, type Card, type CardSet } from "@/lib/api";
@@ -62,6 +63,13 @@ type Line = { key: string; prizeId: PrizeId; from: string; setIndex: number; on?
 export default function RewardsPage() {
     const { rewards, bannedCardIds, hasLoaded, claimReward, rivalBinder, rivalRewards, activeOpening, flip, saveOpening, series, collection } = useProgression();
     useWelcome("rewards", hasLoaded);
+    // The tour's last stop: after the welcome here, he sends the player back to the road.
+    const { did } = useTour();
+    useEffect(() => {
+        if (!hasLoaded) return;
+        const t = did("rewards", { only: true });
+        return () => clearTimeout(t);
+    }, [hasLoaded, did]);
     const me = useAuth().user;
     /** The reward whose rival-binder picker is open, if any. */
     const [snatchEntry, setSnatchEntry] = useState<RewardEntry | null>(null);

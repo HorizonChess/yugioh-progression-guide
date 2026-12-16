@@ -36,13 +36,24 @@ export function findTarget(target: string | undefined): Element | null {
     if (!target) return null;
     for (const sel of target.split(",")) {
         try {
-            const el = document.querySelector(sel.trim());
-            if (el && el.getBoundingClientRect().width > 0) return el;
+            // The first one laid out: a list can hold the same card twice, one copy on a hidden page.
+            for (const el of document.querySelectorAll(sel.trim())) if (el.getBoundingClientRect().width > 0) return el;
         } catch {
             /* a selector this browser can't read: try the next */
         }
     }
     return null;
+}
+
+/** What rings a card wherever a list shows it (tiles carry `data-card-id`). */
+export const cardTarget = (id: number) => `[data-card-id="${id}"]`;
+
+/** Whether `el` can be seen where it is: on screen, and not scrolled out of its list or under something else. */
+function inSight(el: Element, b: DOMRect): boolean {
+    const x = b.left + b.width / 2, y = b.top + b.height / 2;
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
+    const hit = document.elementFromPoint(x, y);
+    return !!hit && el.contains(hit);
 }
 
 type Box = { left: number; top: number; right: number; bottom: number };
@@ -69,8 +80,12 @@ function riseOver(guideEl: HTMLElement | null, target: DOMRect, phone: boolean):
     return up > 0 && up <= cb.h / cb.scale / 2 ? up : 0;
 }
 
-/** Follows `target` while `active`; returns the ring (in `root`'s coordinates) and where Yugi should stand. */
-export function useSpotlight(root: RefObject<HTMLElement | null>, target: string | undefined, active: boolean, lineAt: number | undefined) {
+/**
+ * Follows `target` while `active`; returns the ring (in `root`'s coordinates) and where Yugi should stand.
+ * `soft` (a card in a list): nothing scrolls or rises for it, and the ring only shows while the
+ * card can be seen. `onLost`: the target was on screen and has gone (the player acted on it).
+ */
+export function useSpotlight(root: RefObject<HTMLElement | null>, target: string | undefined, active: boolean, lineAt: number | undefined, { soft = false, onLost }: { soft?: boolean; onLost?: () => void } = {}) {
     const [spot, setSpot] = useState<Spot | null>(null);
     const [rise, setRise] = useState(0);
 
@@ -80,26 +95,46 @@ export function useSpotlight(root: RefObject<HTMLElement | null>, target: string
             setRise(0);
             return;
         }
-        const el = findTarget(target);
-        if (!el) {
+        let el = findTarget(target);
+        if (!el && !soft) {
             setSpot(null);
             setRise(0);
             return;
         }
-        el.scrollIntoView({ block: "nearest", inline: "nearest" });
-        // How high he speaks, decided once per line from where the target is as he starts.
-        setRise(riseOver(root.current, el.getBoundingClientRect(), window.matchMedia("(max-width: 767px)").matches));
+        if (el && !soft) {
+            el.scrollIntoView({ block: "nearest", inline: "nearest" });
+            // How high he speaks, decided once per line from where the target is as he starts.
+            setRise(riseOver(root.current, el.getBoundingClientRect(), window.matchMedia("(max-width: 767px)").matches));
+        } else setRise(0);
+        const pad = soft ? 3 : PAD;
         let frame = 0;
         let last = "";
+        let gone = 0;
         const follow = () => {
-            const b = el.getBoundingClientRect(), cb = containingBlock(root.current);
-            const next = { left: (b.left - cb.x) / cb.scale - PAD, top: (b.top - cb.y) / cb.scale - PAD, width: b.width / cb.scale + 2 * PAD, height: b.height / cb.scale + 2 * PAD };
+            frame = requestAnimationFrame(follow);
+            // A card's tile comes and goes as its list scrolls and turns pages: look again.
+            if (soft && !(el?.isConnected && el.getBoundingClientRect().width > 0)) el = findTarget(target);
+            const b = el?.getBoundingClientRect();
+            if (!el || !b || !b.width || (soft && !inSight(el, b))) {
+                if (last) {
+                    last = "";
+                    setSpot(null);
+                }
+                // A welcome's target that stays away: the player has moved on, and so does he.
+                if (!soft && ++gone > 20) {
+                    cancelAnimationFrame(frame);
+                    onLost?.();
+                }
+                return;
+            }
+            gone = 0;
+            const cb = containingBlock(root.current);
+            const next = { left: (b.left - cb.x) / cb.scale - pad, top: (b.top - cb.y) / cb.scale - pad, width: b.width / cb.scale + 2 * pad, height: b.height / cb.scale + 2 * pad };
             const key = `${Math.round(next.left)},${Math.round(next.top)},${Math.round(next.width)},${Math.round(next.height)}`;
             if (key !== last) {
                 last = key;
                 setSpot(next);
             }
-            frame = requestAnimationFrame(follow);
         };
         follow();
         return () => cancelAnimationFrame(frame);

@@ -77,7 +77,10 @@ async function seededPage(seed = save) {
     await page.getByRole("button", { name: "Play as a guest" }).click();
     await page.waitForURL(/\/menu\/?$/, { timeout: 8000 });
     const item = (label) => page.getByRole("button", { name: new RegExp(`^${label}`) }).or(page.getByRole("link", { name: new RegExp(`^${label}`) }));
-    check((await item("CAMPAIGN MODE").isVisible()) && (await item("SIGN IN").isVisible()), "a guest reaches the menu, with Campaign Mode and Sign In");
+    // With no run yet, a guest lands on the new run's setup; the menu is one step back.
+    await page.getByRole("button", { name: /^Begin/ }).waitFor({ timeout: 8000 });
+    await page.getByRole("button", { name: /Back to the menu/ }).click();
+    check((await item("NEW GAME").isVisible()) && (await item("SIGN IN").isVisible()), "a guest reaches the new run's setup, then the menu, with New Game and Sign In");
     await item("BACK TO TITLE").click();
     await page.getByRole("button", { name: "Press Start" }).waitFor({ timeout: 8000 });
     check(new URL(page.url()).pathname === "/", `BACK TO TITLE returns to the title screen (at ${page.url()})`);
