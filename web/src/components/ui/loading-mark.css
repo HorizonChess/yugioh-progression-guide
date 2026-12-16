@@ -1,0 +1,57 @@
+/* The loading mark (Loader.tsx): a deck being riffle-shuffled. (Not loader.css: beside Loader.tsx, on Windows the two names
+   clash and the stylesheet is dropped.) */
+.loader { --w: 62px; display: flex; flex-direction: column; align-items: center; gap: 26px; color: #d4af37; }
+.loader--small { --w: 34px; gap: 14px; }
+
+/* Room either side for the halves to swing out. */
+.loader__deck { position: relative; width: calc(var(--w) * 3.1); height: calc(var(--w) * 1.75); animation: loader-square 2.2s ease-in-out infinite; filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.55)); }
+
+/* One card: its place in the pile is a small step up per card; the shuffle moves it from there. */
+.loader__card {
+  position: absolute; left: 50%; bottom: 8%; width: var(--w); aspect-ratio: 59 / 86; margin-left: calc(var(--w) / -2);
+  transform: translateY(calc(var(--i) * var(--w) * -0.022));
+  animation: loader-riffle 2.2s cubic-bezier(0.45, 0.05, 0.3, 1) infinite;
+  /* Back together from the bottom up, each a beat after the one under it. */
+  animation-delay: calc(var(--i) * 0.055s);
+}
+/* The back: a dark swirl in an amber frame. */
+.loader__card i {
+  position: absolute; inset: 0; border-radius: 7%;
+  border: calc(var(--w) * 0.05) solid #b8651a;
+  background:
+    radial-gradient(ellipse 30% 26% at 50% 50%, #030201 0 50%, transparent 100%),
+    radial-gradient(ellipse 75% 70% at 50% 50%, transparent 40%, rgba(10, 4, 1, 0.75) 100%),
+    repeating-conic-gradient(from 12deg at 50% 50%, #8a400b, #2a1204 7deg, #1a0b03 13deg, #6b3008 19deg, #a8520f 22deg, #2a1204 30deg),
+    #2a1204;
+  box-shadow: inset 0 0 0 1px rgba(255, 190, 110, 0.35), inset 0 0 calc(var(--w) * 0.2) rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+/*
+ * The riffle. 0: in the pile. Then the cut: each half swings out to its side and tips inward,
+ * its cards fanned a little. Then the card arcs back over the middle (lifted, still tipped)
+ * and drops flat into the pile. The rest of the loop it lies still while the others land.
+ */
+@keyframes loader-riffle {
+  0%, 8% { transform: translateY(calc(var(--i) * var(--w) * -0.022)); }
+  30%, 36% { transform: translate(calc(var(--side) * var(--w) * 0.82), calc(var(--i) * var(--w) * -0.05)) rotate(calc(var(--side) * (9deg + var(--i) * 1.2deg))); }
+  50% { transform: translate(calc(var(--side) * var(--w) * 0.3), calc(var(--w) * -0.34 - var(--i) * var(--w) * 0.03)) rotate(calc(var(--side) * -14deg)); }
+  62%, 100% { transform: translateY(calc(var(--i) * var(--w) * -0.022)); }
+}
+/* The deck squared up once the last card is home: a tap down, and a glint of gold. */
+@keyframes loader-square {
+  0%, 84%, 100% { transform: none; filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.55)); }
+  90% { transform: translateY(4%) scaleY(0.96); filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 14px rgba(245, 197, 66, 0.55)); }
+}
+
+.loader__label { font: 700 15px/1 var(--font-display); letter-spacing: 0.28em; text-transform: uppercase; text-indent: 0.28em; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
+.loader--small .loader__label { font-size: 11px; }
+.loader__dots i { font-style: normal; opacity: 0.15; animation: loader-dot 1.5s infinite; }
+.loader__dots i:nth-child(2) { animation-delay: 0.25s; }
+.loader__dots i:nth-child(3) { animation-delay: 0.5s; }
+@keyframes loader-dot { 0%, 100% { opacity: 0.15; } 40% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .loader__card { animation: none; }
+  .loader__deck { animation: loader-glow 3s ease-in-out infinite; }
+}
+@keyframes loader-glow { 50% { filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 14px rgba(245, 197, 66, 0.5)); } }

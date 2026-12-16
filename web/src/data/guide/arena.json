@@ -1,0 +1,123 @@
+{
+  "_about": "Yugi in the Bots Arena. who: per opponent (a duelist's id from @ygo/shared DUELISTS, or 'bot' / 'solo'). meet: said when you pick them, who they are to him and how to duel them. cards: every card a meet line names; scripts/guide/build.mjs checks each is in every one of that duelist's lists (each era, and its competitive build), since he says the line whichever deck is chosen. won / lost: his word when you come back from a practice match against them. tougher / easier: after a few results, the next duelist up or down the roster ({name}, {n} wins, {next}). Lines stay under 140 characters, in Yugi's voice.",
+  "who": {
+    "bot": {
+      "meet": ["The Practice Bot plays a copy of your own deck. Watch what it does with your cards. You might spot a trick you missed!"],
+      "won": ["You beat your own deck! Now you know its weak spots better than anyone."],
+      "lost": ["Your own deck beat you! Which of its cards gave you the most trouble? Build around those."]
+    },
+    "solo": {
+      "meet": ["Solo is just you and your deck, no pressure. Draw a few hands and see if it opens the way you hoped."]
+    },
+    "serenity": {
+      "meet": ["Serenity is Joey's little sister. She's still learning, so she's a kind first duel. Watch out for St. Joan, though!"],
+      "cards": ["St. Joan"],
+      "won": ["You beat Serenity! She says it was fun, and she means it."],
+      "lost": ["Serenity won! Joey's going to be so proud... Let's look at your deck and try again."]
+    },
+    "tea": {
+      "meet": ["Téa has cheered for me in every duel I've had. Her deck keeps healing her Life Points, so don't let the duel drag on!"],
+      "won": ["You beat Téa! She's smiling anyway. That's Téa for you."],
+      "lost": ["Téa got you! She'll say friendship did it. I say we tune your deck."]
+    },
+    "tristan": {
+      "meet": ["Tristan's a great friend, but not much of a duelist... don't tell him. His Warriors get stronger together, so pick them off early!"],
+      "won": ["You beat Tristan! He says he let you win. He didn't."],
+      "lost": ["Tristan won?! We're going to hear about this for weeks... Rematch?"]
+    },
+    "mokuba": {
+      "meet": ["Mokuba learned from Kaiba, and it shows: Vorse Raider and La Jinn hit hard with no Tribute. He's better than he looks!"],
+      "cards": ["Vorse Raider", "La Jinn the Mystical Genie of the Lamp"],
+      "won": ["You beat Mokuba! He's already running off to tell Seto about you."],
+      "lost": ["Mokuba got you this time. He is a Kaiba, after all!"]
+    },
+    "rex": {
+      "meet": ["Rex Raptor! Two-Headed King Rex and friends: big ATK, simple plan. Set a strong defender or a trap and let him crash into it."],
+      "cards": ["Two-Headed King Rex"],
+      "won": ["Rex's dinosaurs went extinct! He'll blame his cards. He always does."],
+      "lost": ["Rex stomped us. He attacks into everything, so next time give him something to run into!"]
+    },
+    "weevil": {
+      "meet": ["Weevil... he threw my Exodia into the sea. He hides behind Cocoon of Evolution to grow his Great Moth. Don't give it time!"],
+      "cards": ["Cocoon of Evolution", "Great Moth"],
+      "won": ["You squashed Weevil! That one felt good, I'll admit it."],
+      "lost": ["Ugh, Weevil won. He'll be unbearable about it... let's get him back."]
+    },
+    "duke": {
+      "meet": ["Duke Devlin invented Dungeon Dice Monsters! His deck rolls dice for everything, so even he doesn't know what's coming."],
+      "won": ["You beat Duke! The dice weren't on his side today."],
+      "lost": ["Duke's dice came up lucky. It happens! Roll again?"]
+    },
+    "keith": {
+      "meet": ["Bandit Keith cheated against Joey in Duelist Kingdom, with cards hidden up his wristband. Beat him fair and square for us!"],
+      "won": ["You beat Bandit Keith, and with nothing up your sleeve!"],
+      "lost": ["Keith took it. I'd check his wristband... but let's check your deck instead."]
+    },
+    "bakura": {
+      "meet": ["Bakura's a good friend, when it's really him. If Destiny Board shows up, win or destroy it before it spells FINAL!"],
+      "cards": ["Destiny Board"],
+      "won": ["You beat Bakura! He's a good sport about it. The real one, anyway."],
+      "lost": ["Bakura won this one. Those occult cards are scarier than they look!"]
+    },
+    "mai": {
+      "meet": ["Mai taught Joey a lot about dueling. Elegant Egotist multiplies her Harpies, so deal with the first one before it does!"],
+      "cards": ["Elegant Egotist"],
+      "won": ["You beat Mai! She'll never admit she's impressed. She is."],
+      "lost": ["Mai won, and she'll remind you. She respects a duelist who comes back for more!"]
+    },
+    "joey": {
+      "meet": ["Joey! My best friend. He trusts his luck more than any plan... and somehow it works. Never think he's finished!"],
+      "won": ["You beat Joey! He's already asking for a rematch. He always does!"],
+      "lost": ["Joey won! Did luck go his way again? That's my best friend for you."]
+    },
+    "marik": {
+      "meet": ["Marik hunted the God Cards all through Battle City. Everything he plays buys time for The Winged Dragon of Ra. Rush him!"],
+      "cards": ["The Winged Dragon of Ra"],
+      "won": ["You beat Marik! No God Card saved him this time."],
+      "lost": ["Marik got there... Next time, press him before his big monster arrives."]
+    },
+    "ishizu": {
+      "meet": ["Ishizu's Exchange of the Spirit swaps your Deck with your Graveyard. Few cards down there? You run out fast. Be ready!"],
+      "cards": ["Exchange of the Spirit"],
+      "won": ["You beat Ishizu! She didn't see that coming. Well... maybe she did."],
+      "lost": ["Ishizu won, as she foresaw. But the future can change. Kaiba proved that to her!"]
+    },
+    "pegasus": {
+      "meet": ["Pegasus created Duel Monsters! His Toons attack you directly while Toon World is out. Destroy it and they all go with it."],
+      "cards": ["Toon World"],
+      "won": ["You beat Pegasus! He couldn't read your mind this time."],
+      "lost": ["Pegasus won. I can almost hear him laughing... Let's wipe that smile off his face!"]
+    },
+    "yami_bakura": {
+      "meet": ["The spirit of the Millennium Ring... be careful. He's patient, and his cards punish you for rushing in."],
+      "won": ["You beat the spirit of the Ring! He'll be back. He always comes back..."],
+      "lost": ["He got us... Shake it off. It's only practice, not a Shadow Game!"]
+    },
+    "yami_marik": {
+      "meet": ["Marik's dark side only wants to hurt you. He Summons Lava Golem to YOUR field, and it burns you every turn. Tribute it away!"],
+      "cards": ["Lava Golem"],
+      "won": ["You beat Marik's dark side! The shadows are gone. I'm so glad!"],
+      "lost": ["He won... Don't let him get into your head. That's how he duels."]
+    },
+    "yugi": {
+      "meet": ["Hey, that's me! Don't go easy on me... I won't go easy on you. Let's make it a duel to remember!"],
+      "won": ["You beat me! Wow... I've got nothing left to teach you. Okay, one more game?"],
+      "lost": ["I won! Sorry... well, not that sorry. You made me work for it!"]
+    },
+    "kaiba": {
+      "meet": ["Kaiba! My greatest rival. Everything in his deck leads to Blue-Eyes White Dragon. Keep an answer for 3000 ATK in hand!"],
+      "cards": ["Blue-Eyes White Dragon"],
+      "won": ["You beat Kaiba! He'll say it doesn't count. It counts!"],
+      "lost": ["Kaiba won. He's muttering about third-rate duelists... ignore him. Rematch!"]
+    },
+    "yami_yugi": {
+      "meet": ["The other me... the Pharaoh. I only beat him by giving it everything I had. Show him what you've learned!"],
+      "won": ["You beat the Pharaoh! I know exactly how that feels. Amazing!"],
+      "lost": ["The King of Games won. No shame in that! I think he's proud of how you fought."]
+    }
+  },
+  "tougher": ["That's {n} wins over {name}! I think you're ready for {next}.", "{n} wins against {name}! {next} would be a real test now."],
+  "easier": ["{name} is tough! No shame in warming up against {next} first.", "Still stuck on {name}? A few duels with {next} could show what your deck is missing."],
+  "noDeck": "Nobody here will duel us without a deck! We need 40 to 60 cards. Let's build one first.",
+  "competitive": "Competitive? That's {name}'s theme the way real tournaments built it. Much sharper than the deck from the show!"
+}

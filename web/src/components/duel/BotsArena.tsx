@@ -11,6 +11,9 @@ import {
 } from "@/lib/duel-client";
 import { asset } from "@/lib/utils";
 import { latestDeck, markDeckUsed } from "@/lib/deck-choice";
+import { competitiveLine, meetLine, noDeckLine, practiceLines, practiceResult } from "@/lib/guide/arena";
+import { guide, seed } from "@/lib/guide/store";
+import { useWelcome } from "@/lib/guide/welcome";
 import { BotGlyph, HandGlyph } from "./DuelGlyphs";
 import "./duel-launcher.css";
 import "./bots-arena.css";
@@ -65,6 +68,13 @@ const opponentName = (o: Opponent) => {
     const d = duelistOf(o);
     return d ? firstName(d) : "the bot";
 };
+/** The roster as Yugi names it (lib/guide/arena.ts): first names, and each one's tablet by its label. */
+const ROSTER = DUELISTS.map((d) => ({ id: d.id, name: firstName(d), label: d.name }));
+/** Yugi on the practice match just finished (the record moved since the arena was last open). */
+function react(mine: BotRecord) {
+    const result = practiceResult(mine);
+    if (result) setTimeout(() => guide.sayAll(practiceLines(result.who, result.won, mine, ROSTER, seed())), 900);
+}
 /** "3–1", or "3–1–1" with draws; nothing before the first match. */
 const recordText = (r?: BotRecord[string]) => (r && r.won + r.lost + r.drawn ? `${r.won}–${r.lost}${r.drawn ? `–${r.drawn}` : ""}` : "");
 
@@ -102,6 +112,11 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
     const choose = (o: Opponent) => {
         setChoice(o);
         localStorage.setItem(OPPONENT_KEY, JSON.stringify(o));
+    };
+    /** Picked from the roster: Yugi's word on them (once a visit each). */
+    const meet = (o: Opponent) => {
+        choose(o);
+        guide.say(meetLine(o.kind === "duelist" ? o.id : o.kind, seed()), { asked: true });
     };
     const [games, setGames] = useState<MatchGames>(3);
     useEffect(() => setGames(localStorage.getItem(GAMES_KEY) === "1" ? 1 : 3), []);
@@ -199,11 +214,14 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
                     duel = (await getDuel(duel.next).catch(() => null))?.duel;
                 }
                 setOpen(duel?.status === "active" || duel?.status === "pregame" ? duel : null);
-                setRecord(await guestPracticeRecord());
+                const mine = await guestPracticeRecord();
+                setRecord(mine);
+                react(mine);
             } else {
                 const [duels, mine] = await Promise.all([openDuels(seriesId), practiceRecord()]);
                 setOpen(duels.find((d) => d.kind === "practice") ?? null);
                 setRecord(mine);
+                react(mine);
             }
         } catch {
             setOpen(null);
@@ -232,6 +250,16 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
         const duel = guest ? await startGuestDuel({ main: deck.mainDeck, extra: deck.extraDeck, side: deck.sideDeck ?? [] }, setName, against, bot, games) : await startDuel(seriesId, deckId, against, bot, games);
         router.push(duelPath(duel.id));
     });
+
+    // Yugi's welcome, once the roster is up; and with no deck to duel with, the way to build one.
+    const ready = open !== undefined;
+    useWelcome("bots-arena", ready);
+    const deckless = ready && !legal.length;
+    useEffect(() => {
+        if (!deckless) return;
+        const t = setTimeout(() => guide.say(noDeckLine()), 1400);
+        return () => clearTimeout(t);
+    }, [deckless]);
 
     const duelist = duelistOf(choice);
     const era = duelist && choice.kind === "duelist" ? duelistDeck(duelist, choice.era) : null;
@@ -305,7 +333,7 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
                                 {duelist && duelist.eras.length === 1 && <span className="op-era">{duelist.eras[0]!.label}</span>}
                                 {duelist && era?.era.competitive && chips(`How ${firstName(duelist)}'s deck is built`, [
                                     { id: "anime", text: "As in the anime", on: !era.competitive, pick: () => choose({ kind: "duelist", id: duelist.id, era: era.era.id }) },
-                                    { id: "comp", text: "Competitive", on: era.competitive, pick: () => choose({ kind: "duelist", id: duelist.id, era: `${era.era.id}+` }) },
+                                    { id: "comp", text: "Competitive", on: era.competitive, pick: () => { choose({ kind: "duelist", id: duelist.id, era: `${era.era.id}+` }); guide.say(competitiveLine(firstName(duelist)), { asked: true }); } },
                                 ])}
                                 {choice.kind === "bot" && chips("How well the bot plays", BOT_LEVELS.map((l) => ({ id: l, text: LEVEL_NAMES[l], on: choice.level === l, pick: () => choose({ kind: "bot", level: l }) })))}
                                 {era && (
@@ -360,9 +388,9 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
                             <h4>Practice</h4>
                             <div className="op-tiles">
                                 {tile("bot", choice.kind === "bot", "Practice Bot", <span className="op-face op-face--bot"><BotGlyph /></span>, "Your deck", recordText(record.bot), () =>
-                                    choose({ kind: "bot", level: choice.kind === "bot" ? choice.level : "normal" }),
+                                    meet({ kind: "bot", level: choice.kind === "bot" ? choice.level : "normal" }),
                                 )}
-                                {tile("solo", choice.kind === "solo", "Solo", <span className="op-face op-face--bot"><HandGlyph /></span>, "Test your deck", "", () => choose({ kind: "solo" }))}
+                                {tile("solo", choice.kind === "solo", "Solo", <span className="op-face op-face--bot"><HandGlyph /></span>, "Test your deck", "", () => meet({ kind: "solo" }))}
                             </div>
                         </section>
                         {GROUPS.map((g) => (
@@ -377,7 +405,7 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
                                             <span className="op-face" style={faceStyle(d)} />,
                                             String(d.rating),
                                             recordText(record[d.id]),
-                                            () => choose({ kind: "duelist", id: d.id, era: duelist?.id === d.id && era ? era.id : d.eras[0]!.id }),
+                                            () => meet({ kind: "duelist", id: d.id, era: duelist?.id === d.id && era ? era.id : d.eras[0]!.id }),
                                         ),
                                     )}
                                 </div>

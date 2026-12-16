@@ -14,6 +14,7 @@ import { launchFlight } from "@/lib/pack-flight";
 import TimelineControls from "@/components/timeline/TimelineControls";
 import TimelineNode from "@/components/timeline/TimelineNode";
 import StatsPanel from "@/components/timeline/StatsPanel";
+import Loader from "@/components/ui/Loader";
 
 /**
  * The progression TIMELINE (route: /timeline). A horizontal carousel of booster
@@ -105,7 +106,7 @@ export default function Timeline() {
     if (!hasLoaded || loading) {
         return (
             <div className="h-full w-full flex items-center justify-center bg-black text-white">
-                <div className="text-2xl font-bold animate-pulse text-primary">LOADING TIMELINE...</div>
+                <Loader label="Laying out the road" />
             </div>
         );
     }

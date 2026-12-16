@@ -20,6 +20,7 @@ import { wheelPrizesFor } from "@ygo/shared";
 import { asset } from "@/lib/utils";
 import type { WheelPrize } from "@/lib/rewards";
 import DuelLauncher from "@/components/duel/DuelLauncher";
+import Loader from "@/components/ui/Loader";
 import "@/components/record-match/record-match.css";
 
 /** The board's art, handed to its CSS through asset() (which knows the base path). */
@@ -153,7 +154,7 @@ export default function RecordMatchPage() {
     if (loading) {
         return (
             <div className="h-full flex items-center justify-center">
-                <div className="text-xl animate-pulse">Loading...</div>
+                <Loader />
             </div>
         );
     }
