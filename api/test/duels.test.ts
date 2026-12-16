@@ -615,7 +615,9 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         let [mover, away] = [kaiba, yami];
         if ((await playUntilStuck(kaiba)) === 0) {
             [mover, away] = [yami, kaiba];
-            expect(await playUntilStuck(yami)).toBeGreaterThan(1);
+            // At least one move. It is exactly one when the opening hand has nothing to Normal Summon
+            // (about 1 hand in 15 with this deck): all there is to do on turn 1 is end it.
+            expect(await playUntilStuck(yami)).toBeGreaterThan(0);
         }
         await app.settleBackground();
         const told = (await away.call('GET', '/api/notifications')).json().notifications;
