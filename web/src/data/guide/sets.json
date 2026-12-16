@@ -126,6 +126,42 @@
     "Cyber Dragon": {
       "want": 3,
       "why": "Every deck wanted three. A free 2100 ATK monster whenever they summon first!"
+    },
+    "Smashing Ground": {
+      "want": 2,
+      "why": "Cheap removal never sits dead in your hand. Real decks ran two or three!"
+    },
+    "Treeborn Frog": {
+      "want": 2,
+      "why": "A spare means one can sit in the Graveyard while you still draw into the other."
+    },
+    "Volcanic Shell": {
+      "want": 3,
+      "why": "Each Shell fetches the next from your deck, so with three you always have a card to discard!"
+    },
+    "Zombie Master": {
+      "want": 3,
+      "why": "A Master can revive another Master, so every copy is one more Zombie on the field each turn!"
+    },
+    "Allure of Darkness": {
+      "want": 3,
+      "why": "DARK decks ran three: two new cards for one, every time."
+    },
+    "Dark Armed Dragon": {
+      "want": 3,
+      "why": "Tournaments soon allowed only one. Here, each one destroys up to three cards!"
+    },
+    "Six Samurai United": {
+      "want": 3,
+      "why": "Each one draws two cards. Samurai decks ran all three!"
+    },
+    "Judgment Dragon": {
+      "want": 3,
+      "why": "Lightsworn decks ran three: the faster you see one, the faster the field is yours!"
+    },
+    "Honest": {
+      "want": 3,
+      "why": "While you might hold one, every LIGHT attack scares them. More copies, more fear!"
     }
   },
   "LOB": {
@@ -602,24 +638,33 @@
   },
   "IOC": {
     "intro": [
-      "Invasion of Chaos! Chaos Emperor Dragon and the new Black Luster Soldier both need a LIGHT and a DARK to come out.",
-      "Lots of cards in this set banish instead of destroying, like Dark Mirror Force and Dark Magician of Chaos!"
+      "Invasion of Chaos! The Envoys ask for a LIGHT and a DARK from your Graveyard. Build with both and this set changes everything.",
+      "Chaos decks ruled after this set. Shining Angel and Mystic Tomato fill the Graveyard with just what the Envoys ask for!"
     ],
     "cards": {
       "Chaos Emperor Dragon - Envoy of the End": [
-        "Chaos Emperor Dragon! Pay 1000 Life Points and every card in both hands and on the field goes to the Graveyard!"
+        "Chaos Emperor Dragon's blast sends Sangan to the Graveyard. Fetch Yata-Garasu with it, and they may never draw again!"
       ],
       "Black Luster Soldier - Envoy of the Beginning": [
-        "Black Luster Soldier, Envoy of the Beginning! Banish a monster, or attack twice. Either way, they're in trouble!"
+        "The Envoy of the Beginning can't attack the turn he banishes. Field already clear? Skip the effect, attack twice and end it!"
+      ],
+      "Chaos Sorcerer": [
+        "Chaos Sorcerer can't attack the turn he banishes. Remove their monster with him first, then swing with everyone else!"
       ],
       "Dark Magician of Chaos": [
-        "Dark Magician of Chaos! He brings a spell back from your Graveyard, and banishes what he destroys."
+        "Dark Magician of Chaos returns a Spell when he arrives. Bring him back with Monster Reborn and take Pot of Greed again!"
       ],
-      "Dark Mirror Force": [
-        "Dark Mirror Force! When they attack, every monster they have in Defense Position is banished."
+      "Smashing Ground": [
+        "Smashing Ground: one card for their best defender. Spend it on a monster they Tributed for and you're a card ahead!"
       ],
+      "Berserk Gorilla": {
+        "lines": [
+          "Berserk Gorilla: 2000 ATK for no Tribute, but he must attack. Book of Moon turns him face-down and stops him cold, so watch out!"
+        ],
+        "until": "CRV"
+      },
       "Compulsory Evacuation Device": [
-        "Compulsory Evacuation Device sends a monster back to the hand. Perfect against a big fusion!"
+        "Compulsory Evacuation Device! Bounce a monster they Tributed for or fused, and the whole Summon is wasted. Or save your own!"
       ]
     }
   },
@@ -630,64 +675,82 @@
     ],
     "cards": {
       "Enemy Controller": [
-        "Enemy Controller! Switch a monster's battle position, or Tribute one of yours to take theirs for the turn."
+        "Enemy Controller! Tribute a monster that's about to die, steal theirs for the turn, then Tribute THAT for a Monarch!"
       ],
       "Zaborg the Thunder Monarch": [
-        "Zaborg the Thunder Monarch! Tribute Summon him and he destroys a monster. A summon and an answer in one!"
+        "Zaborg the Thunder Monarch! Tribute a monster that already did its job, like a flipped Magician of Faith, and you lose nothing."
       ],
-      "Night Assailant": [
-        "Night Assailant destroys a monster when it's flipped. Discard it, and a Flip monster comes back to your hand!"
-      ],
-      "Level Limit - Area B": [
-        "Level Limit - Area B turns every Level 4 or higher monster to Defense Position. Almost nothing can attack!"
-      ],
+      "Night Assailant": {
+        "lines": [
+          "Discard Night Assailant for Tribe-Infecting Virus and it takes Magician of Faith back from the Graveyard. A cost that pays you!"
+        ],
+        "until": "SOI"
+      },
+      "Level Limit - Area B": {
+        "lines": [
+          "Level Limit - Area B locks big monsters in Defense. Pair it with Gravity Bind and let Stealth Bird burn them slowly!"
+        ],
+        "until": "STON"
+      },
       "King of the Swamp": [
-        "King of the Swamp stands in for a Fusion Material. Or discard it to fetch Polymerization from your deck!"
+        "King of the Swamp stands in for a Fusion Material, or fetches Polymerization. Two of these make any fusion deck steadier."
       ],
       "Burst Stream of Destruction": [
         "Burst Stream of Destruction! With Blue-Eyes out, it destroys all their monsters. Kaiba's favorite attack!"
       ],
-      "Draining Shield": [
-        "Draining Shield stops an attack, and you gain Life Points equal to that monster's ATK!"
-      ]
+      "Draining Shield": {
+        "lines": [
+          "Draining Shield turns their biggest attack into your Life Points. In a burn deck, that's one more turn to finish them!"
+        ],
+        "until": "FET"
+      }
     }
   },
   "SOD": {
     "intro": [
-      "Soul of the Duelist brings LV monsters! Do what they ask and they grow into something much stronger.",
-      "Mobius the Frost Monarch is in here too. Tribute Summon him and up to two Spells or Traps are destroyed!"
+      "Soul of the Duelist brings LV monsters! Do what they ask and they grow. Level Up! skips the wait and takes the next one from your deck.",
+      "Mobius the Frost Monarch is in here too. With Zaborg, the Monarch deck is starting to take shape!"
     ],
     "cards": {
       "Mobius the Frost Monarch": [
-        "Mobius the Frost Monarch! Tribute Summon him and destroy up to two Spell or Trap cards. Their back row is gone!"
+        "Summon Mobius BEFORE you attack. With their two Set cards gone, the rest of your monsters swing safely!"
       ],
       "Horus the Black Flame Dragon LV8": [
-        "Horus LV8! While he's out, you can negate any Spell they activate. They'll have to fight without magic!"
+        "Horus LV8 stops their Spells. Put Jinzo beside him to stop Traps too, and they have almost nothing left to fight with!"
       ],
       "Horus the Black Flame Dragon LV6": [
-        "Horus LV6 isn't touched by Spells. Destroy a monster in battle and he becomes LV8 at the End Phase!"
+        "Don't wait for a battle: Level Up! turns Horus LV6 into LV8 straight from your deck, the turn you Summon him."
       ],
       "Armed Dragon LV5": [
-        "Armed Dragon LV5! Send a monster from your hand to the Graveyard to destroy one of theirs with no more ATK than it."
+        "Armed Dragon LV5 destroys by discarding a monster. Throw away one too big to Summon anyway, and it costs you nothing!"
       ],
-      "Mystic Swordsman LV2": [
-        "Mystic Swordsman LV2 destroys any face-down monster he attacks, before it can even flip!"
+      "Masked Dragon": [
+        "Masked Dragon fetches Armed Dragon LV3 when it falls in battle. Next Standby Phase that's LV5, with no Tribute at all!"
       ],
-      "Hammer Shot": [
-        "Hammer Shot destroys the Attack Position monster with the highest ATK. Careful, that could be yours!"
-      ],
+      "Mystic Swordsman LV2": {
+        "lines": [
+          "They Set a monster? Fetch Mystic Swordsman LV2 with Reinforcement of the Army. It dies before its Flip Effect ever happens!"
+        ],
+        "until": "STON"
+      },
+      "Hammer Shot": {
+        "lines": [
+          "Hammer Shot hits the highest ATK in Attack Position on the whole field. Play it before you Summon, and it can only be theirs!"
+        ],
+        "until": "EOJ"
+      },
       "Mind Crush": [
-        "Mind Crush! Name a card. If it's in their hand, they discard every copy. If not, you discard one at random!"
+        "Mind Crush is best when you KNOW. Right after they search a card or take one back to their hand, name it!"
       ],
       "Inferno Fire Blast": [
         "Inferno Fire Blast! Red-Eyes deals its ATK straight to their Life Points. Joey would love this one!"
       ],
-      "Masked Dragon": [
-        "Masked Dragon! Destroyed in battle, it brings a Dragon with 1500 or less ATK from your deck. Even another one!"
-      ],
-      "Ninja Grandmaster Sasuke": [
-        "Ninja Grandmaster Sasuke destroys any face-up Defense Position monster he attacks. No wall stops him!"
-      ]
+      "Ninja Grandmaster Sasuke": {
+        "lines": [
+          "Spirit Reaper can't be destroyed in battle? Ninja Grandmaster Sasuke doesn't battle it. His effect just cuts it down!"
+        ],
+        "until": "STON"
+      }
     }
   },
   "RDS": {
@@ -697,28 +760,25 @@
     ],
     "cards": {
       "Thestalos the Firestorm Monarch": [
-        "Thestalos the Firestorm Monarch! Tribute Summon him and they discard a random card. A monster? They take damage too!"
+        "Save Thestalos for when they hold one or two cards. Chances are you burn the card they were counting on!"
       ],
-      "Mirage Dragon": [
-        "Mirage Dragon! While it's face-up, they can't activate Traps in the Battle Phase. Attack without fear!"
-      ],
+      "Mirage Dragon": {
+        "lines": [
+          "Mirage Dragon shuts off Mirror Force and Sakuretsu Armor in the Battle Phase. Summon it first, then attack with everything!"
+        ],
+        "until": "EEN"
+      },
       "Dekoichi the Battlechanted Locomotive": [
-        "Dekoichi draws you a card when it's flipped. A free card, and 1400 ATK left on the field!"
+        "Set Dekoichi, draw when it flips, then Tribute it for a Monarch. You've lost no cards and gained a 2400 ATK monster!"
       ],
       "Harpies' Hunting Ground": [
-        "Harpies' Hunting Ground! Every Harpie Lady summoned destroys a Spell or Trap. Mai's birds rule this sky!"
+        "Harpies' Hunting Ground! Mai would love it. Careful: if yours are the only Spells and Traps out, your Harpie must hit one!"
       ],
       "Divine Wrath": [
-        "Divine Wrath! Discard a card to negate a monster's effect and destroy it. Even the Monarchs fear it."
-      ],
-      "The Creator": [
-        "The Creator! Once a turn, send a card from your hand to the Graveyard to bring a monster back from it."
-      ],
-      "Machine Duplication": [
-        "Machine Duplication! Pick a Machine of yours with 500 or less ATK, and two more copies come from your deck."
+        "Divine Wrath stops a Monarch as it lands, or a Flip Effect. Pay for it with Night Assailant and you get a monster back!"
       ],
       "Monster Reincarnation": [
-        "Monster Reincarnation: discard a card to take a monster from your Graveyard back to your hand."
+        "Monster Reincarnation: discard Night Assailant and take back two monsters, a Flip monster and your best one. Nothing lost!"
       ],
       "Silent Swordsman LV3": [
         "Silent Swordsman LV3! Spells that target him do nothing, and he grows on your next Standby Phase. One of mine!"
@@ -728,44 +788,41 @@
   "FET": {
     "intro": [
       "Flaming Eternity! Lightning Vortex clears their face-up monsters, and the Sacred Phoenix of Nephthys keeps coming back.",
-      "Granmarg the Rock Monarch is here too. Tribute Summon him and a Set card is destroyed!"
+      "Granmarg the Rock Monarch is here too. That's four Monarchs now, enough to build a whole deck around Tribute Summons!"
     ],
     "cards": {
       "Lightning Vortex": [
-        "Lightning Vortex! Discard a card and every face-up monster they have is destroyed. Raigeki's little brother!"
+        "Lightning Vortex needs a discard. Make it Night Assailant, and a Flip monster comes back from the Graveyard to replace it!"
       ],
       "Granmarg the Rock Monarch": [
-        "Granmarg the Rock Monarch! Tribute Summon him to destroy a Set card. Face-down monsters and traps beware!"
+        "Granmarg can destroy a face-down monster before it ever flips. No Flip Effect for their Magician of Faith!"
       ],
       "Sacred Phoenix of Nephthys": [
-        "Sacred Phoenix of Nephthys! Destroyed by an effect, it returns next Standby Phase and wipes every Spell and Trap."
+        "Destroy your own Sacred Phoenix with Torrential Tribute or Dark Hole. It comes back next turn, and their back row burns!"
       ],
       "Hand of Nephthys": [
-        "Hand of Nephthys! Tribute her and another monster to bring the Sacred Phoenix out from your hand or deck."
+        "Hand of Nephthys calls the Phoenix from your deck. Tribute her with a monster that's done its job, like a flipped Dekoichi!"
       ],
       "Rescue Cat": [
-        "Rescue Cat! Send it to the Graveyard for two Level 3 or lower Beasts from your deck. They're destroyed at the End Phase."
+        "Rescue Cat's two Beasts leave at the End Phase. Tribute them for a Monarch first, and they've done their job!"
       ],
       "Deck Devastation Virus": [
-        "Deck Devastation Virus! Tribute a DARK with 2000 or more ATK, and their small monsters are destroyed for 3 turns."
+        "Deck Devastation Virus wants a DARK with 2000 ATK or more. Tribute Jinzo or Summoned Skull when it's about to be destroyed anyway!"
       ],
       "Threatening Roar": [
-        "Threatening Roar: they can't declare an attack this turn. A whole turn of safety from one trap!"
+        "Threatening Roar can be chained. If they aim Mystical Space Typhoon at it, flip it in response and it still works!"
       ],
       "Phoenix Wing Wind Blast": [
-        "Phoenix Wing Wind Blast! Discard a card to put one of their cards back on top of their deck. They draw it again!"
-      ],
-      "Chiron the Mage": [
-        "Chiron the Mage! Discard a Spell to destroy one of their Spells or Traps. Once every turn!"
+        "Phoenix Wing Wind Blast puts their card on top of their deck, so their next draw is wasted too. Discard Night Assailant for it!"
       ],
       "Gearfried the Swordmaster": [
-        "Gearfried the Swordmaster! Every Equip Spell you give him destroys one of their monsters."
+        "Gearfried the Swordmaster! Joey's knight without his armor. Each Equip Spell he's given destroys a monster, so pack cheap ones!"
       ],
       "Silent Swordsman LV5": [
         "Silent Swordsman LV5! Their Spells don't affect him at all. Hit them directly and he becomes LV7!"
       ],
       "King Dragun": [
-        "King Dragun! Your Dragons can't be targeted by effects, and he Special Summons one from your hand each turn."
+        "King Dragun shields every Dragon from targeting, himself included. Then he drops a big one from your hand each turn!"
       ]
     }
   },
@@ -776,28 +833,22 @@
     ],
     "cards": {
       "Brain Control": [
-        "Brain Control! Pay 800 Life Points and one of their face-up monsters is yours until the End Phase."
+        "Brain Control! Take their monster, attack with it, then Tribute it for your Monarch. It never goes back!"
       ],
       "Card of Sanctity": [
-        "Card of Sanctity! Banish everything in your hand and on your field, then draw until you hold two. Risky!"
+        "Card of Sanctity! It saved me so many times... but this printing banishes your whole hand and field first. Risky outside an empty hand!"
       ],
       "Ancient Gear Golem": [
-        "Ancient Gear Golem! 3000 ATK, it pierces defense, and they can't use Spells or Traps when it attacks."
+        "Ancient Gear Golem can't be Special Summoned, so save two Tributes for him. Once he attacks, no Mirror Force can answer!"
       ],
       "Elemental HERO Flame Wingman": [
-        "Elemental HERO Flame Wingman! When he destroys a monster in battle, they take damage equal to its ATK!"
+        "Flame Wingman needs Avian and Burstinatrix. King of the Swamp can stand in for either, so you fuse far more often!"
       ],
       "Elemental HERO Thunder Giant": [
-        "Elemental HERO Thunder Giant! Discard a card to destroy a monster with less original ATK than his."
+        "Thunder Giant is Sparkman plus Clayman. Fuse, discard to destroy their biggest monster under 2400 ATK, then attack directly!"
       ],
       "Winged Kuriboh": [
-        "Winged Kuriboh! When it's destroyed, you take no battle damage for the rest of the turn. A Kuriboh with wings!"
-      ],
-      "Megarock Dragon": [
-        "Megarock Dragon! Banish Rocks from your Graveyard to summon it. It gets 700 ATK and DEF for each one!"
-      ],
-      "D.D. Survivor": [
-        "D.D. Survivor comes back at the End Phase whenever it's banished while face-up. Hard to get rid of!"
+        "A Kuriboh with wings! Set it in front of their strongest attack: once it's destroyed, you take no battle damage that turn."
       ]
     }
   },
@@ -808,64 +859,67 @@
     ],
     "cards": {
       "Cyber Dragon": [
-        "Cyber Dragon! If they have a monster and you don't, Special Summon it from your hand. 2100 ATK for free!"
+        "Let them Summon first, then drop Cyber Dragon for free and still Normal Summon. Or Tribute it for a Monarch right away!"
       ],
       "Cyber Twin Dragon": [
-        "Cyber Twin Dragon! 2800 ATK, and it attacks twice in the same Battle Phase."
+        "Cyber Twin Dragon with Power Bond: 5600 ATK, twice. That's the whole duel in one Battle Phase!"
       ],
       "Cyber End Dragon": [
-        "Cyber End Dragon! Three Cyber Dragons become 4000 ATK that pierces straight through defense."
+        "Cyber End Dragon pierces. A monster hiding in Defense won't save them, and Power Bond makes that 8000 ATK!"
       ],
       "Power Bond": [
-        "Power Bond! Fuse Machines and double the Fusion's ATK. But you take its original ATK as damage at the End Phase!"
+        "Power Bond's damage only comes at the End Phase. Win this turn and it never arrives. If you can't win yet, wait!"
       ],
       "Miracle Fusion": [
-        "Miracle Fusion! Banish Fusion Materials from your field or Graveyard to summon an Elemental HERO Fusion."
+        "Miracle Fusion uses HEROes already in your Graveyard. Fuse once with Polymerization, then again from the same heroes!"
       ],
       "Elemental HERO Bubbleman": [
-        "Elemental HERO Bubbleman! If he's your only card, in hand and on the field, summoning him draws you two."
+        "Bubbleman is a comeback card: with nothing else in hand or on the field, he Summons himself and draws two."
       ],
       "Dragon's Mirror": [
-        "Dragon's Mirror! Banish Fusion Materials from your field or Graveyard to Fusion Summon a Dragon."
+        "Dragon's Mirror fuses from the Graveyard. Lord of D. and Divine Dragon Ragnarok down there? King Dragun, for one card!"
       ],
       "System Down": [
-        "System Down! Pay 1000 Life Points and every Machine they have, on the field and in the Graveyard, is banished."
+        "System Down belongs in your Side Deck: after this set, almost everyone has Cyber Dragons to lose."
       ],
       "Skyscraper": [
-        "Skyscraper! An Elemental HERO attacking a stronger monster gains 1000 ATK. The HEROes' home field!"
+        "Skyscraper only helps a HERO attacking something STRONGER. So attack their biggest monster first, while the bonus applies!"
       ]
     }
   },
   "EEN": {
     "intro": [
-      "Elemental Energy! The Dark World monsters want to be discarded: that's when their effects go off!",
+      "Elemental Energy! The Dark World monsters want to be discarded. Suddenly Graceful Charity is the best card in your deck!",
       "Pot of Avarice is in here: shuffle five monsters from your Graveyard back and draw two cards."
     ],
     "cards": {
       "Pot of Avarice": [
-        "Pot of Avarice! Shuffle five monsters from your Graveyard into your deck, then draw two. Greed's cousin!"
+        "Pot of Avarice needs five monsters in your Graveyard. Keep it for the mid-game, and send back the ones you'd love to draw again."
       ],
       "Sillva, Warlord of Dark World": [
-        "Sillva, Warlord of Dark World! Discarded by an effect, he Special Summons himself with 2300 ATK."
+        "If THEY make you discard Sillva, with Delinquent Duo or Thestalos, he arrives and two cards leave their hand too!"
       ],
       "Goldd, Wu-Lord of Dark World": [
-        "Goldd, Wu-Lord of Dark World! Discard him with an effect and he hits the field with 2300 ATK."
+        "Goldd wants to be discarded by an effect. Graceful Charity throws two Dark World monsters away and both hit the field!"
       ],
       "Broww, Huntsman of Dark World": [
-        "Broww, Huntsman of Dark World draws you a card when an effect discards him."
+        "Broww makes Dark World Lightning a free card: destroy a Set card, discard Broww, draw one. Nothing lost!"
       ],
       "Dark World Lightning": [
-        "Dark World Lightning destroys a Set card, then you discard a card. Make it a Dark World monster!"
+        "Dark World Lightning: destroy a Set card, then discard Goldd or Sillva and get a 2300 ATK monster on top. Two for one!"
       ],
       "Elemental HERO Shining Flare Wingman": [
-        "Shining Flare Wingman! 300 ATK for every Elemental HERO in your Graveyard, and he burns like Flame Wingman."
+        "Shining Flare Wingman is Flame Wingman plus Sparkman. Once Wingman has fallen, Miracle Fusion makes him from the Graveyard!"
       ],
       "Elemental HERO Wildheart": [
-        "Elemental HERO Wildheart! Traps don't affect him at all. Mirror Force? He walks right through."
+        "Wildheart walks through Sakuretsu Armor, Mirror Force, even Torrential Tribute. Their back row can't stop his attack!"
       ],
-      "Hydrogeddon": [
-        "Hydrogeddon! When it destroys a monster in battle, another Hydrogeddon comes straight from your deck."
-      ],
+      "Hydrogeddon": {
+        "lines": [
+          "Attack a weak monster with Hydrogeddon first. The second one arrives ready to attack, then the third. One Summon, three attacks!"
+        ],
+        "until": "TAEV"
+      },
       "VWXYZ-Dragon Catapult Cannon": [
         "VWXYZ-Dragon Catapult Cannon! Kaiba's XYZ, even bigger: once a turn it banishes one of their cards."
       ],
@@ -877,58 +931,49 @@
   "SOI": {
     "intro": [
       "Shadow of Infinity! The three Sacred Beasts are here: Uria, Hamon and Raviel. Each asks you to give up three cards.",
-      "Treeborn Frog hops back from the Graveyard every turn. A free Tribute for your Monarchs!"
+      "The real prize is Treeborn Frog. It hops back from the Graveyard every turn: a free Tribute for your Monarchs!"
     ],
     "cards": {
       "Treeborn Frog": [
-        "Treeborn Frog! With no Spells or Traps on your field, it returns from the Graveyard in your Standby Phase."
+        "Treeborn Frog returns each Standby Phase if you control no Spells or Traps. Keep your back row empty: a Monarch every turn!"
       ],
-      "Uria, Lord of Searing Flames": [
-        "Uria, Lord of Searing Flames! Send three face-up Traps to summon him. 1000 ATK for each Continuous Trap in your Graveyard."
-      ],
-      "Hamon, Lord of Striking Thunder": [
-        "Hamon, Lord of Striking Thunder! Send three face-up Continuous Spells to summon 4000 ATK."
-      ],
-      "Raviel, Lord of Phantasms": [
-        "Raviel, Lord of Phantasms! Tribute three Fiends to summon him. 4000 ATK, and a token whenever they Normal Summon."
+      "Uria, Lord of Searing Flames | Hamon, Lord of Striking Thunder | Raviel, Lord of Phantasms": [
+        "A Sacred Beast! It costs three cards to Summon. Lose it to a single trap and you're far behind, so clear their back row first!"
       ],
       "Demise, King of Armageddon": [
-        "Demise, King of Armageddon! Pay 2000 Life Points and every other card on the field is destroyed."
+        "Demise clears the whole field for 2000 Life Points. Normal Summon AFTER the blast, and both attack directly!"
       ],
       "Karma Cut": [
-        "Karma Cut! Discard a card to banish a face-up monster, and every copy of it in their Graveyard."
+        "Karma Cut banishes, so Treeborn Frog and the Sacred Phoenix never come back. Pay for it with Night Assailant!"
+      ],
+      "Proto-Cyber Dragon": [
+        "Proto-Cyber Dragon counts as Cyber Dragon on the field. Fuse it into Cyber Twin Dragon and keep your real ones!"
       ]
     }
   },
   "EOJ": {
     "intro": [
       "Enemy of Justice! The Destiny HEROes arrive, and Macro Cosmos banishes everything that would go to the Graveyard.",
-      "Cyber Phoenix protects your Machines, and Dimensional Fissure sends every fallen monster out of the game!"
+      "Is someone beating you with Treeborn Frog or Pot of Avarice? Dimensional Fissure is the answer, and it's in this set!"
     ],
     "cards": {
       "Destiny HERO - Diamond Dude": [
-        "Destiny HERO - Diamond Dude! Turn over your top card. A Normal Spell? You get its effect next turn, for free!"
+        "Diamond Dude plays a Spell from the top of your deck next turn, with no cost. Hit Lightning Vortex: no discard needed!"
       ],
       "Macro Cosmos": [
-        "Macro Cosmos! While it's up, every card that would go to a Graveyard is banished instead."
+        "Macro Cosmos banishes everything. Your D.D. Survivor returns each End Phase anyway, while their Graveyard tricks all stop!"
       ],
       "Dimensional Fissure": [
-        "Dimensional Fissure! Every monster that would go to a Graveyard is banished instead. Bye-bye, Treeborn Frog!"
+        "Dimensional Fissure banishes every monster headed to the Graveyard. No Treeborn Frog, no Pot of Avarice, no Chaos for them!"
       ],
       "Cyber Phoenix": [
-        "Cyber Phoenix! In Attack Position it stops Spells and Traps that target one of your Machines. Destroyed in battle, you draw."
+        "Cyber Phoenix replaces itself with a draw when it falls in battle. Machine decks ran it right next to Cyber Dragon."
       ],
       "Banisher of the Radiance": [
-        "Banisher of the Radiance banishes every card that would go to the Graveyard. 1600 ATK of trouble!"
-      ],
-      "Elemental HERO Shining Phoenix Enforcer": [
-        "Shining Phoenix Enforcer! Battle can't destroy him, and he gains 300 ATK per Elemental HERO in your Graveyard."
+        "Banisher of the Radiance is a Macro Cosmos with 1600 ATK. Bring it in from the Side Deck against Frog and Graveyard decks!"
       ],
       "E - Emergency Call": [
-        "E - Emergency Call fetches any Elemental HERO from your deck. The right hero at the right time!"
-      ],
-      "Forced Back": [
-        "Forced Back! Negate a Normal or Flip Summon and send that monster back to their hand."
+        "E - Emergency Call finds the exact HERO your fusion is missing. With three, a HERO deck almost never stalls."
       ]
     }
   },
@@ -939,25 +984,260 @@
     ],
     "cards": {
       "Elemental HERO Neos": [
-        "Elemental HERO Neos! A hero from space with 2500 ATK. Return him and a Neo-Spacian to the deck to fuse!"
+        "Neos fuses with a Neo-Spacian without Polymerization, but that Fusion goes back at the End Phase. Hit hard while it's out!"
       ],
       "Future Fusion": [
-        "Future Fusion! Send the materials from your deck to the Graveyard now, and the Fusion arrives in two turns."
+        "Name Chimeratech Overdragon with Future Fusion and send your Machines to the Graveyard. Overload Fusion Summons it today!"
       ],
       "Overload Fusion": [
-        "Overload Fusion! Banish Machines from your field or Graveyard to summon a DARK Machine Fusion."
+        "Overload Fusion banishes Machines from your Graveyard. Once Future Fusion has filled it, Chimeratech's ATK is in the thousands!"
       ],
       "Chimeratech Overdragon": [
-        "Chimeratech Overdragon! 800 ATK for each material, and it can attack that many of their monsters in one turn!"
+        "Chimeratech Overdragon sends your other cards to the Graveyard as it arrives. Save it for the turn that ends the duel!"
+      ]
+    }
+  },
+  "CDIP": {
+    "intro": [
+      "Cyberdark Impact! The Cyberdarks arm themselves with Dragons from your Graveyard. And look for Snipe Hunter: any discard is a shot!",
+      "Instant Fusion is in here: 1000 Life Points for a small Fusion Monster, no materials. It only stays one turn, so plan for it!"
+    ],
+    "cards": {
+      "Snipe Hunter": [
+        "Snipe Hunter turns spare cards in your hand into destruction, two times in three. Feed him Treeborn Frog: it hops right back!"
       ],
-      "Destiny HERO - Dogma": [
-        "Destiny HERO - Dogma! Tribute three monsters, a Destiny HERO among them. In their Standby Phase, their Life Points are halved!"
+      "Instant Fusion": [
+        "Instant Fusion's monster can't attack, but it can be Tributed. That's a Monarch's Tribute for 1000 Life Points!"
       ],
-      "Sabersaurus": [
-        "Sabersaurus! 1900 ATK with no Tribute. A Dinosaur that hits as hard as anything its size."
+      "Cyberdark Horn | Cyberdark Edge | Cyberdark Keel": [
+        "A Cyberdark wears a Level 3 or lower Dragon from your Graveyard. Twin-Headed Behemoth adds 1500 ATK, and takes a hit for it!"
       ],
-      "Mausoleum of the Emperor": [
-        "Mausoleum of the Emperor! Pay 1000 Life Points for each Tribute you don't have, and Normal Summon anyway."
+      "Vanity's Fiend": [
+        "Vanity's Fiend stops every Special Summon, yours too. No Cyber Dragon, no Treeborn Frog... build so only they miss them!"
+      ],
+      "Chain Strike": [
+        "Chain Strike hits harder the later it joins a Chain: 400 per link. Flip your quick Traps first, like Threatening Roar, then add it!"
+      ]
+    }
+  },
+  "DR3": {
+    "intro": [
+      "Dark Revelation Volume 3 prints four sets again, from Soul of the Duelist to The Lost Millennium. Short a Monarch or two?",
+      "A second chance at Mobius, Thestalos, Lightning Vortex and Brain Control. Check which ones your deck is still missing!"
+    ]
+  },
+  "STON": {
+    "intro": [
+      "Strike of Neos! The Six Samurai fight as a team, and Advanced Ritual Art finally makes Ritual Monsters fast.",
+      "Two small monsters here shaped real tournaments: D.D. Crow, played straight from your hand, and Neo-Spacian Grand Mole."
+    ],
+    "cards": {
+      "Advanced Ritual Art": [
+        "Advanced Ritual Art pays the Tribute with Normal Monsters from your DECK. Demise for one card, and your hand stays full!"
+      ],
+      "Gene-Warped Warwolf": {
+        "lines": [
+          "Gene-Warped Warwolf: 2000 ATK, no Tribute, no drawback. And two of them pay for Demise exactly with Advanced Ritual Art!"
+        ],
+        "until": "TDGS"
+      },
+      "D.D. Crow": [
+        "D.D. Crow works from your hand, even on their turn. They Monster Reborn something from their Graveyard? Banish it first!"
+      ],
+      "Neo-Spacian Grand Mole": [
+        "Grand Mole returns himself and whatever he battles to the hand, before damage. Their big Tribute Summon is undone, every turn!"
+      ],
+      "Dark World Dealings": [
+        "Dark World Dealings: you both draw and discard. You discard Goldd or Sillva and Summon it; they just lose a card they liked."
+      ],
+      "The Six Samurai - Zanji | The Six Samurai - Irou | The Six Samurai - Yaichi | The Six Samurai - Kamon | The Six Samurai - Nisashi | The Six Samurai - Yariza": [
+        "A Six Samurai's effect only works with a different Samurai beside him, who can also fall in his place. Never send one alone!"
+      ],
+      "Grandmaster of the Six Samurai": [
+        "Grandmaster of the Six Samurai Summons himself for free next to any Six Samurai. Normal Summon one, and you have two at once!"
+      ],
+      "Great Shogun Shien": [
+        "Great Shogun Shien joins for free once you control two Six Samurai. After that they get one Spell or Trap a turn, no more!"
+      ],
+      "Ancient Rules": [
+        "Ancient Rules puts a high-Level Normal Monster on the field from your hand. Blue-Eyes with no Tribute, just like Kaiba!"
+      ]
+    }
+  },
+  "FOTB": {
+    "intro": [
+      "Force of the Breaker! The Crystal Beasts become crystals in your Spell & Trap Zone instead of going to the Graveyard.",
+      "Raiza the Storm Monarch is here. He puts a card back on top of their deck, and that hurts more than destroying it!"
+    ],
+    "cards": {
+      "Raiza the Storm Monarch": [
+        "Raiza puts their card on top of their deck: they lose it AND their next draw. Aim him at a monster they Tributed for!"
+      ],
+      "Crystal Beast Sapphire Pegasus": [
+        "Sapphire Pegasus places a Crystal Beast from your deck as a crystal. One Summon, and Crystal Beacon is already halfway there!"
+      ],
+      "Crystal Beacon": [
+        "Crystal Beacon needs two crystals in your back row, then Summons any Crystal Beast from your deck. Pick Sapphire Pegasus!"
+      ],
+      "Rare Value": [
+        "Rare Value: with two crystals out, give one up and draw two. The crystals cost you nothing, so it's pure profit!"
+      ],
+      "Volcanic Shell": [
+        "Volcanic Shell in the Graveyard fetches the next one for 500 Life Points. Endless discards for Snipe Hunter or Lightning Vortex!"
+      ],
+      "Harpie Queen": [
+        "Discard Harpie Queen to fetch Harpies' Hunting Ground. She counts as a Harpie Lady on the field, too. Mai's deck just got faster!"
+      ],
+      "Gravekeeper's Commandant": [
+        "Discard Gravekeeper's Commandant to fetch Necrovalley. Your Gravekeepers finally start every duel on home ground!"
+      ]
+    }
+  },
+  "TAEV": {
+    "intro": [
+      "Tactical Evolution! Gemini monsters start out as Normal Monsters. Summon one a second time to wake its effect.",
+      "Don't miss Zombie Master. Zombies are about to become one of the best decks around!"
+    ],
+    "cards": {
+      "Zombie Master": [
+        "Zombie Master discards a monster to revive a small Zombie. Discard a second Master, revive him, and he does it again!"
+      ],
+      "Necro Gardna": [
+        "Necro Gardna stops an attack from the GRAVEYARD. Discard it for Snipe Hunter or Lightning Vortex and it still protects you!"
+      ],
+      "Double Summon": [
+        "Double Summon wakes a Gemini monster the turn you play it. Or Summon a small monster and Tribute it for a Monarch at once!"
+      ],
+      "Summoner's Art": [
+        "Summoner's Art finds Blue-Eyes or Dark Magician in your deck. Ancient Rules then puts him on the field: two cards, no Tribute!"
+      ],
+      "Rainbow Dragon": [
+        "Rainbow Dragon needs seven different Crystal Beasts on your field or in your Graveyard. Crystal Abundance sends four at once!"
+      ]
+    }
+  },
+  "DR04": {
+    "intro": [
+      "Dark Revelation Volume 4 prints four sets again, from Cybernetic Revolution to Enemy of Justice. Still short of Cyber Dragons?",
+      "A second chance at Treeborn Frog, Pot of Avarice and Macro Cosmos. Monarch players, this one's for you!"
+    ]
+  },
+  "GLAS": {
+    "intro": [
+      "Gladiator's Assault! Gladiator Beasts tag out after every battle, and the next one arrives from your deck with its effect.",
+      "Three cards I know from Battle City are in here: my Soul Taker and Magic Formula, and Kaiba's Silent Doom!"
+    ],
+    "cards": {
+      "Gladiator Beast Bestiari": [
+        "After any Gladiator Beast battles, swap it for Bestiari: he destroys a Spell or Trap as he arrives. No more Mirror Force!"
+      ],
+      "Gladiator Beast Murmillo": [
+        "Attack something small with a Gladiator Beast, then tag in Murmillo: he destroys their best face-up monster as he lands!"
+      ],
+      "Gladiator Beast Laquari": [
+        "Laquari lands with 2100 ATK when another Gladiator Beast tags him in. And he's the heart of Heraklinos!"
+      ],
+      "Test Tiger": [
+        "Test Tiger swaps a Gladiator Beast with no battle at all, and the new one still gets its effect. Bestiari on turn one!"
+      ],
+      "Gladiator Beast Heraklinos": [
+        "Heraklinos needs Laquari and two more Beasts on the field: no Polymerization. Each card in your hand cancels a Spell or Trap!"
+      ],
+      "Light-Imprisoning Mirror | Shadow-Imprisoning Mirror": [
+        "An Imprisoning Mirror turns off every LIGHT or every DARK monster effect. Side Deck gold: the next sets lean hard on both!"
+      ],
+      "Soul Taker": [
+        "Soul Taker! I played this in Battle City. They gain 1000 Life Points, but their best monster is gone. A fair trade!"
+      ],
+      "Magic Formula": [
+        "Magic Formula! My Dark Magician and Dark Magician Girl studied from this book: 700 more ATK for either of them."
+      ],
+      "Silent Doom": [
+        "Silent Doom! Kaiba used it to bring a Normal Monster back in Defense. It can't attack, but it can still be Tributed!"
+      ]
+    }
+  },
+  "PTDN": {
+    "intro": [
+      "Phantom Darkness! Count the DARK monsters in your Graveyard from now on: Dark Armed Dragon wants exactly three.",
+      "Allure of Darkness draws two, then banishes a DARK from your hand. In a DARK deck, that's nearly Pot of Greed!"
+    ],
+    "cards": {
+      "Dark Armed Dragon": [
+        "Dark Armed Dragon is a bomb: a free 2800 ATK that blows up their field, then attacks. The only price? Exactly three DARKs in your Graveyard."
+      ],
+      "Allure of Darkness": [
+        "Allure of Darkness banishes a DARK from your hand after the draw. Give it the one you can't use yet, never your last monster!"
+      ],
+      "Armageddon Knight": [
+        "Armageddon Knight sends a DARK from your deck to the Graveyard: one of Dark Armed Dragon's three, or Necro Gardna, ready to block!"
+      ],
+      "Dark Grepher": [
+        "Dark Grepher sends DARKs from your hand and deck to the Graveyard. One turn of him and Dark Armed Dragon's count is done!"
+      ],
+      "Goblin Zombie": [
+        "Goblin Zombie fetches a Zombie with 1200 or less DEF when it leaves the field for the Graveyard. Zombie Master has 0 DEF!"
+      ],
+      "Lonefire Blossom": [
+        "Lonefire Blossom Tributes itself for any Plant in your deck. Bring out Gigaplant with 2400 ATK on your first turn!"
+      ],
+      "Gladiator Beast Darius": [
+        "Darius brings a Gladiator Beast back from the Graveyard as he tags in. Suddenly Heraklinos has all three materials!"
+      ],
+      "Six Samurai United": [
+        "Six Samurai United: Summon two Samurai, send it to the Graveyard, draw two. It made Samurai a real tournament deck!"
+      ],
+      "Cyber Valley": [
+        "Cyber Valley ends their Battle Phase and draws you a card. It has 0 ATK, so Machine Duplication brings two more from your deck!"
+      ],
+      "Metal Reflect Slime": [
+        "Metal Reflect Slime! Marik hid behind this 3000 DEF wall in the Battle City finals. It's a Trap, so Summon answers like Trap Hole miss it!"
+      ]
+    }
+  },
+  "GLD1": {
+    "intro": [
+      "The Gold Series! Only 45 cards, but look at them: Mirror Force, Heavy Storm, Torrential Tribute, Jinzo...",
+      "Kaiba's Crush Card Virus is in here at last! And if you never pulled Cyber Dragon or Brain Control, this is your chance."
+    ],
+    "cards": {
+      "Crush Card Virus": [
+        "Crush Card Virus! Kaiba's deadliest trap. Tribute a small DARK like Sangan, and every monster they hold with 1500 ATK or more dies!"
+      ]
+    }
+  },
+  "LODT": {
+    "intro": [
+      "Light of Destruction! The Lightsworn send their own deck to the Graveyard every turn... and that's exactly the plan.",
+      "Honest is in this set. From the hand, he adds the enemy's ATK to a LIGHT monster in battle. Respect every LIGHT they play!"
+    ],
+    "cards": {
+      "Judgment Dragon": [
+        "Four different Lightsworn in your Graveyard and Judgment Dragon Summons himself. Clear the field, THEN Normal Summon and attack!"
+      ],
+      "Honest": [
+        "Hold Honest and attack a bigger monster with any LIGHT. In the Damage Step yours gains all of the enemy's ATK, with no warning!"
+      ],
+      "Wulf, Lightsworn Beast": [
+        "Wulf can't be Normal Summoned. Don't worry: when a Lightsworn sends him from your deck to the Graveyard, he jumps out for free!"
+      ],
+      "Lumina, Lightsworn Summoner": [
+        "Lumina discards a card to revive a small Lightsworn every turn. Discard Necro Gardna and even the cost protects you!"
+      ],
+      "Lyla, Lightsworn Sorceress": [
+        "Lyla turns to Defense to destroy a Spell or Trap. Clear their trap with her first, then attack with the others."
+      ],
+      "Ryko, Lightsworn Hunter": [
+        "Set Ryko on your first turn. Flipped, he destroys any card and sends three from your deck: fuel for Judgment Dragon!"
+      ],
+      "Solar Recharge": [
+        "Solar Recharge: discard a Lightsworn, draw two, send two more from your deck. For this deck, that last part is a bonus!"
+      ],
+      "Gladiator Beast Gyzarus": [
+        "Gyzarus is Bestiari plus any Gladiator Beast, no Polymerization. He destroys two cards, then splits back into two fresh Beasts!"
+      ],
+      "Fossil Dyna Pachycephalo": [
+        "Fossil Dyna Pachycephalo stops every Special Summon. Lightsworn, Gladiator Beasts and Dark Armed Dragon all hate this little dinosaur!"
       ]
     }
   }

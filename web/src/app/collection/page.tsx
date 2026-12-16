@@ -19,6 +19,7 @@ import { useTour } from "@/lib/guide/useTour";
 import { useIsPhone } from "@/lib/useIsPhone";
 import { useDismiss, useSwipeClose } from "@/lib/dismiss";
 import { ownedCardIds, ownedCountsById, parseCollectionKey, UNKNOWN_SET } from "@/lib/collection";
+import Loader from "@/components/ui/Loader";
 
 /** The chapter for owned cards from sets outside the binder's chapters (e.g. YDK imports). */
 const OTHER = "MORE";
@@ -270,7 +271,7 @@ export default function Collection() {
     if (loading && Object.keys(collection).length > 0) {
         return (
             <div className="h-full flex items-center justify-center">
-                <div className="text-xl animate-pulse text-primary">Loading Collection...</div>
+                <Loader label="Opening your binder" />
             </div>
         );
     }

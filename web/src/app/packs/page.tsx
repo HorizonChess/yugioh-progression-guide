@@ -19,6 +19,7 @@ import OpeningSummary from "@/components/packs/OpeningSummary";
 import SetCardList from "@/components/packs/SetCardList";
 import { usePackOpening } from "@/hooks/usePackOpening";
 import { dropFlight } from "@/lib/pack-flight";
+import Loader from "@/components/ui/Loader";
 
 /**
  * The PACKS screen (route: /packs). Four states:
@@ -177,7 +178,7 @@ function PacksPageContent() {
     if (loading) {
         return (
             <div className="h-full flex items-center justify-center">
-                <div className="text-xl animate-pulse">Loading Set Data...</div>
+                <Loader label="Unpacking the set" />
             </div>
         );
     }
@@ -318,7 +319,7 @@ export default function Packs() {
         <Suspense
             fallback={
                 <div className="h-full flex items-center justify-center">
-                    <div className="text-xl animate-pulse">Loading...</div>
+                    <Loader />
                 </div>
             }
         >

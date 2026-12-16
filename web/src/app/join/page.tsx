@@ -8,6 +8,7 @@ import { useNotifications } from "@/context/NotificationsContext";
 import { useProgression } from "@/context/ProgressionContext";
 import { acceptInvite, declineInvite, listInvites, PENDING_JOIN_KEY, previewInvite, type Invite } from "@/lib/duo-client";
 import { RepoError } from "@/lib/repo/types";
+import Loader from "@/components/ui/Loader";
 
 type Target = { code: string } | { inviteId: string };
 
@@ -93,7 +94,7 @@ export default function JoinPage() {
                 {problem ? (
                     <p role="status" className="text-red-400">{problem}</p>
                 ) : !invite ? (
-                    <p className="animate-pulse text-gray-400">Loading…</p>
+                    <Loader small />
                 ) : (
                     <>
                         <p>

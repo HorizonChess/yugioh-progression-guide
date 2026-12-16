@@ -1,5 +1,5 @@
 {
-  "_about": "Yugi's welcome. tour: the first run's guided tour. intro is said the first time a fresh run's road is shown; then each step's line leads to the next screen with a button on his tablet (go: its label and where it goes), said when the player finishes the step before it (packs saved, binder seen, deck saved, duel recorded) or comes back to the road mid-tour; finish ends it on the rewards screen. screens: said once each, the first time you open that screen (hello: his first words, wherever the player starts; menu: the main menu; campaign: the run list; new-run: the new run setup). Each line: key, mood, target (a CSS selector for what to spotlight while it's up; comma-separated alternatives, the first on screen wins), and its wording: 'solo'/'duo' by the run's mode, or 'guest'/'member' by the account, else 'text'. 'only' keeps a line to one of those. A line whose target isn't on screen is skipped, unless it has a go button. {set} is the run's current set, {stage} its number on the road (from 0), {packs} its packs per set, {rival} the rival's duelist name. Lines stay under 140 characters.",
+  "_about": "Yugi's welcome. tour: the first run's guided tour. intro is said the first time a fresh run's road is shown; then each step's line leads to the next screen with a button on his tablet (go: its label and where it goes), said when the player finishes the step before it (packs saved, binder seen, deck saved, duel recorded) or comes back to the road mid-tour; finish ends it on the rewards screen. screens: said once each, the first time you open that screen (hello: his first words, wherever the player starts; menu: the main menu; campaign: the run list; new-run: the new run setup; bots-arena: the Bots Arena). Each line: key, mood, target (a CSS selector for what to spotlight while it's up; comma-separated alternatives, the first on screen wins), and its wording: 'solo'/'duo' by the run's mode, or 'guest'/'member' by the account, else 'text'. 'only' keeps a line to one of those. A line whose target isn't on screen is skipped, unless it has a go button. {set} is the run's current set, {stage} its number on the road (from 0), {packs} its packs per set, {rival} the rival's duelist name. Lines stay under 140 characters.",
   "tour": {
     "intro": [
       {
@@ -175,6 +175,26 @@
         "mood": "neutral",
         "target": ".rw-tabs",
         "text": "A wildcard picks a card of its rarity or lower from the set you won it in. A Redoer Ticket rerolls a set's packs!"
+      }
+    ],
+    "bots-arena": [
+      {
+        "key": "arena",
+        "mood": "happy",
+        "target": ".op-roster",
+        "text": "The Bots Arena! My friends and rivals are all here, weakest first. Practice never counts for the series, so duel all you like!"
+      },
+      {
+        "key": "decks",
+        "mood": "neutral",
+        "target": ".op-roster",
+        "text": "They bring their decks from the show, with cards from every era. Don't worry if one of them surprises you!"
+      },
+      {
+        "key": "bot",
+        "mood": "neutral",
+        "target": ".op-tile[aria-label='Practice Bot']",
+        "text": "New deck? Try it on the Practice Bot first. Tap anyone and I'll tell you what I know about them."
       }
     ]
   }

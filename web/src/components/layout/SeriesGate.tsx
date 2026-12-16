@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useProgression } from "@/context/ProgressionContext";
 import { NAV_ROUTES } from "@/components/layout/AppNav";
+import Loader from "@/components/ui/Loader";
 
 /** Game pages need a run: until one is picked they show a way back to the menu instead. */
 export default function SeriesGate({ children }: { children: ReactNode }) {
@@ -22,7 +23,7 @@ export default function SeriesGate({ children }: { children: ReactNode }) {
                     <CartoucheButton href="/menu" next>To the menu</CartoucheButton>
                 </>
             ) : (
-                <div className="text-xl animate-pulse text-white/80">Loading…</div>
+                <Loader />
             )}
         </div>
     );

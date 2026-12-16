@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { fetchAllSets, type CardSet } from "@/lib/api";
 import BotsArena from "@/components/duel/BotsArena";
 import GuideSprite from "@/components/layout/GuideSprite";
+import Loader from "@/components/ui/Loader";
 
 /**
  * The Bots Arena (route: /bots-arena): practice matches against the bots, any time and as often as
@@ -22,7 +23,7 @@ export default function BotsArenaPage() {
     if (!series || !set) {
         return (
             <div className="h-full flex items-center justify-center">
-                <div className="text-xl animate-pulse">{series === null ? "Pick a save first." : "Loading..."}</div>
+                {series === null ? <div className="text-xl">Pick a save first.</div> : <Loader label="Entering the arena" />}
             </div>
         );
     }

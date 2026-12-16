@@ -16,6 +16,7 @@ import { gameConfirm } from "@/components/ui/GameDialog";
 import { latestDeck, markDeckUsed } from "@/lib/deck-choice";
 import { ruleLines } from "@/lib/guide/lines";
 import { guide } from "@/lib/guide/store";
+import Loader from "@/components/ui/Loader";
 import "@/components/duel/duel-field.css";
 import "@/components/duel/duel-launcher.css";
 
@@ -200,7 +201,7 @@ function Message({ text, onBack }: { text: string; onBack?: () => void }) {
         <div className="df-arena">
             <div className="df-loading">
                 <div className="dl">
-                    <p>{text}</p>
+                    {onBack ? <p>{text}</p> : <Loader label={text} />}
                     {onBack && <button type="button" className="dl-btn" onClick={onBack}>Back</button>}
                 </div>
             </div>
