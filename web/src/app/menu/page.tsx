@@ -29,6 +29,8 @@ type View = "menu" | "runs" | "new" | "signin" | "options";
  */
 export default function Menu() {
     const [view, setView] = useState<View>("menu");
+    // Whether the new run's setup was opened from the Load Game list (so Back returns there).
+    const [fromRuns, setFromRuns] = useState(false);
     const { seriesList, activeSeriesId, hasLoaded, loadSeries } = useProgression();
     const { user, loading, signOut } = useAuth();
     const { invites } = useNotifications();
@@ -75,8 +77,12 @@ export default function Menu() {
               action: () => setView("runs"),
               description: invites.length
                   ? `${invites.length} invite${invites.length === 1 ? "" : "s"} waiting`
-                  : `${seriesList.length} run${seriesList.length === 1 ? "" : "s"} · switch, or start a new one`,
+                  : `${seriesList.length} run${seriesList.length === 1 ? "" : "s"} · pick one to play`,
           }];
+    // With a run to continue, a new one still has its own tablet.
+    const fresh: MenuItemData[] = last
+        ? [{ label: "NEW GAME", action: () => { setFromRuns(false); setView("new"); }, description: "Start another run from scratch" }]
+        : [];
     const account: MenuItemData[] = !user
         ? [{ label: "SIGN IN", action: () => setView("signin"), description: "Keep your progress in an account", guide: "account" }]
         : [{ label: "SIGN OUT", action: () => void signOut(), description: `Signed in as ${user.duelistName}`, guide: "account" }];
@@ -84,6 +90,7 @@ export default function Menu() {
         ? []
         : [
               play,
+              ...fresh,
               ...runs,
               { label: "OPTIONS", action: () => setView("options"), description: "Sound and the guide", guide: "options" },
               ...account,
@@ -115,11 +122,11 @@ export default function Menu() {
                     </div>
                     {view !== "menu" ? (
                         <div className="menu-form animate-in slide-in-from-left-10 fade-in duration-300">
-                            <button onClick={() => setView(view === "new" && !nothingYet ? "runs" : "menu")} className="menu-back">
-                                {view === "new" && !nothingYet ? "‹ Back to load game" : "‹ Back to the menu"}
+                            <button onClick={() => setView(view === "new" && fromRuns ? "runs" : "menu")} className="menu-back">
+                                {view === "new" && fromRuns ? "‹ Back to load game" : "‹ Back to the menu"}
                             </button>
-                            {view === "runs" ? <SaveSlotList onNew={() => setView("new")} />
-                                : view === "new" ? <NewRunSetup onCancel={() => setView(nothingYet ? "menu" : "runs")} />
+                            {view === "runs" ? <SaveSlotList onNew={() => { setFromRuns(true); setView("new"); }} />
+                                : view === "new" ? <NewRunSetup onCancel={() => setView(fromRuns ? "runs" : "menu")} />
                                 : view === "options" ? <MenuOptions />
                                 : <MenuSignIn onDone={() => setView("menu")} />}
                         </div>
