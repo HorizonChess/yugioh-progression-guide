@@ -1,4 +1,4 @@
-// The loading mark (components/ui/Loader.tsx): frames of one shuffle, desktop and phone, stacked
+// The loading mark (components/ui/Loader.tsx): frames of the shuffle, desktop and phone, stacked
 // into a strip per size in out/. The Bots Arena stays on it while the set list is held back. Needs the dev server.
 //
 //   APP_BASE=http://localhost:3107 node scripts/drivers/loader.mjs
@@ -19,17 +19,23 @@ for (const [name, viewport] of [["desk", { width: 1280, height: 720 }], ["phone"
     await page.waitForTimeout(1200);
     const box = await page.locator(".loader").boundingBox();
     const clip = { x: Math.max(0, box.x - 30), y: box.y - 40, width: Math.min(viewport.width, box.width + 60), height: box.height + 70 };
-    // Six moments of the 2.2 s loop, each frozen where it is.
+    // Six moments, a beat apart: the shuffle never repeats, so these are simply whatever it was doing.
     const frames = [];
-    for (const at of [0.1, 0.55, 0.8, 1.1, 1.35, 2.0]) {
-        await page.evaluate((t) => document.getAnimations().filter((a) => a.animationName?.startsWith("loader-")).forEach((a) => { a.pause(); a.currentTime = t * 1000 + 4400 + (a.effect.getTiming().delay || 0) * 0; }), at);
+    for (let n = 0; n < 6; n++) {
+        await page.waitForTimeout(130);
         frames.push(await page.screenshot({ clip }));
     }
+    const moved = await page.evaluate(async () => {
+        const where = () => [...document.querySelectorAll(".loader__card")].map((c) => c.style.transform).join("|");
+        const before = where();
+        await new Promise((r) => setTimeout(r, 400));
+        return before !== where();
+    });
     const { width, height } = await sharp(frames[0]).metadata();
     await sharp({ create: { width: width * frames.length, height, channels: 3, background: "#000" } })
         .composite(frames.map((input, i) => ({ input, left: i * width, top: 0 }))).png().toFile(outPath(`loader-${name}.png`));
-    const ok = box.height > 60 && box.width <= viewport.width;
-    console.log(`${ok ? "PASS" : "FAIL"}  ${name}: the deck is on screen and fits it`);
+    const ok = box.height > 60 && box.width <= viewport.width && moved;
+    console.log(`${ok ? "PASS" : "FAIL"}  ${name}: the deck is on screen, fits it, and is being shuffled`);
     if (!ok) failures++;
     await page.close();
 }

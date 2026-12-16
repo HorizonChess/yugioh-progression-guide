@@ -43,7 +43,7 @@ We use CSS variables to define the theme:
 -   **Parchment**: `Times New Roman` - Used within parchment elements for authenticity.
 
 ### Loading
-Wherever a screen waits on something it shows the same mark, [src/components/ui/Loader.tsx](src/components/ui/Loader.tsx): a small deck being riffle-shuffled (cut in two, the cards falling back together, the deck squared up), with what it's waiting for underneath. The card backs are drawn in CSS, so there's no image to wait for. With reduced motion the deck stays whole. `scripts/drivers/loader.mjs` shoots frames of it on desktop and phone.
+Wherever a screen waits on something it shows the same mark, [src/components/ui/Loader.tsx](src/components/ui/Loader.tsx): a deck lying on the table being cut over and over (a packet pulled out and swung onto the top in one sweep, the next already leaving as it lands), with what it's waiting for underneath. The motion is worked out frame by frame, each card on a spring, so no two cuts match; the look is in `loading-mark.css`. With reduced motion the deck just lies there. `scripts/drivers/loader.mjs` shoots frames of it on desktop and phone.
 
 ### The Guide (Yugi)
 Yugi slides in from the left with his words typed into a stone tablet, then leaves; nothing on the page moves for him.
