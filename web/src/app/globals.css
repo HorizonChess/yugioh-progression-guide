@@ -1138,7 +1138,20 @@ html::-webkit-scrollbar-corner,
   transform: translateX(calc(-100% - 40px - var(--guide-at, 0px))); transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1);
 }
 .guide--on { transform: none; }
-.guide--on .guide__yugi, .guide--on .guide__tablet { pointer-events: auto; }
+.guide--on .guide__yugi, .guide--on .guide__tablet, .guide--on .guide__acts button { pointer-events: auto; }
+/* his tablet, with its buttons (the tour's "take me there") in a row above it */
+.guide__col { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+.guide__acts { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin: 0 2px 10px; }
+.guide__acts > * { white-space: nowrap; }
+.guide__step i { font-style: normal; }
+.guide__step { margin-right: auto; padding: 5px 10px 4px; border-radius: 3px; background: rgba(12, 8, 4, 0.82); box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.35); font: 800 10px/1 var(--font-main); letter-spacing: 0.16em; text-transform: uppercase; color: #c7b99a; }
+.guide__skip { padding: 6px 2px; border: 0; background: none; cursor: pointer; font: 700 11px/1 var(--font-main); letter-spacing: 0.12em; text-transform: uppercase; color: #d8caa4; text-shadow: 0 1px 3px #000; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(233, 217, 173, 0.4); }
+.guide__skip:hover { color: #fff; }
+.guide__go {
+  padding: 10px 18px; border: 0; border-radius: 999px; cursor: pointer; font: 800 12px/1 var(--font-main); letter-spacing: 0.14em; text-transform: uppercase;
+  color: #2a1c05; background: linear-gradient(#f3d98a, #c99a3a); box-shadow: 0 0 0 1px rgba(255, 236, 170, 0.5), 0 0 16px rgba(212, 175, 55, 0.4), 0 4px 10px rgba(0, 0, 0, 0.5); transition: filter 0.15s;
+}
+.guide__go:hover { filter: brightness(1.1); }
 .guide__yugi { position: relative; flex: none; height: 290px; margin: 0 -6px 14px 26px; padding: 0; border: 0; background: none; cursor: pointer; transition: transform 0.2s; transform-origin: bottom center; }
 .guide__yugi:hover { transform: scale(1.03); }
 .guide__yugi img {
@@ -1169,7 +1182,11 @@ html::-webkit-scrollbar-corner,
   .guide--on { transform: none; }
   .guide__yugi { height: 132px; margin: 0 -4px 0 6px; z-index: 1; }
   .guide__yugi::after { bottom: -4px; height: 10px; }
-  .guide__tablet { flex: 1; width: auto; min-height: 86px; margin: 0 8px 8px 0; padding: 15px 14px 12px; font-size: 14.5px; line-height: 1.38; background-size: 260px auto; }
+  .guide__col { flex: 1; }
+  .guide__tablet { width: auto; min-height: 86px; margin: 0 8px 8px 0; padding: 15px 14px 12px; font-size: 14.5px; line-height: 1.38; background-size: 260px auto; }
+  .guide__acts { margin: 0 10px 8px 2px; gap: 10px; }
+  .guide__step i { display: none; }
+  .guide__go { padding: 10px 14px; letter-spacing: 0.1em; }
   .guide__plate { left: 12px; top: -10px; font-size: 10px; letter-spacing: 0.2em; }
 }
 @media (prefers-reduced-motion: reduce) { .guide { transition: opacity 0.3s; } }
@@ -1222,7 +1239,12 @@ body:has(.closeup) .guide { z-index: 310; }
 }
 @keyframes guide-spot-in { from { opacity: 0; } }
 @keyframes guide-spot-pulse { 50% { box-shadow: 0 0 0 9999px rgba(4, 3, 8, 0.68), 0 0 0 3px #ffe7a0, 0 0 40px 10px rgba(255, 215, 106, 0.75); } }
+/* A card he's talking about, in a list: just the ring, softer, and nothing dimmed. */
+.guide-spot--card { border-radius: 8px; box-shadow: 0 0 0 2px #ffd76a, 0 0 16px 3px rgba(255, 215, 106, 0.55); animation: guide-spot-in 0.35s ease-out both, guide-spot-card 1.8s ease-in-out 0.35s infinite; }
+@keyframes guide-spot-card { 50% { box-shadow: 0 0 0 2px #fff0bd, 0 0 24px 6px rgba(255, 215, 106, 0.8); } }
 body:has(.closeup) .guide-spot { z-index: 305; }
+/* With a card's close-up open he's talking about that card, in front of you: no ring behind it. */
+body:has(.closeup) .guide-spot--card { display: none; }
 @media (prefers-reduced-motion: reduce) { .guide-spot { animation: none; } }
 
 /* Wider screens: always his left-hand corner. When his tablet would cover what he's pointing
@@ -1238,6 +1260,67 @@ body:has(.closeup) .guide-spot { z-index: 305; }
   .guide--bare .guide__tablet { margin-left: 8px; }
 }
 .menu-option--action { cursor: default; }
+/* The main menu, side by side with his painting: his tablet speaks from under him, on the right, clear of the menu's tablets. */
+@media (min-width: 900px) {
+  .guide--bare { left: auto; right: max(3vw, calc((100vw - 1240px) / 2 + 3vw)); transform: translateY(calc(100% + 40px)); }
+  .guide--bare.guide--on { transform: none; }
+  .guide--bare .guide__tablet { margin-left: 0; }
+}
+
+/* A page that needs a run, with none picked (SeriesGate). */
+.gate__title { margin: 0; font: 800 clamp(22px, 3vw, 30px)/1.1 var(--font-display); letter-spacing: 0.08em; color: #ffe08a; text-shadow: 0 2px 8px #000; }
+.gate__note { margin: 0 0 6px; font: 600 14px/1.4 var(--font-main); color: #c7b99a; }
+
+/* The menu's sign-in, in the panel's own look. */
+.signin { display: flex; flex-direction: column; width: 100%; max-width: 30rem; }
+.signin h2, .setup h2 { margin: 0 0 14px; font: 800 20px/1 var(--font-display); letter-spacing: 0.1em; color: #ffe08a; }
+.signin__notice { margin: 10px 0 0; font: 600 12px/1.4 var(--font-main); color: #9fd8a0; }
+.signin__notice--error { color: #ff9c8c; }
+.signin__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.signin__row--foot { justify-content: flex-start; gap: 20px; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(224, 181, 79, 0.18); }
+
+/* Starting a run (NewRunSetup): each choice a small tablet that lights when picked. */
+.setup { display: flex; flex-direction: column; width: 100%; max-width: 30rem; }
+.setup .slots__label { margin-top: 16px; }
+.setup h2 + .slots__label { margin-top: 0; }
+.setup__choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.setup__choices--3 { grid-template-columns: repeat(3, 1fr); }
+.setup__choice {
+  display: flex; flex-direction: column; gap: 5px; padding: 11px 12px; border: 0; border-radius: 6px; cursor: pointer; text-align: left;
+  background: #120d18; box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.3), inset 0 2px 4px rgba(0, 0, 0, 0.6); transition: box-shadow 0.15s, background 0.15s;
+}
+.setup__choice b { font: 800 15px/1.1 var(--font-display); letter-spacing: 0.08em; color: #d9cdb0; }
+.setup__choice small { font: 600 11px/1.3 var(--font-main); letter-spacing: 0.03em; color: #9a8f76; }
+.setup__choice:hover { box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.6), inset 0 2px 4px rgba(0, 0, 0, 0.6); }
+.setup__choice[aria-pressed="true"] { background: linear-gradient(#3a2a0c, #1f1606); box-shadow: inset 0 0 0 1px #ffe08a, 0 0 14px rgba(212, 175, 55, 0.35); }
+.setup__choice[aria-pressed="true"] b { color: #ffe08a; }
+.setup__choice[aria-pressed="true"] small { color: #e0d2a8; }
+.setup__choice:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }
+.setup__sets { margin-top: 10px; }
+.setup__hint { margin: 14px 0 0; font: 600 12px/1.45 var(--font-main); color: #a99d80; }
+.setup__begin { padding: 12px 24px; font-size: 13px; }
+
+/* A run in the list: its current pack, where it stands, and a ⋯ for the rest. */
+.run { position: relative; border-radius: 8px; background: linear-gradient(100deg, rgba(26, 19, 36, 0.96), rgba(10, 7, 15, 0.9)); box-shadow: inset 3px 0 0 rgba(212, 175, 55, 0.55), 0 0 0 1px rgba(224, 181, 79, 0.25), 0 8px 16px rgba(0, 0, 0, 0.45); transition: box-shadow 0.2s, transform 0.2s; }
+.run:hover { transform: translateX(3px); box-shadow: inset 3px 0 0 #ffe08a, 0 0 0 1px rgba(255, 224, 138, 0.5), 0 8px 18px rgba(0, 0, 0, 0.5); }
+.run--current { background: radial-gradient(120% 160% at 0% 0%, rgba(120, 80, 20, 0.4), transparent 60%), linear-gradient(100deg, rgba(40, 28, 14, 0.96), rgba(14, 10, 6, 0.92)); box-shadow: inset 3px 0 0 #ffe08a, 0 0 0 1px rgba(255, 224, 138, 0.5), 0 0 20px rgba(212, 175, 55, 0.18), 0 8px 16px rgba(0, 0, 0, 0.45); }
+.run__open { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; padding: 12px 48px 12px 16px; border: 0; background: none; cursor: pointer; text-align: left; border-radius: 8px; }
+.run__open:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }
+.run__art { display: block; width: 52px; aspect-ratio: 10 / 18; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7)); }
+.run__art img { width: 100%; height: 100%; object-fit: contain; }
+.run__art i { display: block; width: 100%; height: 100%; border-radius: 4px; background: #1b1426; box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.3); }
+.run__words { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.run__words b { display: flex; align-items: center; gap: 10px; font: 800 17px/1.15 var(--font-display); letter-spacing: 0.08em; color: #fff; text-shadow: 0 2px 6px #000; overflow-wrap: anywhere; }
+.run__words em { flex: none; padding: 3px 7px 2px; border-radius: 3px; font: 800 9px/1 var(--font-main); letter-spacing: 0.16em; text-transform: uppercase; font-style: normal; color: #2a1c05; background: linear-gradient(#f3d98a, #c99a3a); text-shadow: none; }
+.run__set { font: 700 12px/1.3 var(--font-main); letter-spacing: 0.08em; text-transform: uppercase; color: #e0d2a8; }
+.run__meta { display: flex; flex-wrap: wrap; gap: 3px 12px; font: 600 11.5px/1.3 var(--font-main); letter-spacing: 0.03em; color: #a99d80; }
+.run__record i { font-style: normal; font-weight: 800; }
+.run__bar { display: block; height: 3px; margin-top: 2px; border-radius: 2px; background: rgba(224, 181, 79, 0.16); overflow: hidden; }
+.run__bar i { display: block; height: 100%; min-width: 3px; border-radius: 2px; background: linear-gradient(90deg, #c99a3a, #ffe08a); }
+.run__more { position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; border: 0; border-radius: 50%; cursor: pointer; font: 800 16px/1 var(--font-main); color: #a99d80; background: rgba(10, 7, 4, 0.55); box-shadow: inset 0 0 0 1px rgba(224, 181, 79, 0.25); transition: color 0.15s, box-shadow 0.15s; }
+.run__more:hover, .run__more[aria-expanded="true"] { color: #ffe08a; box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.6); }
+.run__manage { display: flex; justify-content: flex-end; gap: 20px; padding: 2px 16px 10px; border-top: 1px solid rgba(224, 181, 79, 0.14); }
+.run__delete { color: #ff9c8c; text-decoration-color: rgba(255, 156, 140, 0.4); }
 
 /* Campaign Mode's runs and the new-run form, in the menu's own look (they sit in .menu-form). */
 .slots { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 30rem; }
@@ -1262,7 +1345,7 @@ body:has(.closeup) .guide-spot { z-index: 305; }
 select.slots__field option { background: #120d18; color: #f1e7cc; }
 .slots__actions { display: flex; justify-content: flex-end; align-items: center; gap: 18px; margin-top: 16px; }
 /* Room on the right for a run that leans and slides out when pressed; a scroll box can't let it spill, so it never scrolls sideways. */
-.slots__list { display: flex; flex-direction: column; gap: 12px; max-height: 400px; overflow-x: hidden; overflow-y: auto; padding: 4px 24px 6px 14px; }
+.slots__list { display: flex; flex-direction: column; gap: 12px; max-height: min(430px, 52vh); overflow-x: hidden; overflow-y: auto; padding: 4px 8px 6px 2px; }
 .slots__run .group:hover .menu-item--active, .slots__run .group:focus-visible .menu-item--active, .slots__run .group:active .menu-item--active { --slide: 6px; }
 .slots__empty { margin: 6px 0; padding: 18px 12px; text-align: center; font: 600 13px/1.4 var(--font-main); letter-spacing: 0.06em; color: #a99d80; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(224, 181, 79, 0.22); }
 .slots__run { position: relative; }

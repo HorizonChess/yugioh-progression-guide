@@ -151,7 +151,7 @@ export default function DeckPhone({
                 {list.map((c, i) => {
                     const isFresh = fresh && fresh.zone === zone && fresh.id === c.id && i === list.map((x) => x.id).lastIndexOf(c.id);
                     return (
-                        <button key={`${zone}-${i}-${isFresh ? fresh.key : ""}`} type="button" className={`dp-thumb ${isFresh ? "dp-thumb--fresh" : ""}`} onClick={() => setOpen(c)} aria-label={c.name}>
+                        <button key={`${zone}-${i}-${isFresh ? fresh.key : ""}`} type="button" className={`dp-thumb ${isFresh ? "dp-thumb--fresh" : ""}`} data-card-id={c.id} onClick={() => setOpen(c)} aria-label={c.name}>
                             <img src={art(c)} alt="" loading="lazy" />
                         </button>
                     );
@@ -229,7 +229,7 @@ export default function DeckPhone({
                         const can = !refuse(card, homeOf(card));
                         return (
                             <div key={card.id} className={`dp-tile ${!can ? "dp-tile--off" : ""}`}>
-                                <button type="button" className="dp-tile__art" onClick={() => setOpen(card)} aria-label={card.name}>
+                                <button type="button" className="dp-tile__art" data-card-id={card.id} onClick={() => setOpen(card)} aria-label={card.name}>
                                     <img src={art(card)} alt="" loading="lazy" />
                                     {banned && <span className="dp-banned">Banned</span>}
                                     {marks.has(card.id) && <MarkBadge />}

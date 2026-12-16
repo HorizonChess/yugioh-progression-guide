@@ -178,7 +178,7 @@ export default function LetterForms({ start, landing, reduce, onEnter, onGuest }
                 {guestCount > 0 && (
                     <label className="ob-check ob-ink">
                         <input type="checkbox" checked={bringSaves} onChange={(e) => setBringSaves(e.target.checked)} />
-                        Bring the {guestCount} guest save{guestCount === 1 ? "" : "s"} on this device into your account
+                        Bring the {guestCount} guest run{guestCount === 1 ? "" : "s"} on this device into your account
                     </label>
                 )}
                 <NoticeLine notice={notice} />

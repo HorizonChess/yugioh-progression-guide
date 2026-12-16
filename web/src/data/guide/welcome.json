@@ -1,81 +1,103 @@
 {
-  "_about": "Yugi's welcome. tour: said once, the first time you land on a run's timeline, as a tap-through conversation. screens: said once each, the first time you open that screen (menu: the main menu; campaign: the run list; new-run: the new run form). Each line: key, mood, target (a CSS selector for what to spotlight while it's up; comma-separated alternatives, the first on screen wins), and its wording: 'solo'/'duo' by the run's mode, or 'guest'/'member' by the account, else 'text'. 'only' keeps a line to one of those. On phones, when the target is in the lower half, Yugi speaks from the top; on wider screens he moves to the right-hand corner when his own would cover it. {set} is the run's current set, {packs} its packs per set, {rival} the rival's duelist name. Lines stay under 140 characters.",
-  "tour": [
-    {
-      "key": "road",
+  "_about": "Yugi's welcome. tour: the first run's guided tour. intro is said the first time a fresh run's road is shown; then each step's line leads to the next screen with a button on his tablet (go: its label and where it goes), said when the player finishes the step before it (packs saved, binder seen, deck saved, duel recorded) or comes back to the road mid-tour; finish ends it on the rewards screen. screens: said once each, the first time you open that screen (hello: his first words, wherever the player starts; menu: the main menu; campaign: the run list; new-run: the new run setup). Each line: key, mood, target (a CSS selector for what to spotlight while it's up; comma-separated alternatives, the first on screen wins), and its wording: 'solo'/'duo' by the run's mode, or 'guest'/'member' by the account, else 'text'. 'only' keeps a line to one of those. A line whose target isn't on screen is skipped, unless it has a go button. {set} is the run's current set, {stage} its number on the road (from 0), {packs} its packs per set, {rival} the rival's duelist name. Lines stay under 140 characters.",
+  "tour": {
+    "intro": [
+      {
+        "key": "road",
+        "mood": "happy",
+        "target": ".timeline-node--current .timeline-node__art, .road-stop--current .road-stop__art",
+        "solo": "This is your road through the history of the game. Each pack is a set, in the order they came out.",
+        "duo": "This is the road you and {rival} will walk together. Each pack is a set, in the order they came out."
+      },
+      {
+        "key": "concept",
+        "mood": "neutral",
+        "target": ".timeline-node--current .timeline-node__art, .road-stop--current .road-stop__art",
+        "solo": "We start at {set}, just like duelists did back then. Your deck can only use the cards you pull!",
+        "duo": "You both start at {set}, just like duelists did back then. Your decks can only use the cards you pull!"
+      }
+    ],
+    "steps": [
+      {
+        "key": "packs",
+        "mood": "neutral",
+        "target": "a.cartouche-btn[href^='/packs']",
+        "go": {
+          "label": "Open Packs",
+          "href": "/packs?set={stage}"
+        },
+        "solo": "Each set, you open its {packs} packs once. Come on, let's open them! I'll show you around as we go.",
+        "duo": "You each open {packs} packs a set, and no duel until {rival} has opened theirs. Come on, let's open ours!"
+      },
+      {
+        "key": "binder",
+        "mood": "happy",
+        "target": ".app-bar a[href^='/collection'], .phone-tabs a[href^='/collection']",
+        "go": {
+          "label": "See my cards",
+          "href": "/collection"
+        },
+        "text": "Your new cards are in your binder now. Come and see what we've got to work with!"
+      },
+      {
+        "key": "deck",
+        "mood": "neutral",
+        "target": ".app-bar a[href^='/deck-builder'], .phone-tabs a[href^='/deck-builder']",
+        "go": {
+          "label": "Build a deck",
+          "href": "/deck-builder"
+        },
+        "solo": "Seen a favourite yet? Next we build a deck around it. Forty cards, all pulled by you!",
+        "duo": "Seen a favourite yet? Next we build a deck around it, before {rival} finishes theirs!"
+      },
+      {
+        "key": "duel",
+        "mood": "happy",
+        "target": "a.cartouche-btn[href^='/record-match']",
+        "go": {
+          "label": "Play / Record",
+          "href": "/record-match"
+        },
+        "solo": "That deck is ready for a test! Duel right here, or record a duel you played somewhere else.",
+        "duo": "That deck is ready for {rival}! Duel right here, or record a duel you two played somewhere else."
+      },
+      {
+        "key": "rewards",
+        "mood": "happy",
+        "target": ".app-bar a[href^='/rewards'], .phone-tabs a[href^='/rewards']",
+        "go": {
+          "label": "My rewards",
+          "href": "/rewards"
+        },
+        "text": "Win or lose, every duel leaves a prize in Rewards. I'll take you there whenever you're ready!"
+      }
+    ],
+    "finish": {
+      "key": "finish",
       "mood": "happy",
-      "target": ".timeline-node--current .timeline-node__art, .road-stop--current .road-stop__art",
-      "solo": "This is your road through the history of the game. Each pack is a set, in the order they came out.",
-      "duo": "This is the road you and {rival} will walk together. Each pack is a set, in the order they came out."
-    },
-    {
-      "key": "concept",
-      "mood": "neutral",
-      "target": ".timeline-node--current .timeline-node__art, .road-stop--current .road-stop__art",
-      "solo": "We start at {set}, just like duelists did back then. Your deck can only use the cards you pull!",
-      "duo": "You both start at {set}, just like duelists did back then. Your decks can only use the cards you pull!"
-    },
-    {
-      "key": "packs",
-      "mood": "neutral",
-      "target": "a.cartouche-btn[href^='/packs']",
-      "solo": "Each set, you open its {packs} packs once. Tap Open Packs when you're ready. The heart of the cards decides the rest!",
-      "duo": "Each set, you each open its {packs} packs once. You can't duel until {rival} has opened theirs too!"
-    },
-    {
-      "key": "deck",
-      "mood": "neutral",
-      "target": "a.cartouche-btn[href^='/deck-builder'], .road-dock__small a[href^='/deck-builder']",
-      "solo": "Then build a deck from what you pulled. You can duel right here, or export it and play wherever you like.",
-      "duo": "Then build a deck from what you pulled and duel {rival}: right here, or wherever you two like to play."
-    },
-    {
-      "key": "record",
-      "mood": "neutral",
-      "target": "a.cartouche-btn[href^='/record-match']",
-      "solo": "Tap Play / Record to duel right here, or to record a duel you played elsewhere. Win or lose, the road moves on.",
-      "duo": "Tap Play / Record to challenge {rival} here. Played elsewhere? One of you records it and the other confirms."
-    },
-    {
-      "key": "rewards",
-      "mood": "happy",
-      "target": ".app-bar a[href^='/rewards'], .phone-tabs a[href^='/rewards']",
-      "solo": "A win spins the reward wheel, and a loss still gets you three pity packs. Every duel makes your collection stronger!",
-      "duo": "The winner spins the reward wheel, the loser gets three pity packs. Every duel makes you both stronger!"
-    },
-    {
-      "key": "go",
-      "mood": "happy",
-      "target": "a.cartouche-btn[href^='/packs']",
-      "solo": "That's all there is to it! Let's open some packs.",
-      "duo": "That's all there is to it! Let's open some packs before {rival} beats us to it."
+      "target": ".app-bar a[href^='/timeline'], .phone-tabs a[href^='/timeline']",
+      "go": {
+        "label": "Back to the road",
+        "href": "/timeline"
+      },
+      "solo": "And that's the whole loop: packs, deck, duel, prize. The next set is waiting on the road!",
+      "duo": "And that's the whole loop: packs, deck, duel, prize. The next set is waiting for you and {rival}!"
     }
-  ],
+  },
   "screens": {
-    "menu": [
+    "hello": [
       {
         "key": "hello",
         "mood": "happy",
         "text": "Hi, I'm Yugi! Welcome to the Progression Series. We'll relive the whole history of the card game, one set at a time."
-      },
+      }
+    ],
+    "menu": [
       {
-        "key": "campaign",
+        "key": "start",
         "mood": "neutral",
-        "target": ".menu-item:first-of-type",
-        "text": "To begin, pick Campaign Mode. That's where your runs live, and where you start a new one."
-      },
-      {
-        "key": "account",
-        "mood": "neutral",
-        "target": "[data-guide='account']",
-        "guest": "You're playing as a guest, so everything stays on this device. Sign in to keep it in an account and to duel a rival!",
-        "member": "You're signed in, so your runs follow you to any device. And you can challenge a rival to a duo run!"
-      },
-      {
-        "key": "options",
-        "mood": "neutral",
-        "target": "[data-guide='options']",
-        "text": "Options has the sound, my typewriter and me. You can send me away there any time... but I hope you won't!"
+        "target": ".menu-item--main",
+        "text": "Your road starts with the golden tablet up top. Tap it whenever you're ready!"
       }
     ],
     "campaign": [
@@ -83,28 +105,15 @@
         "key": "list",
         "mood": "neutral",
         "target": "[data-guide='new-game']",
-        "text": "Your runs will wait here. Tap New Game to start one!"
+        "text": "All your runs wait here. Tap one to carry on, or start a fresh one with New Game!"
       }
     ],
     "new-run": [
       {
-        "key": "mode",
+        "key": "setup",
         "mood": "neutral",
-        "target": "#series-mode",
-        "only": "member",
-        "text": "Solo is you against the sets. Duo brings a rival: invite them by their duelist name, or send them a link."
-      },
-      {
-        "key": "start",
-        "mood": "neutral",
-        "target": "#start-set",
-        "text": "The starting set is where your road begins. Legend of Blue Eyes is the true start, but you can skip ahead."
-      },
-      {
-        "key": "packs",
-        "mood": "neutral",
-        "target": "#packs-per-set",
-        "text": "Packs per set is how many you open each time. 24 is a whole booster box, 12 is tighter, 30 is generous."
+        "target": "[data-guide='begin']",
+        "text": "Name your run, pick how you'd like to play, then tap Begin. Not sure? The choices already lit are how I'd start!"
       }
     ],
     "packs": [
@@ -127,7 +136,7 @@
       {
         "key": "binder",
         "mood": "neutral",
-        "target": ".binder-tabs",
+        "target": ".binder-tabs, .cscroll__chips",
         "text": "Your binder! Every set gets its own chapter. Tap a card to read it, or search for anything you own."
       }
     ],

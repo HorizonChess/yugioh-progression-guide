@@ -36,7 +36,7 @@ export default function CardGallery({
     onOpen?: (item: GalleryItem) => void;
     /** One grid in the given order, without the rarity bands (search results). */
     flat?: boolean;
-    /** The player is looking at a card: opened it, or rested the mouse on it a moment. Yugi may have a word on it. */
+    /** The player rested the mouse on a card a moment: Yugi may have a word on it. (Opening one, the close-up asks him itself.) */
     onLook?: (card: Card) => void;
 }) {
     const { bind, peek, hide } = useCardPeek();
@@ -76,10 +76,10 @@ export default function CardGallery({
                                 type="button"
                                 className={`gallery__tile ${item.dim ? "gallery__tile--dim" : ""}`}
                                 data-tier={item.card.tier}
+                                data-card-id={item.card.card.id}
                                 onClick={() => {
                                     hide();
                                     clearTimeout(dwell.current);
-                                    onLook?.(item.card.card);
                                     if (onOpen) onOpen(item);
                                     else setOpen(item.card);
                                 }}

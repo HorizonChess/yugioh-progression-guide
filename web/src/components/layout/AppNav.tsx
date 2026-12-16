@@ -47,7 +47,7 @@ const TAB_LABELS: Record<string, string> = { "/collection": "Cards", "/deck-buil
 
 /** "Stage 3 · Solo", or "Stage 3 · vs Kaiba" in duo, under the duelist's name in both bars. */
 const stageLine = (series: { currentSetIndex: number; mode?: string; members?: { id: string; duelistName: string }[] } | null | undefined, userId?: string | null) => {
-    if (!series) return "No save picked";
+    if (!series) return "No run picked";
     const rival = series.mode === "duo" ? series.members?.find((m) => m.id !== userId)?.duelistName : undefined;
     return `Stage ${series.currentSetIndex + 1} · ${series.mode !== "duo" ? "Solo" : rival ? `vs ${rival}` : "Duo"}`;
 };
@@ -86,7 +86,7 @@ export function PhoneTabBar() {
                     </>
                 );
                 return !activeSeriesId && href !== "/menu" ? (
-                    <span key={href} aria-disabled="true" title="Pick a save first">{inner}</span>
+                    <span key={href} aria-disabled="true" title="Pick a run first">{inner}</span>
                 ) : (
                     <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}>{inner}</Link>
                 );
@@ -167,7 +167,7 @@ export default function AppNav() {
                     <Fragment key={href}>
                         {i > 0 && <span className="app-bar__sep" aria-hidden="true" />}
                         {!activeSeriesId && href !== "/menu" ? (
-                            <span aria-disabled="true" title="Pick a save first">{label}</span>
+                            <span aria-disabled="true" title="Pick a run first">{label}</span>
                         ) : (
                             <Link href={href} aria-current={pathname === href ? "page" : undefined}>{label}</Link>
                         )}

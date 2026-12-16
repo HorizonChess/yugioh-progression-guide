@@ -31,6 +31,7 @@ const textures = {
 /**
  * The title screen and onboarding (route: /). A candlelit desk: press start, and a sealed
  * invitation lands on it; breaking the seal unfolds the letter the account forms are written on.
+ * Leaving goes to the menu, which opens the new-run setup for a player with no run yet.
  * BACK TO TITLE comes back here; email links and the Google redirect land here too.
  */
 export default function OnboardingScene() {
@@ -79,7 +80,7 @@ export default function OnboardingScene() {
     const exit = () =>
         context.add(() => {
             gsap.to(".ob-stage", { autoAlpha: 0, y: -16, duration: reduce ? 0 : 0.5, ease: "power2.in" });
-            gsap.to(root.current, { "--lamp": 0, duration: reduce ? 0 : 0.9, ease: "power2.inOut", onComplete: () => router.push("/menu/") });
+            gsap.to(root.current, { "--lamp": 0, duration: reduce ? 0 : 0.9, ease: "power2.inOut", onComplete: () => router.push("/menu/?start") });
         });
 
     const start = () => {

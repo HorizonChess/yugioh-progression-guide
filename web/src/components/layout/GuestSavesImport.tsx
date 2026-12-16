@@ -60,7 +60,7 @@ export default function GuestSavesImport() {
 
     if (note) {
         return (
-            <div role="status" className="bg-gray-900 border border-gray-700 p-3 text-xs text-gray-300 space-y-2">
+            <div role="status" className="slots__note space-y-2">
                 <p>{note}</p>
                 <button type="button" onClick={() => setNote(null)} className="text-gray-500 hover:text-white">Done</button>
             </div>
@@ -69,9 +69,9 @@ export default function GuestSavesImport() {
     if (!saves.length) return null;
 
     return (
-        <section aria-label="Guest saves" className="bg-gray-900 border border-[var(--primary)] p-3 text-sm text-gray-300 space-y-2">
+        <section aria-label="Guest runs" className="slots__note space-y-2">
             <p>
-                This device has {saves.length} guest save{saves.length === 1 ? "" : "s"}. Move {saves.length === 1 ? "it" : "them"} into your account? Moved saves leave
+                This device has {saves.length} guest run{saves.length === 1 ? "" : "s"}. Move {saves.length === 1 ? "it" : "them"} into your account? Moved runs leave
                 the guest list here.
             </p>
             <ul className="space-y-1">

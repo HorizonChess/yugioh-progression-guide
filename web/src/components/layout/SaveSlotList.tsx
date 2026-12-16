@@ -1,118 +1,87 @@
 "use client";
 
-import { useWelcome } from "@/lib/guide/welcome";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
 import { useAuth } from "@/context/AuthContext";
 import { useNotifications } from "@/context/NotificationsContext";
-import { PACKS_PER_SET_OPTIONS } from "@ygo/shared";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fetchAllSets, CardSet } from "@/lib/api";
 import { inviteLink, inviteRival } from "@/lib/duo-client";
-import type { SeriesMode, SeriesSummary } from "@/lib/repo/types";
+import type { SeriesSummary } from "@/lib/repo/types";
 import GuestSavesImport from "./GuestSavesImport";
 import { gameConfirm } from "@/components/ui/GameDialog";
 
-interface SaveSlotListProps {
-    onSaveSelect?: (saveId: string) => void;
+/** "today", "3 days ago", then the date. */
+function lastPlayed(at: number, now: number) {
+    const days = Math.floor((now - at) / 86_400_000);
+    return days <= 0 ? "today" : days === 1 ? "yesterday" : days < 30 ? `${days} days ago` : new Date(at).toLocaleDateString();
 }
 
-
-export default function SaveSlotList({ onSaveSelect }: SaveSlotListProps) {
-    const { seriesList: saves, createSeries, loadSeries, deleteSeries, repo } = useProgression();
+/**
+ * The player's runs, from the menu: each a card with its current set's pack, its stage,
+ * who it's against, the record so far and when it was last played. A tap goes onto its
+ * road. The run in play is marked; deleting (or leaving a duo run) and the invite link
+ * sit behind its ⋯. New Game opens the setup (`onNew`).
+ */
+export default function SaveSlotList({ onNew }: { onNew: () => void }) {
+    const { seriesList: saves, activeSeriesId, loadSeries, deleteSeries, repo } = useProgression();
     const userId = useAuth().user?.id;
     const { invites } = useNotifications();
     const router = useRouter();
-    const [isCreating, setIsCreating] = useState(false);
-    const [newSaveName, setNewSaveName] = useState("");
-    const [startSetIndex, setStartSetIndex] = useState(0);
-    const [packsPerSet, setPacksPerSet] = useState(24);
-    const [mode, setMode] = useState<SeriesMode>("solo");
-    const [rivalName, setRivalName] = useState("");
-    /** A fresh invite link to show, with which series it's for. */
-    const [shared, setShared] = useState<{ seriesId: string; link: string; note?: string } | null>(null);
+    /** A fresh invite link to show, with which run it's for. */
+    const [shared, setShared] = useState<{ seriesId: string; link: string } | null>(null);
+    /** The run whose ⋯ is open. */
+    const [managing, setManaging] = useState<string | null>(null);
     const [sets, setSets] = useState<CardSet[]>([]);
+    const [now] = useState(() => Date.now());
     const remote = repo.kind === "remote";
-    // The new run's choices, explained the first time the form opens.
-    useWelcome("new-run", isCreating, { account: remote ? "member" : "guest" });
 
     useEffect(() => {
-        fetchAllSets().then(setSets);
+        void fetchAllSets().then(setSets);
     }, []);
 
-    const shareLink = async (seriesId: string, note?: string) => {
+    const shareLink = async (seriesId: string) => {
         try {
             const { code } = await inviteRival(seriesId);
             const link = inviteLink(code!);
-            setShared({ seriesId, link, ...(note ? { note } : {}) });
+            setShared({ seriesId, link });
             await navigator.clipboard?.writeText(link).catch(() => undefined);
         } catch (error) {
             alertRepoError(error);
         }
     };
 
-    const handleCreate = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!newSaveName.trim()) return;
-        let id: string;
-        try {
-            id = await createSeries({ name: newSaveName.trim(), startSetIndex, packsPerSet, mode });
-        } catch (error) {
-            return alertRepoError(error);
-        }
-        setNewSaveName("");
-        setStartSetIndex(0);
-        setIsCreating(false);
-        if (mode !== "duo") return;
-        // The series exists either way; a name that doesn't work still leaves the link to share.
-        let note: string | undefined;
-        if (rivalName.trim()) {
-            note = await inviteRival(id, rivalName.trim()).then(
-                ({ invite }) => `${invite!.to} has been invited. Or share this link:`,
-                (error: unknown) => `${error instanceof Error ? error.message : "That invite didn't go through"}. Share this link instead:`,
-            );
-        }
-        setRivalName("");
-        await shareLink(id, note);
-    };
-
     const handleLoad = async (id: string) => {
         await loadSeries(id).catch(alertRepoError);
-        if (onSaveSelect) {
-            onSaveSelect(id);
-        } else {
-            router.push('/timeline');
-        }
+        router.push("/timeline");
     };
 
-    const handleDelete = (e: React.MouseEvent, save: SeriesSummary) => {
-        e.stopPropagation();
-        const duo = save.mode === "duo" && save.members.length > 1;
+    const isShared = (save: SeriesSummary) => save.mode === "duo" && save.members.length > 1;
+    const handleDelete = (save: SeriesSummary) => {
+        const duo = isShared(save);
         const question = duo
-            ? "Your cards in it are lost, and the series pauses for your rival."
+            ? "Your cards in it are lost, and the run pauses for your rival."
             : `"${save.name}" and every card in it will be gone for good.`;
-        void gameConfirm(question, { title: duo ? "Leave this duo series?" : "Delete this save?", confirmLabel: duo ? "Leave" : "Delete", danger: true })
+        void gameConfirm(question, { title: duo ? "Leave this duo run?" : "Delete this run?", confirmLabel: duo ? "Leave" : "Delete", danger: true })
             .then((yes) => { if (yes) deleteSeries(save.id).catch(alertRepoError); });
     };
 
-    /** How a duo series stands, from this player's side. */
-    const duoLine = (save: SeriesSummary) => {
-        const rival = save.members.find((m) => m.id !== userId);
+    /** Who a run is against, from this player's side. */
+    const versus = (save: SeriesSummary) => {
+        if (save.mode !== "duo") return "Solo";
         if (save.status === "awaiting_rival") return "Duo · waiting for a rival";
         if (save.status === "paused") return "Duo · paused, your rival left";
-        return `Duo vs ${rival?.duelistName ?? "?"}`;
+        return `Duo vs ${save.members.find((m) => m.id !== userId)?.duelistName ?? "?"}`;
     };
 
     return (
         <div className="slots">
             <div className="slots__head">
-                <h2>{remote ? "Your Series" : "Your Runs"}</h2>
-                {!isCreating && (
-                    <button type="button" data-guide="new-game" className="slots__new" onClick={() => setIsCreating(true)}>
-                        + New Game
-                    </button>
-                )}
+                <h2>Load Game</h2>
+                <button type="button" data-guide="new-game" className="slots__new" onClick={onNew}>
+                    + New Game
+                </button>
             </div>
 
             {remote && <GuestSavesImport />}
@@ -125,90 +94,53 @@ export default function SaveSlotList({ onSaveSelect }: SaveSlotListProps) {
 
             {shared && (
                 <div role="status" className="slots__note">
-                    <p>{shared.note ?? "Send your rival this invite link (copied):"}</p>
+                    <p>Send your rival this invite link (copied):</p>
                     <input readOnly value={shared.link} onFocus={(e) => e.target.select()} aria-label="Invite link" className="slots__field" />
                     <button type="button" onClick={() => setShared(null)} className="slots__quiet">Done</button>
                 </div>
             )}
 
-            {isCreating && (
-                <form onSubmit={handleCreate} className="slots__form animate-in fade-in slide-in-from-top-2">
-                    <label className="slots__label" htmlFor="run-name">Name</label>
-                    <input id="run-name" type="text" value={newSaveName} onChange={(e) => setNewSaveName(e.target.value)} placeholder="Name your run" className="slots__field" autoFocus />
-
-                    {remote && (
-                        <>
-                            <label className="slots__label" htmlFor="series-mode">Mode</label>
-                            <select id="series-mode" value={mode} onChange={(e) => setMode(e.target.value as SeriesMode)} className="slots__field">
-                                <option value="solo">Solo</option>
-                                <option value="duo">Duo (invite a rival)</option>
-                            </select>
-                        </>
-                    )}
-
-                    {mode === "duo" && (
-                        <>
-                            <label className="slots__label" htmlFor="rival-name">Rival&apos;s duelist name (optional)</label>
-                            <input id="rival-name" type="text" value={rivalName} onChange={(e) => setRivalName(e.target.value)} placeholder="Or share a link after creating" className="slots__field" />
-                        </>
-                    )}
-
-                    <label className="slots__label" htmlFor="start-set">Starting set</label>
-                    <select id="start-set" value={startSetIndex} onChange={(e) => setStartSetIndex(Number(e.target.value))} className="slots__field">
-                        {sets.map((set, idx) => (
-                            <option key={`${set.set_code}-${idx}`} value={idx}>
-                                {set.set_name} ({set.tcg_date})
-                            </option>
-                        ))}
-                    </select>
-
-                    <label className="slots__label" htmlFor="packs-per-set">Packs per set</label>
-                    <select id="packs-per-set" value={packsPerSet} onChange={(e) => setPacksPerSet(Number(e.target.value))} className="slots__field">
-                        {PACKS_PER_SET_OPTIONS.map((n) => (
-                            <option key={n} value={n}>{n}</option>
-                        ))}
-                    </select>
-
-                    <div className="slots__actions">
-                        <button type="button" onClick={() => setIsCreating(false)} className="slots__quiet">Cancel</button>
-                        <button type="submit" className="slots__create" disabled={!newSaveName.trim()}>Create</button>
-                    </div>
-                </form>
-            )}
-
             <div className="slots__list custom-scrollbar">
-                {saves.length === 0 && !isCreating && <p className="slots__empty">No runs yet. Start a new game!</p>}
+                {saves.length === 0 && <p className="slots__empty">No runs yet. Start a new game!</p>}
 
-                {saves.map((save) => (
-                    <div key={save.id} className="slots__run">
-                        <button type="button" onClick={() => handleLoad(save.id)} className="block w-full text-left group relative">
-                            <div className="menu-item menu-item--active">
-                                <div className="menu-item__words">
-                                    <h3>{save.name}</h3>
-                                    <p>
-                                        {save.mode === "duo" ? `${duoLine(save)} · ` : ""}
-                                        {save.currentSetName ?? sets[save.currentSetIndex]?.set_name ?? "Finished"}
-                                    </p>
-                                    <p className="slots__date">Last played {new Date(save.lastPlayed).toLocaleDateString()}</p>
-                                </div>
-                            </div>
-                        </button>
-                        {save.status === "awaiting_rival" && save.ownerId === userId && (
-                            <button type="button" onClick={() => void shareLink(save.id)} className="slots__quiet slots__share">
-                                Copy invite link
+                {saves.map((save) => {
+                    const set = sets[save.currentSetIndex];
+                    const setName = save.currentSetName ?? set?.set_name ?? "Finished";
+                    const { wins, losses } = save.record;
+                    const open = managing === save.id;
+                    return (
+                        <div key={save.id} className={`run ${save.id === activeSeriesId ? "run--current" : ""}`}>
+                            <button type="button" onClick={() => void handleLoad(save.id)} className="run__open" aria-label={`${save.name}: ${setName}`}>
+                                <span className="run__art" aria-hidden="true">
+                                    {set?.set_image ? <img src={set.set_image} alt="" loading="lazy" /> : <i />}
+                                </span>
+                                <span className="run__words">
+                                    <b>{save.name}{save.id === activeSeriesId && <em>Current</em>}</b>
+                                    <span className="run__set">Stage {save.currentSetIndex + 1} · {setName}</span>
+                                    <span className="run__meta">
+                                        <span>{versus(save)}</span>
+                                        <span className="run__record"><i className="text-win">{wins}W</i> <i className="text-loss">{losses}L</i></span>
+                                        <span>Played {lastPlayed(save.lastPlayed, now)}</span>
+                                    </span>
+                                    {sets.length > 0 && (
+                                        <span className="run__bar" aria-hidden="true"><i style={{ width: `${Math.min(100, ((save.currentSetIndex + 1) / sets.length) * 100)}%` }} /></span>
+                                    )}
+                                </span>
                             </button>
-                        )}
-                        <button
-                            type="button"
-                            onClick={(e) => handleDelete(e, save)}
-                            className="slots__delete"
-                            title={save.mode === "duo" && save.members.length > 1 ? "Leave Series" : "Delete Save"}
-                            aria-label={save.mode === "duo" && save.members.length > 1 ? `Leave ${save.name}` : `Delete ${save.name}`}
-                        >
-                            ✕
-                        </button>
-                    </div>
-                ))}
+                            <button type="button" className="run__more" aria-expanded={open} aria-label={`Manage ${save.name}`} onClick={() => setManaging(open ? null : save.id)}>⋯</button>
+                            {open && (
+                                <div className="run__manage">
+                                    {save.status === "awaiting_rival" && save.ownerId === userId && (
+                                        <button type="button" onClick={() => void shareLink(save.id)} className="slots__quiet">Copy invite link</button>
+                                    )}
+                                    <button type="button" onClick={() => handleDelete(save)} className="slots__quiet run__delete" aria-label={isShared(save) ? `Leave ${save.name}` : `Delete ${save.name}`}>
+                                        {isShared(save) ? "Leave run" : "Delete run"}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    );
+                })}
             </div>
         </div>
     );

@@ -196,8 +196,11 @@ try {
 
     // 8. Guests go from the letter to the menu.
     await button("Play as a guest").click();
+    // With no run yet, a guest lands on the new run's setup; the menu is one step back.
+    await button("Begin ›").waitFor({ timeout: 8000 }).catch(() => undefined);
+    await page.getByRole("button", { name: /Back to the menu/ }).click();
     await item("SIGN IN").waitFor({ timeout: 8000 });
-    check(await item("CAMPAIGN MODE").isVisible(), "guest: the menu offers Campaign Mode and Sign In");
+    check(await item("NEW GAME").isVisible(), "guest: the menu offers New Game and Sign In");
 } catch (error) {
     check(false, `driver stopped early: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
     await page.screenshot({ path: outPath("auth-failure.png") }).catch(() => {});

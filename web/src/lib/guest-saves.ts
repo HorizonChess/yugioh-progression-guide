@@ -74,7 +74,7 @@ export async function moveGuestSaves(saves: SaveSlot[]): Promise<MoveResult> {
 
 export function describeMove({ moved, dropped, failed }: MoveResult): string {
     return [
-        moved && `Moved ${moved} save${moved === 1 ? "" : "s"} into your account.`,
+        moved && `Moved ${moved} run${moved === 1 ? "" : "s"} into your account.`,
         dropped && `${dropped} card${dropped === 1 ? "" : "s"} the game no longer knows stayed behind.`,
         failed.length && `Couldn't move: ${failed.join(", ")}.`,
     ]

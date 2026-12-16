@@ -15,8 +15,7 @@ import { tierOf, type StageCard } from "@/components/packs/stage/plate";
 import { parseYDK, generateYDKFromCollection, downloadYDK } from "@/lib/ydk-parser";
 import { filterCollection, type OwnedEntry } from "@/lib/collection-filter";
 import GuideSprite from "@/components/layout/GuideSprite";
-import { cardTip } from "@/lib/guide/lines";
-import { guide, seed } from "@/lib/guide/store";
+import { useTour } from "@/lib/guide/useTour";
 import { useIsPhone } from "@/lib/useIsPhone";
 import { useDismiss, useSwipeClose } from "@/lib/dismiss";
 import { ownedCardIds, ownedCountsById, parseCollectionKey, UNKNOWN_SET } from "@/lib/collection";
@@ -259,6 +258,14 @@ export default function Collection() {
     const shown = useMemo(() => (view === "binder" || searching ? slots : wall), [view, searching, slots, wall]);
 
     useWelcome("collection", !loading);
+    // On the tour, with cards to show: after the binder's welcome he leads on to the deck builder.
+    const { did } = useTour();
+    const hasCards = Object.keys(collection).length > 0;
+    useEffect(() => {
+        if (loading || !hasCards) return;
+        const t = did("binder", { only: true });
+        return () => clearTimeout(t);
+    }, [loading, hasCards, did]);
 
     if (loading && Object.keys(collection).length > 0) {
         return (
@@ -293,8 +300,6 @@ export default function Collection() {
         onOpen: (s: BinderSlot) => {
             hide();
             setSelectedKey(s.key);
-            // Yugi's word on the card, if he has one, over the close-up.
-            guide.say(cardTip(s.card, currentSetIndex, seed()));
         },
         // The scroll view's wall moving on to another set's cards: its chip lights up.
         onSpot: (k: string) => setChapterPick(k),

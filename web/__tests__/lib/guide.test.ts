@@ -143,4 +143,61 @@ describe("the guide's one line at a time", () => {
         guide.done(stale);
         expect(guide.current()?.key).toBe("one");
     });
+
+    it("drops lines that pointed at a screen once the player leaves it, and keeps the rest", () => {
+        guide.at("/collection");
+        guide.say({ ...line("binder", PRIORITY.pull), target: ".binder-tabs" });
+        guide.say(line("news", PRIORITY.pull));
+        guide.say({ ...line("card", PRIORITY.pull), card: 7 });
+        guide.at("/deck-builder");
+        expect(guide.state()).toMatchObject({ line: { key: "news" }, more: 0 });
+    });
+
+    it("skips a line whose target isn't on screen when its turn comes", () => {
+        guide.presentBy((l) => l.target !== ".gone");
+        guide.sayAll([line("first", PRIORITY.pull), { ...line("stale", PRIORITY.pull), target: ".gone" }, line("last", PRIORITY.pull)]);
+        guide.done();
+        expect(guide.current()?.key).toBe("last");
+    });
+});
+
+describe("the guide following the card you open", () => {
+    beforeEach(() => guide.reset());
+    const about = (key: string, card: number, priority: number) => ({ key, text: key, mood: "neutral" as const, priority, card });
+
+    it("says his word on the card just opened at once, even right after another tip", () => {
+        guide.say(about("tip-a", 1, PRIORITY.tip));
+        guide.focus(2, about("tip-b", 2, PRIORITY.tip));
+        expect(guide.current()?.key).toBe("tip-b");
+    });
+
+    it("goes quiet when the open card isn't the one he was on, and picks the conversation up after", () => {
+        guide.sayAll([about("pull-a", 1, PRIORITY.pull), about("pull-b", 2, PRIORITY.pull)]);
+        guide.focus(3, null);
+        expect(guide.current()).toBeNull();
+        guide.focus(null);
+        expect(guide.current()?.key).toBe("pull-a");
+    });
+
+    it("moves to the line about the open card when one is waiting", () => {
+        guide.sayAll([about("pull-a", 1, PRIORITY.pull), about("pull-b", 2, PRIORITY.pull)]);
+        guide.focus(2, null);
+        expect(guide.state()).toMatchObject({ line: { key: "pull-b" }, more: 0 });
+        guide.focus(null);
+        expect(guide.current()?.key).toBe("pull-b");
+    });
+
+    it("holds the welcome back while a card is open", () => {
+        guide.focus(5, null);
+        expect(guide.say({ key: "welcome", text: "welcome", mood: "neutral", priority: PRIORITY.pull })).toBe(true);
+        expect(guide.current()).toBeNull();
+        guide.focus(null);
+        expect(guide.current()?.key).toBe("welcome");
+    });
+
+    it("forgets a pack's cards when the pack leaves the table", () => {
+        guide.sayAll([about("pull-a", 1, PRIORITY.pull), about("pull-b", 2, PRIORITY.pull)]);
+        guide.dropCards();
+        expect(guide.current()).toBeNull();
+    });
 });

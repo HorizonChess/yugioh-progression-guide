@@ -872,7 +872,7 @@ export default function DuelScreen({ duelId, local, onLeave, onNext }: {
             <LayoutGroup>
                 {isPhone ? <PhoneBoard {...props} /> : <DesktopBoard {...props} detail={detailPanel} log={logPanel} />}
             </LayoutGroup>
-            {closeUp && <CardCloseUp card={closeUp} onClose={() => setCloseUp(null)} />}
+            {closeUp && <CardCloseUp card={closeUp} quiet onClose={() => setCloseUp(null)} />}
             {rpsOpen && state.match?.rps && (() => {
                 const { mine, theirs, won } = state.match.rps;
                 // Turn 1 is the first player's: the winner went first if it's theirs.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useWelcome } from "@/lib/guide/welcome";
+import { useTour } from "@/lib/guide/useTour";
 import { alertRepoError, useProgression, SavedDeck } from "@/context/ProgressionContext";
 import GuideSprite from "@/components/layout/GuideSprite";
 import ScaleWrapper from "@/components/deck-builder/ScaleWrapper";
@@ -48,6 +49,7 @@ export default function DeckBuilder() {
     const { activeSeriesId, collection, saveDeck, savedDecks, deleteDeck, bannedCardIds } = useProgression();
     const isPhone = useIsPhone();
     useWelcome("deck-builder", true);
+    const tour = useTour();
     // Cosmetic ban list (Phase 5): banned cards are greyed in the search panel and
     // blocked from being added. Saved decks are never stripped.
     const bannedIds = useMemo(() => new Set(bannedCardIds), [bannedCardIds]);
@@ -168,6 +170,8 @@ export default function DeckBuilder() {
         try {
             await saveDeck(deckData);
             void gameAlert(`"${deckName}" is saved.`, { title: "Deck saved" });
+            // On the tour: a deck is ready, so he leads on to the duel.
+            tour.did("deck", { wait: 600 });
         } catch (error) {
             alertRepoError(error);
         }
