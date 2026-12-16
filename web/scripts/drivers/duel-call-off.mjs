@@ -71,6 +71,14 @@ try {
     await kaiba.page.getByRole("button", { name: "Scissors", exact: true }).click({ timeout: 20000 });
     await yugi.page.getByRole("button", { name: "Go first", exact: true }).click({ timeout: 20000 });
     for (const p of [yugi, kaiba]) await p.page.locator(".df-phases").waitFor({ timeout: 30000 });
+    // The board opens under the rock-paper-scissors showdown for whoever hasn't seen it yet (here Kaiba,
+    // who lost the throw): it covers the board, the call-off banner included, until it's closed with Duel!.
+    for (const p of [yugi, kaiba]) {
+        const duel = p.page.getByRole("button", { name: "Duel!", exact: true });
+        await duel.waitFor({ timeout: 3000 }).catch(() => {});
+        if (await duel.count()) await duel.click();
+        await p.page.locator(".df-rps").waitFor({ state: "detached", timeout: 5000 });
+    }
     await yugi.page.waitForTimeout(4000); // the opening hands are dealt
 
     const banner = (p) => p.page.locator(".df-calloff");
