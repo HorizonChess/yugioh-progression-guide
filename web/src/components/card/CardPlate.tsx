@@ -8,6 +8,7 @@ import { useSwipeClose } from "@/lib/dismiss";
 import { createPortal } from "react-dom";
 import { plate, type StageCard } from "@/components/packs/stage/plate";
 import { MarkToggle } from "@/components/card/LookLater";
+import SharpCard from "@/components/card/SharpCard";
 import "@/components/packs/stage/pack-stage.css";
 
 /** The card-styled details plate (frame, name plate, stars, text box), as the opener shows it. */
@@ -232,6 +233,8 @@ export function CardCloseUp({ card, onClose, action, mark = false, onPrev, onNex
                             {/* The small picture (already loaded wherever the card was tapped) until the full one arrives over it. */}
                             {small && small !== card.image && <img className="closeup__lo" src={small} alt="" aria-hidden="true" />}
                             <img className="closeup__hi" src={card.image} alt={card.card.name} />
+                            {/* The same picture, shrunk with care so its small print stays crisp (see SharpCard). */}
+                            <SharpCard key={card.image} src={card.image} />
                             {card.tier !== "Common" && <div className="ps-holo closeup__holo" />}
                             <div className="ps-glare closeup__glare" />
                         </div>
