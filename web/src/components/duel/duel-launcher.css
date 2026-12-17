@@ -131,7 +131,7 @@
    (so the arrow is never left on a line of its own). */
 .dl .rm-back, .rm-act--choose .rm-back { line-height: 1.6; text-wrap: balance; }
 /* its two halves each stay whole: when it wraps, it breaks between them */
-.rm-back span { display: inline-block; }
+.rm-back span { white-space: nowrap; }
 /* (the display font's own arrow is hairline thin: this one is drawn to be seen) */
 .rm-arrow { display: inline-block; width: 1.5em; height: 1em; vertical-align: -0.12em; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 
