@@ -26,7 +26,7 @@ try {
             await page.goto(`${BASE}/favicon.ico`);
             await page.evaluate(([key, id]) => localStorage.setItem(key, id), [`activeSeriesId:${me.user?.id ?? me.id}`, seriesId]);
             await page.goto(`${BASE}/record-match${look === "record" ? "?record=1" : ""}`, { waitUntil: "networkidle" });
-            await page.locator(look === "match" ? ".dl-card .dl-btn" : look === "challenge" ? ".dl-slab" : ".rm-tabs").waitFor();
+            await page.locator(look === "record" ? ".rm-tabs" : ".dl > .dl-btn").waitFor();
             await page.waitForTimeout(800);
             await page.screenshot({ path: outPath(`play-${label}-${look}-${screen}.png`) });
             // The empty space between the parts, top to bottom (px), and whether anything spills out of the board.

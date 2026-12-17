@@ -8,6 +8,7 @@ import { acceptDuel, declineDuel, duelPath, openDuels, startDuel, type DuelSumma
 import { alertRepoError } from "@/context/ProgressionContext";
 import { latestDeck, markDeckUsed } from "@/lib/deck-choice";
 import { SwordsGlyph } from "./DuelGlyphs";
+import { CARD_BACK } from "./parts";
 import "./duel-launcher.css";
 
 /**
@@ -15,8 +16,10 @@ import "./duel-launcher.css";
  * the rival's challenge, or go back to the match in progress. (Practice against the bots is the
  * Bots Arena's.)
  */
-export default function DuelLauncher({ seriesId, rival, decks, setDate, onBack, onOpenChange }: {
+export default function DuelLauncher({ seriesId, you, rival, decks, setDate, onBack, onOpenChange }: {
     seriesId: string;
+    /** The two duelists' names. */
+    you: string;
     rival: string;
     decks: SavedDeck[];
     /** The current set's release date: the rules the duel is played under. */
@@ -59,7 +62,6 @@ export default function DuelLauncher({ seriesId, rival, decks, setDate, onBack, 
     // A match's score, yours first (`wins` follows `players`).
     const me = challenge?.players.findIndex((p) => p.name !== rival) ?? -1;
     const match = challenge?.match;
-    const score = match && match.games > 1 && me >= 0 ? `${match.wins[me] ?? 0}–${match.wins[1 - me] ?? 0}` : null;
 
     const run = async (task: () => Promise<unknown>) => {
         if (busy) return;
@@ -75,62 +77,64 @@ export default function DuelLauncher({ seriesId, rival, decks, setDate, onBack, 
     };
     const go = (d: DuelSummary) => router.push(duelPath(d.id));
 
-    const deckPicker = legal.length ? (
-        <label className="dl-deck">
-            <span>Your deck</span>
-            <select value={deckId} onChange={(e) => setDeckId(e.target.value)}>
+    // Your deck's place on the plate: the one you brought to the open duel, or the choice of one for the next.
+    const choosing = !!open && (!challenge || !!theirs);
+    const yourDeck = choosing ? (
+        legal.length ? (
+            <select aria-label="Your deck" value={deckId} onChange={(e) => setDeckId(e.target.value)}>
                 {legal.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.mainDeck.length})</option>)}
             </select>
-        </label>
-    ) : (
-        <p className="dl-note">Build a deck of 40 to 60 cards in the deck builder first.</p>
-    );
+        ) : <span>No deck yet</span>
+    ) : <span>{brought ?? "Your deck"}</span>;
+    // The match's games as sockets: yours fill gold from the left, the rival's red from the right.
+    const games = match?.games ?? 3;
+    const mine = on && match && me >= 0 ? (match.wins[me] ?? 0) : 0, rivals = on && match && me >= 0 ? (match.wins[1 - me] ?? 0) : 0;
+    const said = open === null ? "Looking for open duels…"
+        : on ? `${games > 1 ? `Game ${match?.game ?? 1} of ${games}` : "Your duel"} ${challenge.status === "pregame" ? "is about to start" : "is on"}.`
+        : theirs ? `${rival} challenges you to a duel on ${challenge.setName}!`
+        : mineWaiting ? `Waiting for ${rival} to accept your challenge…`
+        : !legal.length ? "Build a deck of 40 to 60 cards in the deck builder first."
+        : "Best of 3 · counts for the series";
 
     return (
         <div className="dl">
-            <b className="rm-ask rm-carved">Duel {rival} <span className="dl-tag">Experimental</span></b>
-            <p className="dl-rules">Played by {era.name}: {era.changes[0]?.toLowerCase()}.</p>
-            {open === null && <p className="dl-note">Looking for open duels…</p>}
-
-            {on && (
-                <div className="dl-card">
-                    <p>{match && match.games > 1 ? `Game ${match.game} of ${match.games}` : "Your duel"} with <b>{rival}</b> {challenge.status === "pregame" ? "is about to start" : "is on"}.</p>
-                    {(score || brought) && (
-                        <div className="dl-facts">
-                            {score && <div className="dl-fact"><small>Score</small><b>{score}</b></div>}
-                            {brought && <div className="dl-fact dl-fact--wide"><small>Your deck</small><b>{brought}</b></div>}
+            {/* The versus plate: the two duelists face to face, the match's games between them, each one's deck under their name (the rival's stays face-down). */}
+            <div className="vs" role="group" aria-label={`${you} against ${rival}${on && games > 1 ? `: ${mine} to ${rivals}` : ""}`}>
+                <div className="vs-side">
+                    <div className="vs-medal" aria-hidden="true"><b>{you.trim().charAt(0)}</b></div>
+                    <b className="vs-name">{you}</b>
+                    <div className="vs-deck"><img src={CARD_BACK} alt="" />{yourDeck}</div>
+                </div>
+                <div className="vs-mid">
+                    <b className="vs-vs rm-gilt" aria-hidden="true">VS</b>
+                    {games > 1 && (
+                        <div className="vs-gems" aria-hidden="true">
+                            {Array.from({ length: games }, (_, i) => <i key={i} className={i < mine ? "is-mine" : i >= games - rivals ? "is-rivals" : ""} />)}
                         </div>
                     )}
-                    <button type="button" className="dl-btn dl-btn--main" onClick={() => go(challenge)}>Back to your match</button>
                 </div>
-            )}
+                <div className="vs-side vs-side--rival">
+                    <div className="vs-medal" aria-hidden="true"><b>{rival.trim().charAt(0)}</b></div>
+                    <b className="vs-name">{rival}</b>
+                    <div className="vs-deck"><img src={CARD_BACK} alt="" /><span>Face-down</span></div>
+                </div>
+            </div>
+            <p className="dl-said" aria-live="polite">{said}</p>
+
+            {on && <button type="button" className="dl-btn dl-btn--main dl-btn--wide" onClick={() => go(challenge)}>Back to your match</button>}
             {theirs && (
-                <div className="dl-card">
-                    <p><b>{rival}</b> challenges you to a duel on {challenge.setName}!</p>
-                    {deckPicker}
-                    <div className="dl-row">
-                        <button type="button" className="dl-btn dl-btn--main" disabled={!deckId || busy} onClick={() => run(async () => { markDeckUsed(deckId); go(await acceptDuel(challenge.id, deckId)); })}>Accept</button>
-                        <button type="button" className="dl-btn dl-btn--quiet" disabled={busy} onClick={() => run(() => declineDuel(challenge.id))}>Decline</button>
-                    </div>
+                <div className="dl-row">
+                    <button type="button" className="dl-btn dl-btn--main" disabled={!deckId || busy} onClick={() => run(async () => { markDeckUsed(deckId); go(await acceptDuel(challenge.id, deckId)); })}>Accept</button>
+                    <button type="button" className="dl-btn dl-btn--quiet" disabled={busy} onClick={() => run(() => declineDuel(challenge.id))}>Decline</button>
                 </div>
             )}
-            {mineWaiting && (
-                <div className="dl-card">
-                    <p>Waiting for <b>{rival}</b> to accept your challenge…</p>
-                    {brought && <div className="dl-facts"><div className="dl-fact dl-fact--wide"><small>Your deck</small><b>{brought}</b></div></div>}
-                    <button type="button" className="dl-btn dl-btn--quiet" disabled={busy} onClick={() => run(() => declineDuel(challenge.id))}>Withdraw it</button>
-                </div>
-            )}
+            {mineWaiting && <button type="button" className="dl-btn dl-btn--quiet" disabled={busy} onClick={() => run(() => declineDuel(challenge.id))}>Withdraw it</button>}
             {open && !challenge && (
-                <div className="dl-card">
-                    {deckPicker}
-                    <div className="dl-slabs">
-                        <button type="button" className="dl-slab dl-slab--main" disabled={!deckId || busy} onClick={() => run(() => { markDeckUsed(deckId); return startDuel(seriesId, deckId, "rival"); })}>
-                            <SwordsGlyph /><span>Challenge {rival}</span><small>Best of 3 · counts for the series</small>
-                        </button>
-                    </div>
-                </div>
+                <button type="button" className="dl-btn dl-btn--main dl-btn--wide" disabled={!deckId || busy} onClick={() => run(() => { markDeckUsed(deckId); return startDuel(seriesId, deckId, "rival"); })}>
+                    <SwordsGlyph /> Challenge {rival}
+                </button>
             )}
+            <p className="dl-rules">Played by {era.name}: {era.changes[0]?.toLowerCase()}. <span className="dl-tag">Experimental</span></p>
             <button type="button" className="rm-back" onClick={onBack}>Played it somewhere else? Record the result →</button>
         </div>
     );
