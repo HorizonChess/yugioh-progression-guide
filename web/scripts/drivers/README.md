@@ -36,6 +36,16 @@ reports the assertions each driver checks.
   core/pity (5+4 two-row).
 - `rewards-ban-claimed.mjs` — ban search timeline filtering, confirm-in-details
   flow, and claimed-ledger card thumbnails.
+- `play-duel-spacing.mjs` — the "Play the duel" board in its three looks (a match
+  under way, the challenge, recording a result) on two phones and a desktop:
+  pictures, the gaps between its parts, nothing spilling out, and the versus
+  plate's two sides level with a 20-character rival name. Needs the test API
+  (`API_BASE`); pauses between cases for its sign-up limit.
+- `user-area.mjs` — the medallion in the bar and its drop-down: adding, changing
+  and removing a photo, the guide switch, signing out (desktop and phone). Needs
+  the test API.
+- `phone-page-scroll.mjs` — on a touch phone, no main screen lets the page itself
+  scroll or zoom (guest save, no API needed).
 - `rewards-relics.mjs` — pictures of every prize's relic on the altar (desktop),
   one mid-opening, and the altar and chronicle on a phone, for looking at the art:
   `node scripts/drivers/rewards-relics.mjs after`.

@@ -43,8 +43,15 @@ export const metadata: Metadata = {
   icons: { apple: `${BASE}/icons/apple-touch-icon.png` },
 };
 
+// The app is one fixed screen (only its own lists scroll), so the page is never zoomed: a pinch or
+// a double tap used to leave it a few percent too big, and then the whole app could be dragged an
+// inch off the screen in every direction. (A long press on a card opens it large instead.)
 export const viewport: Viewport = {
   themeColor: "#0c0914",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
 };
 
 export default function RootLayout({

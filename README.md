@@ -18,6 +18,8 @@ new set in release order by winning duels.
 - **Accounts** (email and password, or Google), signed up on a Duelist Kingdom
   invitation letter. Signed in, every series lives on the server, which rolls the
   packs, spins the wheel and checks each reward, so the rules can't be bent.
+  Your medallion in the top bar opens the user area: add a photo (shrunk in the
+  browser, kept in the database), which your rival sees in place of your initial.
 - **Duo series**: invite a rival by duelist name or link. You share the set
   progression and banlist, each result waits for the rival to confirm, Snatch
   Steal copies a card from their binder, and a bell shows their moves live.

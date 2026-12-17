@@ -112,6 +112,18 @@ node web/scripts/images/relic-art.mjs                              # WebP into w
 -   Never edit the WebP files by hand: change the script and render again.
 -   **Snatch Steal** is the exception: a redraw of the card's scene by FLUX.2 Klein in the local ComfyUI, from the card art (`tools/comfy/refs/`). The prompt and seeds are in `tools/comfy/relic_snatch.json` (the pick is `snatch-statuette`, seed 12); `tools/comfy/cutout.py` removes the background into `tools/comfy/picks/snatch.png`, which `relic-art.mjs` packs with the rest. It stands on the altar instead of hovering (`stands` in `relics.ts`).
 
+### Versus plate art (`tools/blender/render_versus.py`)
+The "you VS your rival" plate on the play screen (`DuelLauncher.tsx`) is rendered the same way, with the altar's lights and materials (the script imports `render_relics.py`):
+
+```sh
+blender -b --factory-startup -P tools/blender/render_versus.py     # PNGs into tools/blender/out/versus (not committed); --only gem, --draft
+node web/scripts/images/versus-art.mjs                             # WebP into web/public/ui/versus
+```
+
+-   `plate.webp` is used as a CSS `border-image`: its corners (64px) stay as drawn, its edges and middle stretch. Keep the corner bosses inside that 64px if the plate changes.
+-   A medallion is three layers: `face-*.webp`, the initial or photo, and `rim-*.webp` on top. The rim's hole is 70% of its width (`RIM_IN` in the script, the photo's 74% in `duel-launcher.css`).
+-   The pictures reach the stylesheet as `--vs-*` custom properties set by `DuelLauncher.tsx`.
+
 ### Node.js Scripts
 
 **Image & data pipeline (`web/scripts/images/`)**
@@ -121,8 +133,12 @@ node web/scripts/images/relic-art.mjs                              # WebP into w
 -   **`optimize_images.js`**: Generates and uploads multiple pre-optimized image sizes (sm/md/lg) to R2.
 -   **`process_sprites.js`**: Removes solid backgrounds from Guide sprite PNGs in `public/`.
 -   **`relic-art.mjs`**: Packs the rewards altar's renders into `public/ui/rewards` (see above).
+-   **`versus-art.mjs`**: Packs the versus plate's renders into `public/ui/versus` (see above).
 
 ## Architecture Overview
+
+### The page never scrolls or zooms
+Every page is a fixed, full-height shell; only its own lists scroll. `html` and `body` are `overflow: hidden`, and page zoom is off (`viewport` in `layout.tsx`, `touch-action` on `html` in `globals.css`): a page left a few percent zoomed could be dragged about in every direction on a phone. Don't re-allow `pinch-zoom` on an element; `scripts/drivers/phone-page-scroll.mjs` checks all of this.
 
 ### Persistent Navigation: AppNav
 
