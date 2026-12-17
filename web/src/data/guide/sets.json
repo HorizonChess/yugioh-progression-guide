@@ -682,7 +682,8 @@
       ],
       "Night Assailant": {
         "lines": [
-          "Discard Night Assailant for Tribe-Infecting Virus and it takes Magician of Faith back from the Graveyard. A cost that pays you!"
+          "Discard Night Assailant for Tribe-Infecting Virus and it takes Magician of Faith back from the Graveyard. A cost that pays you!",
+          "Keep Night Assailant close. Graceful Charity arrives in {set:DB}, and discarding him to it gets a Flip monster back!"
         ],
         "until": "SOI"
       },
@@ -716,7 +717,8 @@
         "Summon Mobius BEFORE you attack. With their two Set cards gone, the rest of your monsters swing safely!"
       ],
       "Horus the Black Flame Dragon LV8": [
-        "Horus LV8 stops their Spells. Put Jinzo beside him to stop Traps too, and they have almost nothing left to fight with!"
+        "Horus LV8 stops their Spells. Put Jinzo beside him to stop Traps too, and they have almost nothing left to fight with!",
+        "Horus LV8 stops their Spells. Royal Decree comes {when:DB}: with both out, only your monsters decide the duel!"
       ],
       "Horus the Black Flame Dragon LV6": [
         "Don't wait for a battle: Level Up! turns Horus LV6 into LV8 straight from your deck, the turn you Summon him."
@@ -877,7 +879,7 @@
         "Bubbleman is a comeback card: with nothing else in hand or on the field, he Summons himself and draws two."
       ],
       "Dragon's Mirror": [
-        "Dragon's Mirror fuses from the Graveyard. Lord of D. and Divine Dragon Ragnarok down there? King Dragun, for one card!"
+        "Dragon's Mirror fuses from the Graveyard, into King Dragun! He still needs Lord of D., who arrives in {set:RP01}. Keep this one!"
       ],
       "System Down": [
         "System Down belongs in your Side Deck: after this set, almost everyone has Cyber Dragons to lose."

@@ -6,7 +6,7 @@ import { useProgression } from "@/context/ProgressionContext";
 import { Sfx } from "@/components/packs/stage/fx";
 import { usePathname, useRouter } from "next/navigation";
 import { guide, serverState, waitsForTap, type Spoken } from "@/lib/guide/store";
-import type { Mood } from "@/lib/guide/lines";
+import type { Link, Mood } from "@/lib/guide/lines";
 import { skipTour } from "@/lib/guide/welcome";
 import { cardTarget, findTarget, useSpotlight } from "@/components/layout/GuideSpotlight";
 
@@ -50,6 +50,24 @@ const GO_MS = 8000;
  * A line can carry a button (`go`): the tour's way to the next screen. Tour lines also show
  * which step they are, and a way to skip the rest.
  */
+/**
+ * The characters `from`..`to` of a line, with the sets he names (`links`) underlined. A link is a
+ * span the tablet's own click reads (`data-href`), since the tablet is a button and can't hold one.
+ */
+function withLinks(text: string, from: number, to: number, links: Link[] = []): React.ReactNode[] {
+    const parts: React.ReactNode[] = [];
+    let at = from;
+    for (const link of links) {
+        const start = Math.max(link.at, from), end = Math.min(link.at + link.length, to);
+        if (start >= end) continue;
+        if (start > at) parts.push(text.slice(at, start));
+        parts.push(<span key={link.at} className="guide__link" role="link" data-href={link.href}>{text.slice(start, end)}</span>);
+        at = end;
+    }
+    if (at < to) parts.push(text.slice(at, to));
+    return parts;
+}
+
 export default function GuideSprite({ at: standAt, bare = false }: { at?: string; bare?: boolean }) {
     const { isGuideVisible } = useProgression();
     const router = useRouter();
@@ -99,8 +117,15 @@ export default function GuideSprite({ at: standAt, bare = false }: { at?: string
         // eslint-disable-next-line react-hooks/exhaustive-deps -- `current` changes with `text` and `next`
     }, [onStage, typed, typedOut, more, text, next]);
 
-    // A tap finishes the line, then moves on.
-    const tap = useCallback(() => (typedOut ? next() : setTyped(text.length)), [typedOut, next, text.length]);
+    // A tap finishes the line, then moves on. A tap on a set he named goes to that set's card list instead.
+    const tap = useCallback((e?: React.MouseEvent) => {
+        const href = e && (e.target as HTMLElement).closest<HTMLElement>("[data-href]")?.dataset.href;
+        if (href) {
+            router.push(href);
+            return next();
+        }
+        return typedOut ? next() : setTyped(text.length);
+    }, [typedOut, next, text.length, router]);
 
     // Phones: his strip covers the bottom of the screen, so once he's on his last line a tap
     // anywhere else on the page sends him off too (and still does what it does there).
@@ -148,20 +173,20 @@ export default function GuideSprite({ at: standAt, bare = false }: { at?: string
                         {go && <button type="button" className="guide__go" onClick={take}>{go.label} ›</button>}
                     </div>
                 )}
-                <button type="button" className="guide__tablet" onClick={tap} tabIndex={onStage ? 0 : -1} aria-label={more ? "Next" : undefined}>
+                <button type="button" className="guide__tablet" onClick={(e) => tap(e)} tabIndex={onStage ? 0 : -1} aria-label={more ? "Next" : undefined}>
                     <span className="guide__plate">Yugi</span>
                     {onStage && current ? (
                         <>
                             <span className="sr-only" role="status">{current.text}</span>
                             {/* The whole line is laid out from the start (the untyped part invisible), so the tablet doesn't grow as he speaks. */}
                             <span className={`guide__text ${typedOut && more ? "guide__text--more" : ""}`} aria-hidden="true">
-                                {text.slice(0, typed)}
-                                <span className="guide__rest">{text.slice(typed)}</span>
+                                {withLinks(text, 0, typed, current.links)}
+                                <span className="guide__rest">{withLinks(text, typed, text.length, current.links)}</span>
                                 <span className="guide__caret">▼</span>
                             </span>
                         </>
                     ) : (
-                        shown && <span className="guide__text">{shown.text}</span>
+                        shown && <span className="guide__text">{withLinks(shown.text, 0, shown.text.length, shown.links)}</span>
                     )}
                 </button>
             </div>

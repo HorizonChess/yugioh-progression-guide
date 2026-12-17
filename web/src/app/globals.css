@@ -1172,6 +1172,9 @@ html::-webkit-scrollbar-corner,
   font: 800 11px/1 var(--font-display); letter-spacing: 0.22em; text-transform: uppercase; color: #f6dc8e;
 }
 .guide__rest { visibility: hidden; }
+/* A set he names: tap it for that set's card list. */
+.guide__link { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; color: #ffe9a8; cursor: pointer; }
+.guide__link:hover { color: #fff; }
 .guide__caret { display: inline-block; margin-left: 6px; font-size: 0.7em; color: var(--primary); visibility: hidden; }
 .guide__text--more .guide__caret { visibility: visible; animation: guide-blink 1s steps(2) infinite; }
 @keyframes guide-blink { 50% { visibility: hidden; } }

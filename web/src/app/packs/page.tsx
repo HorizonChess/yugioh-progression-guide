@@ -45,7 +45,15 @@ function PacksPageContent() {
     const [loading, setLoading] = useState(true);
 
     const [customQuantity, setCustomQuantity] = useState<number>(1);
-    const [viewDetails, setViewDetails] = useState(false);
+    // `?list=1`: straight to the set's card list (a set Yugi named in a line).
+    const [viewDetails, setViewDetails] = useState(() => searchParams.get("list") === "1");
+    // The same when he's followed from this screen to another set's list (the page stays mounted).
+    const listed = `${searchParams.get("set")}:${searchParams.get("list")}`;
+    const [wasListed, setWasListed] = useState(listed);
+    if (listed !== wasListed) {
+        setWasListed(listed);
+        if (searchParams.get("list") === "1") setViewDetails(true);
+    }
 
     // Flips are sent in small batches so a reload resumes the reveal.
     const openingId = useRef<string | null>(null);
