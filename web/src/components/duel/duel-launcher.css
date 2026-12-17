@@ -116,7 +116,7 @@
 .dl .dl-rules { font-weight: 600; font-size: max(11px, 1.05cqi); opacity: 0.85; text-wrap: balance; }
 /* short phones (the record-match screen is the container named rm): the launcher packs closer, so it all fits without scrolling */
 @container rm (max-width: 760px) and (max-height: 640px) {
-  .dl { gap: 6px; } .vs { padding: 8px 6px; } .vs-side { gap: 4px; } .vs-medal { width: 46px; } .vs-medal b { font-size: 22px; } .vs-vs { font-size: 24px; }
+  .dl { gap: 6px; } .vs { padding: 8px 6px; margin-block: 3px; } .dl-btn--wide { font-size: 13px; min-height: 40px; } .dl .rm-back { line-height: 1.35; } .vs-side { gap: 4px; } .vs-medal { width: 46px; } .vs-medal b { font-size: 22px; } .vs-vs { font-size: 24px; }
 }
 .rm-duel-open { margin-bottom: 4px; }
 .df-waiting { position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 2; }
