@@ -46,10 +46,10 @@ export function chainWith(p, code) {
 }
 
 /** A signed-up player in a browser context of their own, who can call the API. */
-export async function signUp(browser, name, viewport = { width: 1440, height: 900 }) {
-    const context = await browser.newContext(viewport.width < 600 ? { viewport, isMobile: true, hasTouch: true } : { viewport });
+export async function signUp(browser, name, viewport = { width: 1440, height: 900 }, contextOptions = {}) {
+    const context = await browser.newContext({ ...(viewport.width < 600 ? { viewport, isMobile: true, hasTouch: true } : { viewport }), ...contextOptions });
     await context.addInitScript(() => localStorage.setItem("ygo-guide", "off"));
-    const res = await context.request.post(`${API}/api/auth/signup`, { headers: { origin: BASE }, data: { email: `${name.toLowerCase()}@example.com`, password: "heart of the cards", duelistName: name } });
+    const res = await context.request.post(`${API}/api/auth/signup`, { headers: { origin: BASE }, data: { email: `${name.toLowerCase().replace(/\s+/g, "")}@example.com`, password: "heart of the cards", duelistName: name } });
     if (!res.ok()) throw new Error(`sign-up failed for ${name}: ${res.status()}`);
     const api = async (method, path, data) => {
         const r = await context.request.fetch(`${API}${path}`, { method, headers: { origin: BASE }, ...(data ? { data } : {}) });
@@ -100,12 +100,14 @@ export async function signUp(browser, name, viewport = { width: 1440, height: 90
 /**
  * Two players in a duo series, each with exactly the main deck given (imported into their
  * collection), and a challenge from `you` that the rival has accepted. Rock-paper-scissors is
- * left to the test.
+ * left to the test. `names`: the two duelist names (else made up); `challenge: false` stops before
+ * the challenge (no duel yet); `contextOptions`: extra Playwright context options (a sharper
+ * `deviceScaleFactor` for pictures).
  */
-export async function rivalDuel(browser, { you: yourDeck, rival: theirDeck, viewport }) {
+export async function rivalDuel(browser, { you: yourDeck, rival: theirDeck, viewport, names, challenge = true, contextOptions }) {
     const suffix = Date.now().toString(36).slice(-5);
-    const you = await signUp(browser, `Yugi${suffix}`, viewport);
-    const rival = await signUp(browser, `Kaiba${suffix}`, viewport);
+    const you = await signUp(browser, names?.[0] ?? `Yugi${suffix}`, viewport, contextOptions);
+    const rival = await signUp(browser, names?.[1] ?? `Kaiba${suffix}`, viewport, contextOptions);
     // A series that skips the first set: each player may import their collection once.
     const seriesId = (await you.api("POST", "/api/series", { name: "Scripted", mode: "duo", startSetIndex: 1, packsPerSet: 12 })).series.id;
     const { code } = await you.api("POST", `/api/series/${seriesId}/invites`);
@@ -114,8 +116,9 @@ export async function rivalDuel(browser, { you: yourDeck, rival: theirDeck, view
         await p.api("POST", `/api/series/${seriesId}/collection/import`, { cardIds: main, mode: "replace" });
         await p.api("PUT", `/api/series/${seriesId}/decks/main`, { name: "Main", mainDeck: main, extraDeck: [], sideDeck: [] });
     }
+    you.page = await you.context.newPage();
+    if (!challenge) return { you, rival, duelId: null, seriesId };
     const duelId = (await you.api("POST", `/api/series/${seriesId}/duels`, { deckId: "main", against: "rival" })).duel.id;
     await rival.api("POST", `/api/duels/${duelId}/accept`, { deckId: "main" });
-    you.page = await you.context.newPage();
     return { you, rival, duelId, seriesId };
 }

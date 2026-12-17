@@ -22,7 +22,7 @@ try {
     if (!(await btn.count()) && (await play.count())) { await play.click(); await page.waitForTimeout(1500); }
     await page.screenshot({ path: outPath("back-2.png") });
     const box = await btn.boundingBox();
-    const panel = await page.locator(".dl").boundingBox();
+    const panel = await page.locator(".dl-card").boundingBox();
     ok = !!box && !!panel && box.x >= panel.x + 6 && box.x + box.width <= panel.x + panel.width - 6;
     console.log(`${ok ? "PASS" : "FAIL"}  the button and its rim stay inside (${JSON.stringify(box)} in ${JSON.stringify(panel)})`);
 } finally { await browser.close(); }

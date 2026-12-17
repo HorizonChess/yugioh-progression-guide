@@ -27,6 +27,8 @@ export interface DuelSummary {
     /** A bot from the anime says who it is (`duelist`), in the deck of `era`. */
     players: { name: string; bot: boolean; duelist?: string; era?: string }[];
     winner: 0 | 1 | null;
+    /** In the list of open duels: the saved deck you brought to it (null before you've picked one). */
+    deckId?: string | null;
 }
 
 /** Practice: `bot` plays against you; `solo` only passes its turns, to try your deck out. */

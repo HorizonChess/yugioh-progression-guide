@@ -53,6 +53,13 @@ export default function DuelLauncher({ seriesId, rival, decks, setDate, onBack, 
     const mineWaiting = challenge?.status === "waiting" && challenge.challenger !== rival;
     const theirs = challenge?.status === "waiting" && challenge.challenger === rival;
     useEffect(() => onOpenChange?.(!!theirs), [theirs, onOpenChange]);
+    const on = challenge?.status === "active" || challenge?.status === "pregame";
+    // The deck you brought to the open duel, by the name it has now (nothing, if it was deleted since).
+    const brought = decks.find((d) => d.id === challenge?.deckId)?.name;
+    // A match's score, yours first (`wins` follows `players`).
+    const me = challenge?.players.findIndex((p) => p.name !== rival) ?? -1;
+    const match = challenge?.match;
+    const score = match && match.games > 1 && me >= 0 ? `${match.wins[me] ?? 0}–${match.wins[1 - me] ?? 0}` : null;
 
     const run = async (task: () => Promise<unknown>) => {
         if (busy) return;
@@ -85,7 +92,18 @@ export default function DuelLauncher({ seriesId, rival, decks, setDate, onBack, 
             <p className="dl-rules">Played by {era.name}: {era.changes[0]?.toLowerCase()}.</p>
             {open === null && <p className="dl-note">Looking for open duels…</p>}
 
-            {(challenge?.status === "active" || challenge?.status === "pregame") && <button type="button" className="dl-btn dl-btn--main" onClick={() => go(challenge)}>Back to your match with {rival}</button>}
+            {on && (
+                <div className="dl-card">
+                    <p>{match && match.games > 1 ? `Game ${match.game} of ${match.games}` : "Your duel"} with <b>{rival}</b> {challenge.status === "pregame" ? "is about to start" : "is on"}.</p>
+                    {(score || brought) && (
+                        <div className="dl-facts">
+                            {score && <div className="dl-fact"><small>Score</small><b>{score}</b></div>}
+                            {brought && <div className="dl-fact dl-fact--wide"><small>Your deck</small><b>{brought}</b></div>}
+                        </div>
+                    )}
+                    <button type="button" className="dl-btn dl-btn--main" onClick={() => go(challenge)}>Back to your match</button>
+                </div>
+            )}
             {theirs && (
                 <div className="dl-card">
                     <p><b>{rival}</b> challenges you to a duel on {challenge.setName}!</p>
@@ -99,6 +117,7 @@ export default function DuelLauncher({ seriesId, rival, decks, setDate, onBack, 
             {mineWaiting && (
                 <div className="dl-card">
                     <p>Waiting for <b>{rival}</b> to accept your challenge…</p>
+                    {brought && <div className="dl-facts"><div className="dl-fact dl-fact--wide"><small>Your deck</small><b>{brought}</b></div></div>}
                     <button type="button" className="dl-btn dl-btn--quiet" disabled={busy} onClick={() => run(() => declineDuel(challenge.id))}>Withdraw it</button>
                 </div>
             )}

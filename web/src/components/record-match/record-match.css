@@ -158,6 +158,18 @@
   .rm-foot { flex: none; min-height: 28px; } .rm-back { font-size: 11px; }
   .rm-slab { padding: 7px 18px 6px; gap: 3px; } .rm-slab .rm-carved { font-size: 13px; } .rm-slab__tag { font-size: 7.5px; }
 }
+/* tall phones, the duel launcher: it is short, so in the compact layout above it floated between two
+   wide bands of bare stone. Here the pack stands tall over the name and the numbers (as on a
+   desktop), growing into whatever height the launcher leaves; the launcher sits right under it. */
+@container rm (max-width: 760px) and (min-height: 640px) {
+  .rm-board--play .rm-foe { flex: 1 1 0; min-height: 200px; display: flex; flex-direction: column; justify-content: center; gap: 7px; text-align: center; container-type: size; }
+  /* (the 104px is the label, the name and the numbers under the pack) */
+  .rm-board--play .rm-niche { width: auto; height: clamp(96px, 100cqh - 104px, 340px); }
+  .rm-board--play .rm-foe__name { font-size: 26px; }
+  .rm-board--play .rm-stats { justify-content: center; } .rm-board--play .rm-stat { min-width: 68px; padding: 6px 9px; }
+  /* the stage is as tall as the launcher, and gives way (the launcher then scrolls) if it can't all fit */
+  .rm-board--play .rm-stage { flex: 0 1 auto; height: auto; container: none; grid-template-rows: minmax(0, 1fr); }
+}
 /* short phones: the result acts tighten so the buttons and the way back always fit */
 @container rm (max-width: 760px) and (max-height: 640px) {
   .rm-tabs--one .rm-tablet { height: 22cqh; }
