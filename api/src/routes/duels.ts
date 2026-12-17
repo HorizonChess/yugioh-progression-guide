@@ -166,7 +166,8 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
             .find({ seriesId, status: { $in: ['waiting', 'pregame', 'active'] }, $or: [{ kind: 'rival' }, { challengerId: userId }] })
             .sort({ createdAt: -1 })
             .toArray();
-        return { duels: open.map(summary) };
+        // Each with the saved deck the asker brought to it (their own only: the rival's stays unsaid).
+        return { duels: open.map((d) => ({ ...summary(d), deckId: d.players.find((p) => p.userId?.equals(userId))?.deckId ?? null })) };
     });
 
     // Your practice matches against the bots, all series together: by opponent (a duelist's id, or

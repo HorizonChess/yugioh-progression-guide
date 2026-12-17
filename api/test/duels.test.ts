@@ -552,6 +552,9 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         const note = (await kaiba.call('GET', '/api/notifications')).json().notifications[0];
         expect(note).toMatchObject({ type: 'duel-challenge', payload: { from: 'Yami', duelId: challenge.id } });
         expect((await kaiba.call('GET', `/api/series/${id}/duels/open`)).json().duels).toHaveLength(1);
+        // The list says which deck each asker brought: the challenger's own, and none yet for the rival.
+        expect((await yami.call('GET', `/api/series/${id}/duels/open`)).json().duels[0].deckId).toBe('main');
+        expect((await kaiba.call('GET', `/api/series/${id}/duels/open`)).json().duels[0].deckId).toBeNull();
         // The challenger can't accept their own challenge.
         expect((await yami.call('POST', `/api/duels/${challenge.id}/accept`, { deckId: 'main' })).statusCode).toBe(409);
 
