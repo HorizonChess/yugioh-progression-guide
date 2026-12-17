@@ -179,7 +179,10 @@ export default function RecordMatchPage() {
             <div className={`rm-board ${playing ? "rm-board--play" : ""}`} style={ART}>
                 <div className="rm-head">
                     {/* The way back is at the head of the board, apart from the act's own choices below. */}
-                    <button type="button" className="rm-home" onClick={toTimeline} aria-label="Back to campaign"><i aria-hidden="true">←</i><span>Campaign</span></button>
+                    <button type="button" className="rm-home" onClick={toTimeline} aria-label="Back to campaign">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5" /></svg>
+                        <span>Campaign</span>
+                    </button>
                     <b><span className="rm-gilt">{head}</span></b>
                 </div>
                 <div className="rm-main">
@@ -213,7 +216,7 @@ export default function RecordMatchPage() {
                             {stage === "board" && !pending && currentSet && !(canDuel && act === "play") && (
                                 <motion.div key="board" className="rm-act rm-act--choose" {...motionProps}>
                                     <RecordMatch onRecord={handleRecordMatch} rival={series?.mode === "duo" ? rival : undefined} />
-                                    {canDuel && <button type="button" className="rm-back" onClick={() => setAct("play")}>← Play it here instead</button>}
+                                    {canDuel && <button type="button" className="rm-back" onClick={() => setAct("play")}><svg className="rm-arrow" viewBox="0 0 30 20" aria-hidden="true"><path d="M27 10H4M12 3l-8 7 8 7" /></svg> Play it here instead</button>}
                                 </motion.div>
                             )}
                             {stage === "wheel" && (

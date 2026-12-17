@@ -54,6 +54,8 @@ const stageLine = (series: { currentSetIndex: number; mode?: string; members?: {
 };
 
 const useNavPath = () => usePathname().replace(/(.)\/$/, "$1"); // trailingSlash makes it "/timeline/"
+/** Whether the link is where you are: the page itself, or (for Campaign) the play/record screen reached from it. */
+const isCurrent = (href: string, pathname: string) => pathname === href || (href === "/timeline" && pathname === "/record-match");
 
 /** Phones: the app sections as a bottom tab bar (the layout puts it below the page). */
 export function PhoneTabBar() {
@@ -89,7 +91,7 @@ export function PhoneTabBar() {
                 return !activeSeriesId && href !== "/menu" ? (
                     <span key={href} aria-disabled="true" title="Pick a run first">{inner}</span>
                 ) : (
-                    <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}>{inner}</Link>
+                    <Link key={href} href={href} aria-current={isCurrent(href, pathname) ? "page" : undefined}>{inner}</Link>
                 );
             })}
         </nav>
@@ -155,7 +157,7 @@ export default function AppNav() {
                         {!activeSeriesId && href !== "/menu" ? (
                             <span aria-disabled="true" title="Pick a run first">{label}</span>
                         ) : (
-                            <Link href={href} aria-current={pathname === href ? "page" : undefined}>{label}</Link>
+                            <Link href={href} aria-current={isCurrent(href, pathname) ? "page" : undefined}>{label}</Link>
                         )}
                     </Fragment>
                 ))}
