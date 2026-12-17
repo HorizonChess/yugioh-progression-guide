@@ -47,6 +47,8 @@ export const PublicUserSchema = z.object({
     role: z.enum(['user', 'admin']),
     hasPassword: z.boolean(),
     hasGoogle: z.boolean(),
+    /** When their photo was last set (it is fetched from /api/avatars/<id>); null or absent without one. */
+    avatar: z.number().nullish(),
 });
 
 export type PublicUser = z.infer<typeof PublicUserSchema>;

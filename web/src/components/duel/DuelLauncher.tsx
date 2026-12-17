@@ -9,6 +9,9 @@ import { alertRepoError } from "@/context/ProgressionContext";
 import { latestDeck, markDeckUsed } from "@/lib/deck-choice";
 import { SwordsGlyph } from "./DuelGlyphs";
 import { CARD_BACK } from "./parts";
+import Medallion from "@/components/ui/Medallion";
+import { useAuth } from "@/context/AuthContext";
+import type { Member } from "@/lib/repo/types";
 import "./duel-launcher.css";
 
 /**
@@ -16,11 +19,13 @@ import "./duel-launcher.css";
  * the rival's challenge, or go back to the match in progress. (Practice against the bots is the
  * Bots Arena's.)
  */
-export default function DuelLauncher({ seriesId, you, rival, decks, setDate, onBack, onOpenChange }: {
+export default function DuelLauncher({ seriesId, you, rival, rivalFace, decks, setDate, onBack, onOpenChange }: {
     seriesId: string;
     /** The two duelists' names. */
     you: string;
     rival: string;
+    /** The rival as a member of the series (for their photo). */
+    rivalFace?: Member;
     decks: SavedDeck[];
     /** The current set's release date: the rules the duel is played under. */
     setDate?: string;
@@ -29,6 +34,7 @@ export default function DuelLauncher({ seriesId, you, rival, decks, setDate, onB
     onOpenChange?: (waitingOnMe: boolean) => void;
 }) {
     const router = useRouter();
+    const { user } = useAuth();
     const legal = decks.filter((d) => d.mainDeck.length >= 40 && d.mainDeck.length <= 60);
     const [deckId, setDeckId] = useState("");
     // The deck saved or used last, once the decks are in.
@@ -101,7 +107,7 @@ export default function DuelLauncher({ seriesId, you, rival, decks, setDate, onB
             {/* The versus plate: the two duelists face to face, the match's games between them, each one's deck under their name (the rival's stays face-down). */}
             <div className="vs" role="group" aria-label={`${you} against ${rival}${on && games > 1 ? `: ${mine} to ${rivals}` : ""}`}>
                 <div className="vs-side">
-                    <div className="vs-medal" aria-hidden="true"><b>{you.trim().charAt(0)}</b></div>
+                    <Medallion name={you} userId={user?.id} avatar={user?.avatar} />
                     <b className="vs-name">{you}</b>
                     <div className="vs-deck"><img src={CARD_BACK} alt="" />{yourDeck}</div>
                 </div>
@@ -114,7 +120,7 @@ export default function DuelLauncher({ seriesId, you, rival, decks, setDate, onB
                     )}
                 </div>
                 <div className="vs-side vs-side--rival">
-                    <div className="vs-medal" aria-hidden="true"><b>{rival.trim().charAt(0)}</b></div>
+                    <Medallion name={rival} userId={rivalFace?.id} avatar={rivalFace?.avatar} tone="red" />
                     <b className="vs-name">{rival}</b>
                     <div className="vs-deck"><img src={CARD_BACK} alt="" /><span>Face-down</span></div>
                 </div>

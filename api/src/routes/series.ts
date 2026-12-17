@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ObjectId } from 'mongodb';
 import { CreateSeriesBodySchema, GuestSaveBodySchema, InviteBodySchema, resolveSetIndex, seriesRulesProblem, type CardSet } from '@ygo/shared';
-import { duelistNames, findUserByDuelistName } from '../auth/users';
+import { duelistFaces, findUserByDuelistName } from '../auth/users';
 import type { CardCatalog } from '../cards/catalog';
 import { guestSaveCardIds, importGuestSave } from '../game/guest-saves';
 import { inviteByLink, inviteByName } from '../game/invites';
@@ -22,7 +22,7 @@ import { requireAuth } from '../middleware/requireAuth';
 import { requireSeriesMember } from '../middleware/requireSeriesMember';
 
 /** What any member may see about a series. */
-function publicSeries(series: SeriesDoc, timeline: readonly CardSet[], names: ReadonlyMap<string, string>) {
+function publicSeries(series: SeriesDoc, timeline: readonly CardSet[], faces: ReadonlyMap<string, { duelistName: string; avatar: number | null }>) {
     const currentSetIndex = resolveSetIndex(timeline, series.currentSetName, series.currentSetIndex);
     return {
         id: series._id.toHexString(),
@@ -43,7 +43,7 @@ function publicSeries(series: SeriesDoc, timeline: readonly CardSet[], names: Re
             at: m.at.toISOString(),
         })),
         ownerId: series.ownerId.toHexString(),
-        members: series.memberIds.map((id) => ({ id: id.toHexString(), duelistName: names.get(id.toHexString()) ?? '?' })),
+        members: series.memberIds.map((id) => ({ id: id.toHexString(), duelistName: faces.get(id.toHexString())?.duelistName ?? '?', avatar: faces.get(id.toHexString())?.avatar ?? null })),
         createdAt: series.createdAt.toISOString(),
         updatedAt: series.updatedAt.toISOString(),
     };
@@ -61,7 +61,7 @@ function publicPlayer(player: SeriesPlayerDoc) {
 }
 
 const TOO_MANY = `You can have at most ${MAX_SERIES_PER_USER} series`;
-const ownName = (user: { _id: ObjectId; duelistName: string }) => new Map([[user._id.toHexString(), user.duelistName]]);
+const ownName = (user: { _id: ObjectId; duelistName: string; avatarAt?: number }) => new Map([[user._id.toHexString(), { duelistName: user.duelistName, avatar: user.avatarAt ?? null }]]);
 
 /**
  * `/api/series`:
@@ -122,7 +122,7 @@ export async function seriesRoutes(app: FastifyInstance, options: { catalog: Car
 
     app.get('/', { preHandler: requireAuth }, async (request) => {
         const [list, timeline] = await Promise.all([listSeriesFor(app.db, request.user!._id), catalog.timeline()]);
-        const names = await duelistNames(app.db, list.flatMap((s) => s.memberIds));
+        const names = await duelistFaces(app.db, list.flatMap((s) => s.memberIds));
         return { series: list.map((s) => publicSeries(s, timeline, names)) };
     });
 
@@ -131,7 +131,7 @@ export async function seriesRoutes(app: FastifyInstance, options: { catalog: Car
         const [player, timeline, names] = await Promise.all([
             findPlayer(app.db, series._id, request.user!._id),
             catalog.timeline(),
-            duelistNames(app.db, series.memberIds),
+            duelistFaces(app.db, series.memberIds),
         ]);
         if (!player) {
             request.log.error({ seriesId: series._id }, 'series member has no player record');

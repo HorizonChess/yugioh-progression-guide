@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useProgression } from "@/context/ProgressionContext";
 import { asset } from '@/lib/utils';
 import NotificationBell from "@/components/layout/NotificationBell";
+import UserArea from "@/components/layout/UserArea";
 
 /* AppNav — the app's single persistent nav bar. It's hoisted into the root layout
    and rendered ONCE, above the routed content and outside the page-transition
@@ -95,24 +96,17 @@ export function PhoneTabBar() {
     );
 }
 
-/** Phones: a lacquer bar with Yugi (the guide toggle), the duelist and stage, and on the timeline the painted scoreboard hanging from it. */
+/** Phones: a lacquer bar with the duelist's medallion (their account), their name and stage, and on the timeline the painted scoreboard hanging from it. */
 function PhoneBar({ duelistName, signedIn }: { duelistName: string; signedIn: boolean }) {
     const pathname = useNavPath();
-    const { isGuideVisible, toggleGuide, series, matchHistory } = useProgression();
+    const { series, matchHistory } = useProgression();
     const userId = useAuth().user?.id;
     const wins = matchHistory.filter((m) => m.winner === "player").length;
     const losses = matchHistory.filter((m) => m.winner === "opponent").length;
     const sub = stageLine(series, userId);
     return (
         <header className="phone-bar md:hidden">
-            <button
-                type="button"
-                onClick={toggleGuide}
-                className={`phone-bar__face ${isGuideVisible ? "" : "phone-bar__face--off"}`}
-                style={{ backgroundImage: `url('${asset("/sprites/yugi_neutral_v2_transparent.webp")}')` }}
-                aria-label={isGuideVisible ? "Hide Guide" : "Show Guide"}
-                aria-pressed={isGuideVisible}
-            />
+            <UserArea />
             <Link href="/menu" className={`phone-bar__who ${pathname === "/timeline" ? "phone-bar__who--score" : ""}`}>
                 <div className="phone-bar__name">{duelistName}</div>
                 <div className="phone-bar__sub">{sub}</div>
@@ -137,7 +131,7 @@ function PhoneBar({ duelistName, signedIn }: { duelistName: string; signedIn: bo
 
 export default function AppNav() {
     const pathname = useNavPath();
-    const { isGuideVisible, toggleGuide, activeSeriesId, series } = useProgression();
+    const { activeSeriesId, series } = useProgression();
     const user = useAuth().user;
     const userId = user?.id;
     const duelistName = user?.duelistName ?? "Guest";
@@ -149,15 +143,7 @@ export default function AppNav() {
         <>
         <PhoneBar duelistName={duelistName} signedIn={!!user} />
         <header className="app-bar hidden md:flex">
-            <button
-                type="button"
-                onClick={toggleGuide}
-                className={`app-bar__face ${isGuideVisible ? "" : "app-bar__face--off"}`}
-                style={{ backgroundImage: `url('${asset("/sprites/yugi_neutral_v2_transparent.webp")}')` }}
-                aria-label={isGuideVisible ? "Hide Guide" : "Show Guide"}
-                aria-pressed={isGuideVisible}
-                title={isGuideVisible ? "Hide Guide" : "Show Guide"}
-            />
+            <UserArea />
             <Link href="/menu" className="app-bar__who">
                 <div className="app-bar__name">{duelistName}</div>
                 <div className="app-bar__sub">{sub}</div>

@@ -39,10 +39,10 @@ function failureFrom(status: number, body: unknown): ApiFailure {
     return { ok: false, status, message, ...(typeof body.field === "string" ? { field: body.field } : {}) };
 }
 
-async function request(path: string, method: "GET" | "POST", payload?: unknown): Promise<{ status: number; body: unknown }> {
+async function request(path: string, method: "GET" | "POST" | "PUT" | "DELETE", payload?: unknown): Promise<{ status: number; body: unknown }> {
     let response: Response;
     try {
-        response = await fetch(`${API_BASE}/api/auth${path}`, {
+        response = await fetch(`${API_BASE}${path.startsWith("/api/") ? path : `/api/auth${path}`}`, {
             method,
             credentials: "include",
             ...(payload === undefined
@@ -59,7 +59,7 @@ async function request(path: string, method: "GET" | "POST", payload?: unknown):
 /** Runs a request and parses the success body with `parse`; anything else is an `ApiFailure`. */
 async function call<T>(
     path: string,
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "PUT" | "DELETE",
     payload: unknown,
     parse: (body: unknown) => T | null,
 ): Promise<ApiResult<T>> {
@@ -88,6 +88,12 @@ export async function getMe(): Promise<PublicUser | null> {
 export const signUp = (input: { email: string; password: string; duelistName: string }) => call("/signup", "POST", input, parseUser);
 export const signIn = (input: { identifier: string; password: string }) => call("/login", "POST", input, parseUser);
 export const signOut = () => call("/logout", "POST", undefined, parseNothing);
+
+/** Where a duelist's photo is served from. `at` (when it was set) is in the address, so a new photo is a new address and the old one can be cached for good. */
+export const avatarUrl = (userId: string, at: number) => `${API_BASE}/api/avatars/${userId}?v=${at}`;
+/** Sets your photo (a small data: URL, see shrinkPhoto), or takes it away; answers the account as it is now. */
+export const setAvatar = (image: string) => call("/api/profile/avatar", "PUT", { image }, parseUser);
+export const removeAvatar = () => call("/api/profile/avatar", "DELETE", undefined, parseUser);
 
 export async function checkDuelistName(name: string): Promise<{ available: boolean; reason?: string }> {
     const result = await call("/duelist-name-available?name=" + encodeURIComponent(name), "GET", undefined, (body) =>
