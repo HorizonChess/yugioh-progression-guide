@@ -33,6 +33,7 @@ import { googleRoutes } from './routes/google';
 import { healthRoutes } from './routes/health';
 import { cardRoutes } from './routes/cards';
 import { inviteRoutes } from './routes/invites';
+import { profileRoutes } from './routes/profile';
 import { matchRoutes } from './routes/matches';
 import { notificationRoutes } from './routes/notifications';
 import { pushRoutes } from './routes/push';
@@ -170,6 +171,7 @@ export async function buildApp({ config, logger, googleFetch, mailer, pushDelive
         await api.register(notificationRoutes, { prefix: '/notifications' });
         await api.register(pushRoutes, { prefix: '/push' });
         await api.register(inviteRoutes, { prefix: '/invites' });
+        await api.register(profileRoutes);
         if (config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET) {
             await api.register(googleRoutes, {
                 prefix: '/auth/google',

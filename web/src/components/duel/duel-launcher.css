@@ -85,14 +85,7 @@
   box-shadow: inset 0 8px 16px rgba(0, 0, 0, 0.7), inset 0 -2px 0 rgba(255, 240, 210, 0.22), 0 0 0 2px #6b4c18, 0 0 0 3.5px #e0b54f, 0 0 0 5px #3b2a10;
 }
 .vs-side { display: flex; flex-direction: column; align-items: center; gap: max(6px, 0.8cqi); min-width: 0; }
-.vs-medal {
-  display: grid; place-items: center; width: max(58px, 8.4cqi); aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(circle at 38% 30%, #fff3c4, #d9b45a 45%, #7a5418);
-  box-shadow: inset 0 -3px 6px rgba(60, 35, 0, 0.55), 0 0 0 2px #3b2a10, 0 0 0 4px #c9a14a, 0 0 0 5px #3b2a10, 0 0 18px rgba(255, 214, 90, 0.45), 0 6px 10px rgba(0, 0, 0, 0.6);
-}
-.vs-medal b { font: 900 max(28px, 4.2cqi)/1 var(--font-display); color: #2a1c05; text-shadow: 0 1px 0 rgba(255, 240, 190, 0.6); text-transform: uppercase; }
-.vs-side--rival .vs-medal { background: radial-gradient(circle at 38% 30%, #ff9c7c, #b8322a 45%, #4e0f10); box-shadow: inset 0 -3px 6px rgba(30, 0, 0, 0.6), 0 0 0 2px #2a0d0b, 0 0 0 4px #c9a14a, 0 0 0 5px #3b2a10, 0 0 18px rgba(255, 110, 80, 0.4), 0 6px 10px rgba(0, 0, 0, 0.6); }
-.vs-side--rival .vs-medal b { color: #ffe9c9; text-shadow: 0 2px 2px rgba(40, 0, 0, 0.8); }
+.vs .medal { width: max(58px, 8.4cqi); }
 .vs-name { max-width: 100%; font: 900 max(14px, 1.7cqi)/1.15 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rm-ink, #f3e7c7); text-shadow: var(--rm-ink-shadow, 0 1px 2px #000); overflow-wrap: anywhere; text-wrap: balance; }
 /* each one's deck: a card back and its name (yours can be a choice; the rival's is face-down) */
 .vs-deck { display: flex; align-items: center; gap: max(6px, 0.6cqi); max-width: 100%; min-height: max(30px, 3.2cqi); padding: 3px max(8px, 0.9cqi) 3px 4px; border-radius: 5px; background: rgba(14, 10, 6, 0.8); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 240, 210, 0.25); }
@@ -116,7 +109,7 @@
 .dl .dl-rules { font-weight: 600; font-size: max(11px, 1.05cqi); opacity: 0.85; text-wrap: balance; }
 /* short phones (the record-match screen is the container named rm): the launcher packs closer, so it all fits without scrolling */
 @container rm (max-width: 760px) and (max-height: 640px) {
-  .dl { gap: 6px; } .vs { padding: 8px 6px; margin-block: 3px; } .dl-btn--wide { font-size: 13px; min-height: 40px; } .dl .rm-back { line-height: 1.35; } .vs-side { gap: 4px; } .vs-medal { width: 46px; } .vs-medal b { font-size: 22px; } .vs-vs { font-size: 24px; }
+  .dl { gap: 6px; } .vs { padding: 8px 6px; margin-block: 3px; } .dl-btn--wide { font-size: 13px; min-height: 40px; } .dl .rm-back { line-height: 1.35; } .vs-side { gap: 4px; } .vs .medal { width: 46px; } .vs-vs { font-size: 24px; }
 }
 .rm-duel-open { margin-bottom: 4px; }
 .df-waiting { position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 2; }

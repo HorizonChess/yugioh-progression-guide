@@ -17,6 +17,8 @@ export interface UserDoc {
     duelistNameKey: string;
     role: Role;
     createdAt: Date;
+    /** When the duelist's photo was last set (it lives in `avatars`); absent without one. */
+    avatarAt?: number;
 }
 
 export const usersCollection = (db: Db) => db.collection<UserDoc>('users');
@@ -85,8 +87,13 @@ export async function setPasswordAfterReset(db: Db, userId: ObjectId, email: str
 
 /** Duelist names by user id (hex), for showing who's who in a series. */
 export async function duelistNames(db: Db, ids: readonly ObjectId[]): Promise<Map<string, string>> {
-    const users = await usersCollection(db).find({ _id: { $in: [...ids] } }, { projection: { duelistName: 1 } }).toArray();
-    return new Map(users.map((u) => [u._id.toHexString(), u.duelistName]));
+    return new Map([...(await duelistFaces(db, ids))].map(([id, face]) => [id, face.duelistName]));
+}
+
+/** Each duelist's name and photo (when it was set; null without one), by user id (hex). */
+export async function duelistFaces(db: Db, ids: readonly ObjectId[]): Promise<Map<string, { duelistName: string; avatar: number | null }>> {
+    const users = await usersCollection(db).find({ _id: { $in: [...ids] } }, { projection: { duelistName: 1, avatarAt: 1 } }).toArray();
+    return new Map(users.map((u) => [u._id.toHexString(), { duelistName: u.duelistName, avatar: u.avatarAt ?? null }]));
 }
 
 export function findUserByGoogleSub(db: Db, sub: string) {
@@ -118,5 +125,6 @@ export function toPublicUser(user: UserDoc): PublicUser {
         role: user.role,
         hasPassword: Boolean(user.passwordHash),
         hasGoogle: Boolean(user.googleSub),
+        avatar: user.avatarAt ?? null,
     };
 }

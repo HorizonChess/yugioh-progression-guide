@@ -63,7 +63,7 @@ describe('POST /api/series', () => {
             bannedCardIds: [],
             matchHistory: [],
         });
-        expect(series.members).toEqual([{ id: series.ownerId, duelistName: 'Yami' }]);
+        expect(series.members).toEqual([{ id: series.ownerId, duelistName: 'Yami', avatar: null }]);
         expect(me).toEqual({ collection: {}, savedDecks: [], rewards: [], ydkImportUsed: false, marks: [] });
         expect(await seriesPlayersCollection(app.db).countDocuments()).toBe(1);
     });

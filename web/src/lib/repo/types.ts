@@ -14,6 +14,8 @@ export type SeriesMode = "solo" | "duo";
 export interface Member {
     id: string;
     duelistName: string;
+    /** When their photo was last set (see avatarUrl); null or absent without one. */
+    avatar?: number | null;
 }
 
 export interface SeriesSummary {

@@ -16,7 +16,7 @@ export default function PrivacyPage() {
 
                 <h2>What&apos;s kept</h2>
                 <ul>
-                    <li><b>Your account:</b> your email address, your duelist name, and your password (stored only as a one-way hash), or your Google account&apos;s id if you sign in with Google.</li>
+                    <li><b>Your account:</b> your email address, your duelist name, your photo if you add one, and your password (stored only as a one-way hash), or your Google account&apos;s id if you sign in with Google.</li>
                     <li><b>Your game:</b> your series, collection, decks, matches, duels and rewards.</li>
                     <li><b>A sign-in cookie</b>, so you stay signed in. There are no ads, trackers or analytics.</li>
                     <li>Playing as a <b>guest</b>, your saves stay in your own browser and never reach the server.</li>
@@ -26,7 +26,7 @@ export default function PrivacyPage() {
                 <p>Your email is used only to confirm your address and to reset your password. It&apos;s never shared or sold, and you won&apos;t get newsletters.</p>
 
                 <h2>Who sees it</h2>
-                <p>Players in a series with you see your duelist name, and what the game shows them of your play. Nothing else is shared. The data is stored with MongoDB Atlas and the app runs on Render; card images and data come from YGOPRODeck.</p>
+                <p>Players in a series with you see your duelist name, your photo if you added one, and what the game shows them of your play. Nothing else is shared. The data is stored with MongoDB Atlas and the app runs on Render; card images and data come from YGOPRODeck.</p>
 
                 <h2>Deleting it</h2>
                 <p>To have your account and everything in it deleted, write to <a href="mailto:xeleton@gmail.com">xeleton@gmail.com</a> from the address you signed up with.</p>
