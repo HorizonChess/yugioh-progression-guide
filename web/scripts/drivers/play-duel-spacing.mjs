@@ -32,12 +32,12 @@ try {
             // The empty space between the parts, top to bottom (px), and whether anything spills out of the board.
             const m = await page.evaluate(() => {
                 const r = (s) => document.querySelector(s)?.getBoundingClientRect();
-                const board = r(".rm-board"), foe = r(".rm-foe"), foot = r(".rm-back:last-child") ?? r(".rm-foot"), back = r(".rm-foot .rm-back");
+                const board = r(".rm-board"), foe = r(".rm-foe"), home = r(".rm-home"), title = r(".rm-head b");
                 const act = document.querySelector(".rm-act");
                 const kids = [...(act.querySelector(".dl") ?? act).children].map((e) => e.getBoundingClientRect());
                 const top = Math.min(...kids.map((k) => k.top)), bottom = Math.max(...kids.map((k) => k.bottom));
                 const column = Math.abs(foe.left - kids[0].left) < foe.width; // stacked (phone) or side by side
-                return { board: Math.round(board.height), aboveAct: column ? Math.round(top - foe.bottom) : null, belowAct: Math.round(back.top - bottom), underBack: Math.round(board.bottom - back.bottom), spills: act.scrollHeight > act.clientHeight + 4 || back.bottom > board.bottom || foot.bottom > innerHeight };
+                return { board: Math.round(board.height), aboveAct: column ? Math.round(top - foe.bottom) : null, belowAct: Math.round(board.bottom - bottom), spills: act.scrollHeight > act.clientHeight + 4 || bottom > board.bottom || home.right > title.left - 4 || home.left < board.left };
             });
             if (m.spills) ok = false;
             console.log(`${m.spills ? "FAIL" : "ok  "}  ${look.padEnd(9)} ${screen.padEnd(11)} ${JSON.stringify(m)}`);

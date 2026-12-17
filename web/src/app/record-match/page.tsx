@@ -177,7 +177,11 @@ export default function RecordMatchPage() {
     return (
         <div className="rm-screen">
             <div className={`rm-board ${playing ? "rm-board--play" : ""}`} style={ART}>
-                <div className="rm-head"><b><span className="rm-gilt">{head}</span></b></div>
+                <div className="rm-head">
+                    {/* The way back is at the head of the board, apart from the act's own choices below. */}
+                    <button type="button" className="rm-home" onClick={toTimeline} aria-label="Back to campaign"><i aria-hidden="true">←</i><span>Campaign</span></button>
+                    <b><span className="rm-gilt">{head}</span></b>
+                </div>
                 <div className="rm-main">
                     <div className={`rm-foe ${won ? "rm-foe--won" : ""} ${stage === "wheel" ? "rm-foe--wheel" : ""}`}>
                         <div className="rm-niche">
@@ -230,7 +234,6 @@ export default function RecordMatchPage() {
                         </AnimatePresence>
                     </div>
                 </div>
-                <div className="rm-foot"><button type="button" className="rm-back" onClick={toTimeline}>← Back to campaign</button></div>
             </div>
 
             <GuideSprite />

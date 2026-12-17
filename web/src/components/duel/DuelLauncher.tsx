@@ -140,7 +140,7 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, decks, s
                     <SwordsGlyph /> Challenge {rival}
                 </button>
             )}
-            <p className="dl-rules">Played by {era.name}: {era.changes[0]?.toLowerCase()}. <span className="dl-tag">Experimental</span></p>
+            <p className="dl-rules">Played by {era.name}: {era.changes[0]?.toLowerCase()}.</p>
             <button type="button" className="rm-back" onClick={onBack}>Played it somewhere else? Record the result →</button>
         </div>
     );
