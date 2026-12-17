@@ -36,6 +36,9 @@ reports the assertions each driver checks.
   core/pity (5+4 two-row).
 - `rewards-ban-claimed.mjs` — ban search timeline filtering, confirm-in-details
   flow, and claimed-ledger card thumbnails.
+- `rewards-relics.mjs` — pictures of every prize's relic on the altar (desktop),
+  one mid-opening, and the altar and chronicle on a phone, for looking at the art:
+  `node scripts/drivers/rewards-relics.mjs after`.
 - `rewards-starlight.mjs` — Starlight full-catalog search (date-gated to cards
   released before the won pack), confirm-in-details, and the granted card landing
   in the collection at Starlight Rare.

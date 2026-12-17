@@ -1,0 +1,16 @@
+{
+ "snatch-statuette": {
+  "prompt": "Redraw image 1 as a small hand-painted statuette group of the same two characters in the same poses: in front, the hunched thief with spiky teal hair, a green jacket, blue shorts and sandals, sprinting away while hugging a big bulging yellow cloth sack to his chest; right behind him the long-haired man in a red jacket and yellow trousers lunging after him, screaming, one hand clawing forward. Both figures stand on one small round sandstone base with a thin gold rim. Polished 3D render of a painted collectible figurine, slightly glossy enamel paint, warm torchlight from the upper left, a soft warm rim light, rich saturated colours, crisp sculpted detail. The whole statuette in frame, centred, seen from slightly above. Plain flat mid-grey studio background. No speed lines, no text, no border, no card frame.",
+  "refs": ["C:/Users/xelet/dev/yugioh progression guide/tools/comfy/refs/snatch_steal_art.jpg"],
+  "w": 1024,
+  "h": 1024,
+  "seeds": [11, 12, 13, 14]
+ },
+ "snatch-relief": {
+  "prompt": "Redraw image 1 as a painted relief carved on a small upright sandstone tablet with a rounded top and a gold frame: the same two characters in the same poses, carved in deep relief and painted in rich colours. In front, the hunched thief with spiky teal hair, a green jacket and blue shorts sprinting away while hugging a big bulging yellow cloth sack; right behind him the long-haired man in a red jacket and yellow trousers lunging after him, screaming, one hand clawing forward. Polished 3D render, warm torchlight from the upper left, soft warm rim light, chipped stone edges, crisp detail. The whole tablet in frame, centred. Plain flat mid-grey studio background. No speed lines, no text, no border.",
+  "refs": ["C:/Users/xelet/dev/yugioh progression guide/tools/comfy/refs/snatch_steal_art.jpg"],
+  "w": 1024,
+  "h": 1024,
+  "seeds": [21, 22]
+ }
+}

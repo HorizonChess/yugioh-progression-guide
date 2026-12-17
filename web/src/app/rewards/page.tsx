@@ -20,7 +20,7 @@ import WildcardModal from "@/components/rewards/WildcardModal";
 import StarlightSearchModal from "@/components/rewards/StarlightSearchModal";
 import BanInput from "@/components/rewards/BanInput";
 import SnatchModal from "@/components/rewards/SnatchModal";
-import { prizeDoes } from "@/components/rewards/relics";
+import { ALTAR, prizeDoes, relicFor } from "@/components/rewards/relics";
 import Relic from "@/components/rewards/Relic";
 import "@/components/rewards/rewards.css";
 
@@ -53,7 +53,7 @@ import "@/components/rewards/rewards.css";
 
 const REDOER_NOTE = "Spend it from the pack summary to reroll an opening";
 /** How long a relic plays its opening before the reward's own flow takes over. */
-const OPENING_MS = 650;
+const OPENING_MS = 760;
 
 const shortDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "");
 
@@ -206,7 +206,7 @@ export default function RewardsPage() {
         }
     };
 
-    // The relic opens (lid, seal, spin), then the reward's flow takes over.
+    // The relic opens (the lid lifts, the seal comes away, the wheel spins), then the reward's flow takes over.
     const openTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     useEffect(() => () => clearTimeout(openTimer.current), []);
     const start = (entry: RewardEntry, run: () => void) => {
@@ -311,12 +311,13 @@ export default function RewardsPage() {
                                 >
                                     <div className="rw-pool" aria-hidden="true" />
                                     <NavArrow dir="prev" className="rw-arrow rw-arrow--prev" onClick={() => go(at - 1)} disabled={at === 0} label="Previous reward" />
-                                    <div className="rw-altar">
+                                    <div className={`rw-altar ${relicFor(current.prizeId).stands ? "rw-altar--stands" : ""}`}>
                                         <div key={current.id} className={`rw-holder rw-holder--in ${canClaim(current) ? "" : "rw-holder--locked"} ${opening === current.id ? "rw-opening" : ""}`}>
-                                            <Relic prizeId={current.prizeId} locked={!canClaim(current)} />
+                                            <Relic prizeId={current.prizeId} locked={!canClaim(current)} opening={opening === current.id} ready />
                                             {opening === current.id && <span className="rw-burst" />}
                                         </div>
-                                        <div className="rw-slab" aria-hidden="true" />
+                                        { }
+                                        <img className="rw-slab" src={ALTAR} alt="" aria-hidden="true" draggable={false} />
                                     </div>
                                     <NavArrow dir="next" className="rw-arrow rw-arrow--next" onClick={() => go(at + 1)} disabled={at >= available.length - 1} label="Next reward" />
                                 </div>
