@@ -72,7 +72,7 @@ export default function UserArea() {
                             <button type="button" className="user-panel__row" disabled={busy} onClick={() => file.current?.click()}>{busy ? "Saving…" : user.avatar ? "Change photo" : "Add a photo"}</button>
                             {user.avatar && <button type="button" className="user-panel__row" disabled={busy} onClick={() => void save(removeAvatar)}>Remove photo</button>}
                             {problem && <p className="user-panel__note user-panel__note--bad" role="alert">{problem}</p>}
-                            <p className="user-panel__note">Your photo is shown to your rival in a duo series.</p>
+                            <p className="user-panel__note">Your rival sees your photo.</p>
                         </>
                     ) : (
                         <Link href="/menu" className="user-panel__row" onClick={() => setOpen(false)}>Sign in to add a photo</Link>

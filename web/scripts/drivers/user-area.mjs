@@ -44,6 +44,8 @@ try {
         await page.screenshot({ path: outPath(`user-${label}-${screen}-1-panel.png`) });
         const box = await page.locator(".user-panel").boundingBox();
         check(box.x >= 0 && box.x + box.width <= viewport.width, `${screen}: the panel is inside the screen`);
+        const note = await page.locator(".user-panel__note").last().evaluate((p) => ({ h: p.getBoundingClientRect().height - parseFloat(getComputedStyle(p).paddingBottom), line: parseFloat(getComputedStyle(p).lineHeight) }));
+        check(note.h <= note.line + 1, `${screen}: the note under the photo button is one line`);
 
         await page.locator(".user-panel input[type=file]").setInputFiles(PHOTO);
         await page.locator(".user-panel__head .medal img").waitFor();
