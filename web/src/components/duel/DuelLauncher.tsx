@@ -12,7 +12,13 @@ import { CARD_BACK } from "./parts";
 import Medallion from "@/components/ui/Medallion";
 import { useAuth } from "@/context/AuthContext";
 import type { Member } from "@/lib/repo/types";
+import { asset } from "@/lib/utils";
 import "./duel-launcher.css";
+
+/** The versus plate's rendered art (tools/blender/render_versus.py), handed to the stylesheet as custom properties. */
+const ART = Object.fromEntries(
+    ["plate", "rim-gold", "rim-red", "face-gold", "face-red", "gem-empty", "gem-gold", "gem-red"].map((n) => [`--vs-${n}`, `url('${asset(`/ui/versus/${n}.webp`)}')`]),
+) as React.CSSProperties;
 
 /**
  * Playing the series' duel here, on the server's rules engine (duo): challenge the rival, answer
@@ -103,7 +109,7 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, decks, s
         : "Best of 3 · counts for the series";
 
     return (
-        <div className="dl">
+        <div className="dl" style={ART}>
             {/* The versus plate: the two duelists face to face, the match's games between them, each one's deck under their name (the rival's stays face-down). */}
             <div className="vs" role="group" aria-label={`${you} against ${rival}${on && games > 1 ? `: ${mine} to ${rivals}` : ""}`}>
                 <div className="vs-side">
@@ -112,7 +118,7 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, decks, s
                     <div className="vs-deck"><img src={CARD_BACK} alt="" />{yourDeck}</div>
                 </div>
                 <div className="vs-mid">
-                    <b className="vs-vs rm-gilt" aria-hidden="true">VS</b>
+                    <img className="vs-vs" src={asset("/ui/versus/vs.webp")} alt="" draggable={false} />
                     {games > 1 && (
                         <div className="vs-gems" aria-hidden="true">
                             {Array.from({ length: games }, (_, i) => <i key={i} className={i < mine ? "is-mine" : i >= games - rivals ? "is-rivals" : ""} />)}
@@ -140,8 +146,8 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, decks, s
                     <SwordsGlyph /> Challenge {rival}
                 </button>
             )}
-            <p className="dl-rules">Played by {era.name}: {era.changes[0]?.toLowerCase()}. <span className="dl-tag">Experimental</span></p>
-            <button type="button" className="rm-back" onClick={onBack}>Played it somewhere else? Record the result →</button>
+            <p className="dl-rules">Played by {era.name}: {era.changes[0]?.toLowerCase()}.</p>
+            <button type="button" className="rm-back" onClick={onBack}><span>Played it somewhere else?</span> <span>Record the result <svg className="rm-arrow" viewBox="0 0 30 20" aria-hidden="true"><path d="M3 10h23M18 3l8 7-8 7" /></svg></span></button>
         </div>
     );
 }
