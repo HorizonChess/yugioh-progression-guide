@@ -29,3 +29,7 @@ coverage/
 api/engine-data/
 api/scripts/bot-lab/prev/
 api/scripts/bot-lab/prev0/
+
+# Blender renders, before web/scripts/images/relic-art.mjs packs them for the site
+tools/blender/out/
+tools/comfy/out/

@@ -100,6 +100,18 @@ We use a suite of custom scripts to maintain assets and data integrity:
 -   **`remove_bg.py`**: Removes solid background colors from sprite assets.
 -   **`crop_stats_panel.py`**: Crops images down to their non-transparent content bounds.
 
+### Rewards altar art (`tools/blender/`, `tools/comfy/`)
+The relics on the rewards altar, the padlock and the altar are Blender renders, built and rendered by a script (no hand-made `.blend` file), then packed for the site:
+
+```sh
+blender -b --factory-startup -P tools/blender/render_relics.py     # PNGs into tools/blender/out (not committed); --only chest, --stills, --draft
+node web/scripts/images/relic-art.mjs                              # WebP into web/public/ui/rewards
+```
+
+-   Each relic is a still (`<name>.webp`); one that opens when its reward is claimed also has `<name>-open.webp`, ten frames side by side that `rewards.css` steps through. A frame shows 1.5 times the still's view, so a lid has room to swing: `FRAMES` and `FRAME_SCALE` in the script match `OPENING_FRAMES` in `relics.ts` and `.rw-frames` in `rewards.css`.
+-   Never edit the WebP files by hand: change the script and render again.
+-   **Snatch Steal** is the exception: a redraw of the card's scene by FLUX.2 Klein in the local ComfyUI, from the card art (`tools/comfy/refs/`). The prompt and seeds are in `tools/comfy/relic_snatch.json` (the pick is `snatch-statuette`, seed 12); `tools/comfy/cutout.py` removes the background into `tools/comfy/picks/snatch.png`, which `relic-art.mjs` packs with the rest. It stands on the altar instead of hovering (`stands` in `relics.ts`).
+
 ### Node.js Scripts
 
 **Image & data pipeline (`web/scripts/images/`)**
@@ -108,6 +120,7 @@ We use a suite of custom scripts to maintain assets and data integrity:
 -   **`migrate_missing_artworks.js`**: Uploads alternate card artworks to Cloudflare R2.
 -   **`optimize_images.js`**: Generates and uploads multiple pre-optimized image sizes (sm/md/lg) to R2.
 -   **`process_sprites.js`**: Removes solid backgrounds from Guide sprite PNGs in `public/`.
+-   **`relic-art.mjs`**: Packs the rewards altar's renders into `public/ui/rewards` (see above).
 
 ## Architecture Overview
 
