@@ -171,10 +171,12 @@ export default function RecordMatchPage() {
 
     const head = stage === "wheel" ? "Victory reward" : stage === "defeat" ? "Match result" : pending ? "Duo series" : canDuel && act === "play" ? "Play the duel" : "Record the duel";
     const pack = currentSet?.set_image;
+    /** The duel launcher is up: on a tall phone the board is laid out around it (see record-match.css). */
+    const playing = stage === "board" && !pending && !!currentSet && !!series && canDuel && act === "play";
 
     return (
         <div className="rm-screen">
-            <div className="rm-board" style={ART}>
+            <div className={`rm-board ${playing ? "rm-board--play" : ""}`} style={ART}>
                 <div className="rm-head"><b><span className="rm-gilt">{head}</span></b></div>
                 <div className="rm-main">
                     <div className={`rm-foe ${won ? "rm-foe--won" : ""} ${stage === "wheel" ? "rm-foe--wheel" : ""}`}>
@@ -199,7 +201,7 @@ export default function RecordMatchPage() {
                                 </motion.div>
                             )}
                             {/* Playing here comes first; a duel played somewhere else is recorded from the link under it. */}
-                            {stage === "board" && !pending && currentSet && series && canDuel && act === "play" && (
+                            {playing && series && currentSet && (
                                 <motion.div key="duel" className="rm-act rm-act--scroll" {...motionProps}>
                                     <DuelLauncher seriesId={series.id} rival={rival} decks={savedDecks} setDate={currentSet.tcg_date} onBack={() => setAct("record")} />
                                 </motion.div>
