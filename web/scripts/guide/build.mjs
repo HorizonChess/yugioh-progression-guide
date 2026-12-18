@@ -10,7 +10,11 @@
 //  - an "until" isn't a timeline set, or comes before the set the note is in;
 //  - a _multiples card isn't printed on the timeline;
 //  - a line (with any wording it's used in) is over 140 characters;
-//  - a line names a card that nobody can own yet at that set (a combo with a card from a later set).
+//  - a line names a card that nobody can own yet at that set (a combo with a card from a later set)
+//    without saying when it comes: {set:CODE} (the set's name, linked to its card list) or
+//    {when:CODE} ("next set", "in six sets"), where CODE is the set the card first comes in;
+//  - such a mark names a set that isn't later on the timeline.
+// Also writes src/data/guide/set-names.json (set code → name), for the sets he names.
 // Checks src/data/guide/arena.json (his lines in the Bots Arena) and fails if a duelist on the
 // roster has no entry, a line is over 140 characters, or a card a duelist's lines name (their
 // "cards") is missing from any of that duelist's lists (shared/src/duel/duelist-decks.json).
@@ -25,6 +29,7 @@ const DATA = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "src", "d
 const sets = await timeline();
 const codes = sets.map((s) => s.set_code);
 writeFileSync(join(DATA, "timeline.json"), JSON.stringify(codes) + "\n");
+writeFileSync(join(DATA, "set-names.json"), JSON.stringify(Object.fromEntries(sets.map((s) => [s.set_code, s.set_name])), null, 1) + "\n");
 console.log(`timeline.json: ${codes.length} sets`);
 
 // Card names printed in each set that has notes.
@@ -47,14 +52,29 @@ const checkUntil = (where, until, from) => {
     if (at === -1) fail(`${where}: until "${until}" isn't a timeline set`);
     else if (from !== undefined && at < from) fail(`${where}: until "${until}" is before the set it's in`);
 };
+// A line that says when a card comes: {set:CODE} is said as the set's name, {when:CODE} as how far off
+// it is ("next set", "in six sets"), which changes as the player moves on (lib/guide/lines.ts: resolve).
+const MARK = /\{(set|when|When):(\w+)\}/g;
+const COUNT = ["", "", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const soon = (away) => (away === 1 ? "next set" : `in ${COUNT[away] ?? away} sets`);
+const marksIn = (line) => [...line.matchAll(MARK)].map((m) => m[2]);
+/** The longest a line gets, over every stage it can be said at (from its own set until the set it waits for). */
+const longest = (line, at) => {
+    const until = Math.min(...marksIn(line).map((c) => codes.indexOf(c)).filter((i) => i > at), at + 1);
+    let most = 0;
+    for (let stage = at; stage < until; stage++) {
+        most = Math.max(most, line.replace(MARK, (_, kind, code) => (kind === "set" ? sets[codes.indexOf(code)]?.set_name ?? code : soon(codes.indexOf(code) - stage))).length);
+    }
+    return most;
+};
 for (const code of noted) {
     const note = notes[code];
     if (!codes.includes(code)) { fail(`${code}: not a timeline set`); continue; }
-    for (const line of note.intro ?? []) if (line.length > 140) fail(`${code}: intro over 140 characters: "${line.slice(0, 50)}…"`);
+    for (const line of note.intro ?? []) if (longest(line, codes.indexOf(code)) > 140) fail(`${code}: intro over 140 characters: "${line.slice(0, 50)}…"`);
     for (const [names, entry] of Object.entries(note.cards ?? {})) {
         const { lines, until } = Array.isArray(entry) ? { lines: entry } : entry;
         for (const name of names.split(" | ")) if (!printed[code].has(name)) fail(`${code}: "${name}" isn't printed in ${code}`);
-        for (const line of lines) if (line.length > 140) fail(`${code}: over 140 characters: "${line.slice(0, 50)}…"`);
+        for (const line of lines) if (longest(line, codes.indexOf(code)) > 140) fail(`${code}: over 140 characters: "${line.slice(0, 50)}…"`);
         checkUntil(`${code} "${names}"`, until, codes.indexOf(code));
     }
 }
@@ -64,7 +84,7 @@ const PLAIN = new Set(["Fusion", "Fine", "Honest", "Exchange", "Question", "Gamb
 const stageOf = new Map();
 for (const e of whole.values()) stageOf.set(e.card.name, Math.min(e.firstStage, stageOf.get(e.card.name) ?? Infinity));
 const byLength = [...stageOf.keys()].filter((n) => n.length >= 4 && !PLAIN.has(n)).sort((a, b) => b.length - a.length);
-const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\// Cards worth several copies:");
+const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, (ch) => "\\" + ch);
 const namedIn = (line) => {
     const found = [];
     let rest = line;
@@ -80,9 +100,15 @@ for (const code of noted) {
     const note = notes[code];
     // (A set named after one of its cards: its own name isn't a card he's naming.)
     const own = sets[at].set_name;
-    const lines = [...(note.intro ?? []), ...Object.values(note.cards ?? {}).flatMap((e) => (Array.isArray(e) ? e : e.lines))].map((l) => l.replaceAll(own, " "));
-    for (const line of lines) for (const name of namedIn(line)) {
-        if (stageOf.get(name) > at) fail(`${code}: "${name}" isn't out until ${codes[stageOf.get(name)]}: "${line.slice(0, 50)}…"`);
+    const lines = [...(note.intro ?? []), ...Object.values(note.cards ?? {}).flatMap((e) => (Array.isArray(e) ? e : e.lines))];
+    for (const line of lines) {
+        const says = marksIn(line);
+        for (const c of says) if (codes.indexOf(c) <= at) fail(`${code}: {…:${c}} isn't a later set on the timeline: "${line.slice(0, 50)}…"`);
+        for (const name of namedIn(line.replace(MARK, " ").replaceAll(own, " "))) {
+            const comes = stageOf.get(name);
+            // Not out yet is fine once he says when it comes.
+            if (comes > at && !says.includes(codes[comes])) fail(`${code}: "${name}" isn't out until ${codes[comes]}, and the line doesn't say so ({set:${codes[comes]}} or {when:${codes[comes]}}): "${line.slice(0, 50)}…"`);
+        }
     }
 }
 // Cards worth several copies: printed in a noted set, and every wording fits.

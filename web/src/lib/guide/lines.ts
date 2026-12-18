@@ -9,6 +9,7 @@
  */
 import notesJson from "@/data/guide/sets.json";
 import timelineJson from "@/data/guide/timeline.json";
+import setNamesJson from "@/data/guide/set-names.json";
 import type { DuelModeId, RuleEra } from "@ygo/shared";
 
 export type Mood = "neutral" | "happy" | "sad";
@@ -18,8 +19,11 @@ export type Go = { label: string; href?: string; run?: () => void };
  * `target`: a CSS selector for what he points at while the line is up (the welcome's spotlight).
  * `card`: the card the line is about; it's ringed wherever it shows in a list on the page.
  * `go`: a button under his words. `tour`: which step of the first-run tour this is.
+ * `links`: stretches of `text` that are links (a set he names: its card list).
  */
-export type Line = { key: string; text: string; mood: Mood; priority: number; target?: string; card?: number; go?: Go; tour?: { step: number; of: number } };
+export type Line = { key: string; text: string; mood: Mood; priority: number; target?: string; card?: number; go?: Go; tour?: { step: number; of: number }; links?: Link[] };
+/** `length` characters of a line's text from `at`, leading to `href`. */
+export type Link = { at: number; length: number; href: string };
 export type GuideCard = { id: number; name: string; rarity?: string };
 
 /** Lines on a card; with `until` (a set code) they're only said up to that set, as a card's worth depends on what's out by then. */
@@ -48,10 +52,51 @@ for (const [code, note] of Object.entries(NOTES)) {
         for (const name of names.split(" | ")) CARD_LINES.set(name, { lines, last: lastStage(until) });
     }
 }
-/** His lines on a card, if they still hold at `stage`. */
-const notesAt = (name: string, stage: number) => {
+
+/** Set code → its name (scripts/guide/build.mjs), for a set he names. */
+const SET_NAMES = setNamesJson as Record<string, string>;
+/** A set's card list, by its place on the timeline. */
+export const setListHref = (index: number) => `/packs?set=${index}&list=1`;
+const COUNT = ["", "", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+/** How far off a set is, said loosely: "next set", "in two sets". */
+const soon = (away: number) => (away === 1 ? "next set" : `in ${COUNT[away] ?? away} sets`);
+
+export type Said = { text: string; links: Link[] };
+/**
+ * A written line as he says it at `stage`. A note may name a card that isn't out yet as long as it
+ * says when it comes, with one of two marks: `{set:DB}` is that set's name, linked to its card list;
+ * `{when:DB}` is how far off it is from where the player stands ("next set", "in six sets";
+ * `{When:DB}` to open a sentence). Once that set is here the line no longer holds: null.
+ */
+export function resolve(raw: string, stage: number): Said | null {
+    const links: Link[] = [];
+    let text = "";
+    let from = 0;
+    for (const mark of raw.matchAll(/\{(set|when|When):(\w+)\}/g)) {
+        const [whole, kind, code] = mark as unknown as [string, string, string];
+        const index = TIMELINE.indexOf(code);
+        if (index === -1 || index <= stage) return null;
+        text += raw.slice(from, mark.index);
+        if (kind === "set") {
+            const name = SET_NAMES[code] ?? code;
+            links.push({ at: text.length, length: name.length, href: setListHref(index) });
+            text += name;
+        } else {
+            const phrase = soon(index - stage);
+            text += kind === "When" ? phrase[0]!.toUpperCase() + phrase.slice(1) : phrase;
+        }
+        from = mark.index + whole.length;
+    }
+    return { text: text + raw.slice(from), links };
+}
+const linked = (said: Said) => (said.links.length ? { links: said.links } : {});
+
+/** His lines on a card that still hold at `stage`, as he'd say them there; null if none do. */
+const notesAt = (name: string, stage: number): Said[] | null => {
     const note = CARD_LINES.get(name);
-    return note && stage <= note.last ? note.lines : null;
+    if (!note || stage > note.last) return null;
+    const said = note.lines.map((l) => resolve(l, stage)).filter((s): s is Said => s !== null);
+    return said.length ? said : null;
 };
 
 /** One of `options`, varied by `seed` so the same moment doesn't always get the same words. */
@@ -62,14 +107,18 @@ const fill = (text: string, vars: Record<string, string | number>) => text.repla
 
 /** Yugi's own words on a card: his note, if he has one that still holds at this stage. */
 export function cardText(card: GuideCard, stage: number, seed = 0): string | null {
+    return cardSaid(card, stage, seed)?.text ?? null;
+}
+/** The same, with the links in it. */
+function cardSaid(card: GuideCard, stage: number, seed = 0): Said | null {
     const notes = notesAt(card.name, stage);
     return notes ? pick(notes, seed) : null;
 }
 
 /** Looking at a card in a list or close-up. */
 export function cardTip(card: GuideCard, stage: number, seed = 0): Line | null {
-    const text = cardText(card, stage, seed);
-    return text ? { key: `card:${card.id}`, text, mood: "neutral", priority: PRIORITY.tip, card: card.id } : null;
+    const said = cardSaid(card, stage, seed);
+    return said ? { key: `card:${card.id}`, text: said.text, mood: "neutral", priority: PRIORITY.tip, card: card.id, ...linked(said) } : null;
 }
 
 const RARITY_RANK = ["Ghost Rare", "Ultimate Rare", "Secret Rare", "Ultra Rare", "Super Rare", "Rare", "Short Print", "Common"];
@@ -87,31 +136,29 @@ export function setDetails(setCode: string, setName: string, cards: GuideCard[],
     const note = NOTES[setCode];
     const anyOwned = cards.some((c) => owned(c.id) > 0);
     const noted = cards.filter((c) => notesAt(c.name, stage)).sort(byRarity);
-    let text: string | null = null;
+    let said: Said | null = null;
     /** The card he picked to talk about, ringed in the list. */
     let about: GuideCard | undefined;
     if (!anyOwned) {
-        if (note?.intro?.length) text = pick(note.intro, seed);
+        const intro = (note?.intro ?? []).map((l) => resolve(l, stage)).filter((s): s is Said => s !== null);
+        if (intro.length) said = pick(intro, seed);
     } else {
         const have = noted.filter((c) => owned(c.id) > 0);
         const missing = noted.filter((c) => owned(c.id) === 0);
         if (have.length && (seed % 2 === 0 || !missing.length)) {
             about = pick(have.slice(0, 3), seed);
-            text = cardText(about, stage, seed);
+            said = cardSaid(about, stage, seed);
         } else if (missing.length) {
             const lines = ["No {name} yet... it's in here somewhere. Keep opening!", "Still looking for {name}? The heart of the cards will bring it!"];
             about = pick(missing.slice(0, 3), seed);
-            text = fill(pick(lines, seed), { name: about.name });
+            said = { text: fill(pick(lines, seed), { name: about.name }), links: [] };
         }
     }
-    if (!text || text.length > 140) return null;
-    return { key: `details:${setCode}:${anyOwned ? "owned" : "new"}`, text, mood: "neutral", priority: PRIORITY.details, ...(about ? { card: about.id } : {}) };
+    if (!said || said.text.length > 140) return null;
+    return { key: `details:${setCode}:${anyOwned ? "owned" : "new"}`, text: said.text, mood: "neutral", priority: PRIORITY.details, ...(about ? { card: about.id } : {}), ...linked(said) };
 }
 
 export type HaulCard = GuideCard & { isNew: boolean; copies: number };
-
-/** A card he'd talk about when it turns up: one he has a note on that still holds. */
-const worthSaying = (c: GuideCard, stage: number): boolean => notesAt(c.name, stage) !== null;
 
 const ORDINAL = ["", "", "second", "third"];
 
@@ -129,8 +176,9 @@ export function copyLine(card: HaulCard, stage: number, seed = 0): Line | null {
  * copy that makes your deck better (copyLine). A repeat of anything else gets nothing.
  */
 export function pullLine(card: HaulCard, stage: number, seed = 0): Line | null {
-    if (card.isNew) return worthSaying(card, stage) ? { key: `pull:${card.id}`, text: cardText(card, stage, seed)!, mood: "happy", priority: PRIORITY.pull, card: card.id } : null;
-    return copyLine(card, stage, seed);
+    if (!card.isNew) return copyLine(card, stage, seed);
+    const said = cardSaid(card, stage, seed);
+    return said ? { key: `pull:${card.id}`, text: said.text, mood: "happy", priority: PRIORITY.pull, card: card.id, ...linked(said) } : null;
 }
 
 /**
