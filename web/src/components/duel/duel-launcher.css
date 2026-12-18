@@ -14,11 +14,12 @@
 .dl-row > * { flex: 1 1 160px; }
 .dl-deck { display: flex; align-items: center; gap: 10px; font: 800 12px/1 var(--font-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--rm-ink, #c9bc9a); text-shadow: var(--rm-ink-shadow, none); }
 /* dark lacquer with a gold rim, as the new-run form's fields */
-.dl-deck select {
+.dl-deck select, .dl-deck .dd {
   flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; border: 0; border-radius: 6px; font: 600 14px var(--font-main); color: #f1e7cc;
   background: rgba(14, 10, 6, 0.85); box-shadow: inset 0 0 0 1px rgba(224, 181, 79, 0.6), inset 0 2px 6px rgba(0, 0, 0, 0.6);
 }
 .dl-deck select option { background: #120d08; color: #f1e7cc; }
+.dl-deck .dd { letter-spacing: 0; text-transform: none; text-shadow: none; cursor: pointer; }
 /* raised slabs of the board's stone, words and glyph carved in, gold-rimmed (as "Duel in the app") */
 .dl-slabs { display: flex; gap: 12px; justify-content: center; }
 /* How well the bot plays: three stone tabs under the slabs. */
@@ -69,7 +70,7 @@
   .dl { width: min(100%, max(440px, 50cqi)); gap: max(10px, 1.5cqi); }
   .dl-card { gap: max(12px, 1.3cqi); padding: max(14px, 1.5cqi) max(16px, 1.8cqi); } .dl-card p { font-size: max(14px, 1.4cqi); }
   .dl-note { font-size: max(12px, 1.2cqi); }
-  .dl-deck { font-size: max(12px, 1.1cqi); } .dl-deck select { min-height: max(40px, 3.8cqi); font-size: max(14px, 1.35cqi); }
+  .dl-deck { font-size: max(12px, 1.1cqi); } .dl-deck select, .dl-deck .dd { min-height: max(40px, 3.8cqi); font-size: max(14px, 1.35cqi); }
   .dl-btn { min-height: max(44px, 4.6cqi); padding: 8px max(14px, 2.2cqi); font-size: max(13px, 1.35cqi); }
   .dl-slab--main { padding: max(12px, 1.4cqi) max(16px, 1.8cqi); } .dl-slab--main svg { width: max(46px, 4.6cqi); }
   .dl-slab--main span { font-size: max(17px, 1.7cqi); } .dl-slab--main small { font-size: max(9.5px, .9cqi); }
@@ -102,10 +103,11 @@
 /* each one's deck: a card back and its name (yours can be a choice; the rival's is face-down) */
 .vs-deck { display: flex; align-items: center; gap: max(6px, 0.6cqi); max-width: 100%; min-height: max(30px, 3.2cqi); padding: 3px max(8px, 0.9cqi) 3px 4px; border-radius: 5px; background: rgba(14, 10, 6, 0.8); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 240, 210, 0.25); }
 .vs-deck img { flex: none; height: max(24px, 2.6cqi); border-radius: 2px; box-shadow: 0 1px 3px #000; }
-.vs-deck span, .vs-deck select { min-width: 0; font: 800 max(11px, 1.15cqi)/1.1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: #ffe08a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-deck span, .vs-deck select, .vs-deck .dd { min-width: 0; font: 800 max(11px, 1.15cqi)/1.1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: #ffe08a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vs-side--rival .vs-deck span { color: #a99d80; }
-.vs-deck select { flex: 1; align-self: stretch; padding: 0 2px; border: 0; background: transparent; cursor: pointer; }
-.vs-deck:has(select) { box-shadow: inset 0 0 0 1px rgba(224, 181, 79, 0.6), inset 0 2px 6px rgba(0, 0, 0, 0.6); }
+.vs-deck .dd__value { overflow: hidden; text-overflow: ellipsis; }
+.vs-deck select, .vs-deck .dd { flex: 1; align-self: stretch; padding: 0 2px; border: 0; background: transparent; cursor: pointer; }
+.vs-deck:has(select, .dd) { box-shadow: inset 0 0 0 1px rgba(224, 181, 79, 0.6), inset 0 2px 6px rgba(0, 0, 0, 0.6); }
 .vs-deck select option { background: #120d08; color: #f1e7cc; text-transform: none; }
 .vs-mid { grid-row: 1 / 4; align-self: center; display: flex; flex-direction: column; align-items: center; gap: max(8px, 1cqi); }
 .vs-vs { display: block; width: max(54px, 7.4cqi); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8)); }

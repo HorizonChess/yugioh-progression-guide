@@ -2,18 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BOT_LEVELS, DUELISTS, duelistById, duelistDeck, duelistHasEra, ruleEraFor, type BotLevel, type Duelist } from "@ygo/shared";
+import { BOT_LEVELS, BORROWABLE, DUELISTS, STARTER_DECKS, borrowable, borrowedDeck, duelistById, duelistDeck, duelistHasEra, ruleEraFor, type BotLevel, type Duelist } from "@ygo/shared";
 import { alertRepoError } from "@/context/ProgressionContext";
 import type { SavedDeck } from "@/lib/storage";
 import {
-    carryGuestToken, concedeDuel, duelPath, getDuel, guestPracticeRecord, lastGuestDuel, openDuels, practiceRecord, startDuel, startGuestDuel,
-    type BotChoice, type BotRecord, type DuelSummary, type MatchGames,
+    carryGuestToken, concedeDuel, duelPath, getDuel, guestPracticeStanding, lastGuestDuel, openDuels, practiceStanding, startDuel, startGuestDuel,
+    type BotChoice, type BotRecord, type DuelSummary, type MatchGames, type PracticeStanding,
 } from "@/lib/duel-client";
 import { asset } from "@/lib/utils";
 import { latestDeck, markDeckUsed } from "@/lib/deck-choice";
-import { competitiveLine, meetLine, noDeckLine, practiceLines, practiceResult } from "@/lib/guide/arena";
+import { competitiveLine, lentLine, meetLine, newlyLent, noDeckLine, practiceLines, practiceResult } from "@/lib/guide/arena";
 import { guide, seed } from "@/lib/guide/store";
 import { useWelcome } from "@/lib/guide/welcome";
+import Dropdown, { type DropdownOption } from "@/components/ui/Dropdown";
 import { BotGlyph, HandGlyph } from "./DuelGlyphs";
 import "./duel-launcher.css";
 import "./bots-arena.css";
@@ -24,6 +25,10 @@ import "./bots-arena.css";
  * in an era of the show and your record against them; the practice bot, which plays your own deck
  * at the level you pick; and solo, to try your deck against an opponent who only passes. Practice
  * counts for nothing in the series and can be played any time, as often as you like.
+ *
+ * You duel with one of your own decks, or one borrowed from a duelist: Yugi's and Kaiba's from
+ * Duelist Kingdom from the start, and any other once you've beaten that duelist while they played
+ * it (STARTER_DECKS, borrowable in @ygo/shared). So a guest with no deck yet can duel at once.
  */
 export type Opponent = { kind: "bot"; level: BotLevel } | { kind: "duelist"; id: string; era: string } | { kind: "solo" };
 
@@ -32,6 +37,11 @@ const OPPONENT_KEY = "ygo-opponent";
 const LEVEL_KEY = "ygo-bot-level";
 /** How long a match against the bot is, as last chosen in this browser: best of 3, or a single game. */
 const GAMES_KEY = "ygo-bot-games";
+/** The deck last dueled with here, when it was a borrowed one (`id:era`); cleared by dueling with one's own. */
+const BORROWED_KEY = "ygo-arena-borrowed";
+/** A deck choice: one of the player's own (by its id), or a borrowed one. */
+const own = (id: string) => `own:${id}`;
+const lent = (key: string) => `lent:${key}`;
 /**
  * The arena's look: the stone the roster's tablets and the stage are cut from, and the wall behind
  * it (public/ui/bots-arena). Sandstone is the one in use; basalt and fresco are kept for if the look
@@ -70,10 +80,12 @@ const opponentName = (o: Opponent) => {
 };
 /** The roster as Yugi names it (lib/guide/arena.ts): first names, and each one's tablet by its label. */
 const ROSTER = DUELISTS.map((d) => ({ id: d.id, name: firstName(d), label: d.name }));
-/** Yugi on the practice match just finished (the record moved since the arena was last open). */
-function react(mine: BotRecord) {
+/** Yugi on the practice match just finished (the record moved since the arena was last open), and on a deck it won. */
+function react({ record: mine, beaten }: PracticeStanding) {
     const result = practiceResult(mine);
-    if (result) setTimeout(() => guide.sayAll(practiceLines(result.who, result.won, mine, ROSTER, seed())), 900);
+    const won = newlyLent(beaten).map((key) => ({ key, name: ROSTER.find((r) => r.id === key.split(":")[0])?.label })).filter((d) => d.name)[0];
+    const lines = [...(result ? practiceLines(result.who, result.won, mine, ROSTER, seed()) : []), ...(won ? [lentLine(won.name!, won.key, seed())] : [])];
+    if (lines.length) setTimeout(() => guide.sayAll(lines), 900);
 }
 /** "3–1", or "3–1–1" with draws; nothing before the first match. */
 const recordText = (r?: BotRecord[string]) => (r && r.won + r.lost + r.drawn ? `${r.won}–${r.lost}${r.drawn ? `–${r.drawn}` : ""}` : "");
@@ -103,10 +115,30 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
 }) {
     const router = useRouter();
     const legal = decks.filter((d) => d.mainDeck.length >= 40 && d.mainDeck.length <= 60);
-    const [deckId, setDeckId] = useState("");
-    // The deck saved or used last, once the decks are in.
-    const offered = latestDeck(legal)?.id ?? "";
-    useEffect(() => setDeckId((d) => (legal.some((x) => x.id === d) ? d : offered)), [offered]); // eslint-disable-line react-hooks/exhaustive-deps -- `legal` follows `decks`
+    /** The decks won from the bots (`id:era`), with the record. */
+    const [beaten, setBeaten] = useState<string[]>([]);
+    const lendable = borrowable(beaten);
+    const [deck, setDeck] = useState("");
+    // The deck dueled with last: a borrowed one if that was it, else the one saved or used last;
+    // with no deck of one's own, the first that can be borrowed.
+    const latest = latestDeck(legal)?.id;
+    const offered = latest ? own(latest) : lent(STARTER_DECKS[0]!);
+    const usable = (d: string) => legal.some((x) => own(x.id) === d) || lendable.some((k) => lent(k) === d);
+    useEffect(() => {
+        const last = localStorage.getItem(BORROWED_KEY);
+        setDeck((d) => (usable(d) ? d : last && usable(lent(last)) ? lent(last) : offered));
+    }, [offered, beaten.length]); // eslint-disable-line react-hooks/exhaustive-deps -- `usable` follows `decks` and `beaten`
+    const borrowed = deck.startsWith("lent:") ? borrowedDeck(deck.slice(5)) : undefined;
+    const mineDeck = legal.find((d) => own(d.id) === deck);
+    const locked = BORROWABLE.length - lendable.length;
+    const deckOptions: DropdownOption<string>[] = [
+        ...legal.map((d) => ({ value: own(d.id), label: d.name, hint: `${d.mainDeck.length} cards`, group: "Your decks" })),
+        ...lendable.map((key) => {
+            const b = borrowedDeck(key)!;
+            return { value: lent(key), label: `${b.duelist.name} · ${b.label}`, hint: `${b.deck.main.length} cards`, group: "Borrowed from duelists", icon: <span className="op-face op-face--mini" style={faceStyle(b.duelist)} /> };
+        }),
+        ...(locked ? [{ value: "locked", label: "Beat a duelist to borrow their deck", hint: `${locked} more`, group: "Borrowed from duelists", disabled: true }] : []),
+    ];
     const [choice, setChoice] = useState<Opponent>({ kind: "bot", level: "normal" });
     useEffect(() => setChoice(savedOpponent()), []);
     const choose = (o: Opponent) => {
@@ -214,13 +246,15 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
                     duel = (await getDuel(duel.next).catch(() => null))?.duel;
                 }
                 setOpen(duel?.status === "active" || duel?.status === "pregame" ? duel : null);
-                const mine = await guestPracticeRecord();
-                setRecord(mine);
+                const mine = await guestPracticeStanding();
+                setRecord(mine.record);
+                setBeaten(mine.beaten);
                 react(mine);
             } else {
-                const [duels, mine] = await Promise.all([openDuels(seriesId), practiceRecord()]);
+                const [duels, mine] = await Promise.all([openDuels(seriesId), practiceStanding()]);
                 setOpen(duels.find((d) => d.kind === "practice") ?? null);
-                setRecord(mine);
+                setRecord(mine.record);
+                setBeaten(mine.beaten);
                 react(mine);
             }
         } catch {
@@ -242,16 +276,19 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
         }
     };
     const start = () => run(async () => {
-        const deck = legal.find((d) => d.id === deckId);
-        if (!deck) return;
-        markDeckUsed(deck.id);
+        if (!mineDeck && !borrowed) return;
+        if (mineDeck) {
+            markDeckUsed(mineDeck.id);
+            localStorage.removeItem(BORROWED_KEY);
+        } else localStorage.setItem(BORROWED_KEY, deck.slice(5));
+        const cards = mineDeck ? { main: mineDeck.mainDeck, extra: mineDeck.extraDeck, side: mineDeck.sideDeck ?? [] } : { main: borrowed!.deck.main, extra: borrowed!.deck.extra, side: borrowed!.deck.side ?? [] };
         const against = choice.kind === "solo" ? "solo" : "bot";
         const bot: BotChoice | undefined = choice.kind === "bot" ? { level: choice.level } : choice.kind === "duelist" ? { duelist: { id: choice.id, era: choice.era } } : undefined;
-        const duel = guest ? await startGuestDuel({ main: deck.mainDeck, extra: deck.extraDeck, side: deck.sideDeck ?? [] }, setName, against, bot, games) : await startDuel(seriesId, deckId, against, bot, games);
+        const duel = guest ? await startGuestDuel(cards, setName, against, bot, games) : await startDuel(seriesId, mineDeck ? mineDeck.id : { borrow: deck.slice(5) }, against, bot, games);
         router.push(duelPath(duel.id));
     });
 
-    // Yugi's welcome, once the roster is up; and with no deck to duel with, the way to build one.
+    // Yugi's welcome, once the roster is up; and with no deck of one's own, the ones to borrow and the way to build one.
     const ready = open !== undefined;
     useWelcome("bots-arena", ready);
     const deckless = ready && !legal.length;
@@ -345,22 +382,17 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
                             </div>
                         </div>
 
-                        {legal.length ? (
-                            <label className="dl-deck">
-                                <span>Your deck</span>
-                                <select value={deckId} onChange={(e) => setDeckId(e.target.value)}>
-                                    {legal.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.mainDeck.length})</option>)}
-                                </select>
-                            </label>
-                        ) : (
-                            <p className="dl-note">Build a deck of 40 to 60 cards in the deck builder first.</p>
-                        )}
+                        <div className="dl-deck">
+                            <span>Your deck</span>
+                            <Dropdown label="Your deck" value={deck} onChange={setDeck} options={deckOptions} disabled={busy} />
+                        </div>
+                        {!legal.length && <p className="dl-note op-lent">A borrowed deck. Build your own in the deck builder.</p>}
                         {choice.kind !== "solo" && chips("How many games", [
                             { id: "3", text: "Best of 3", on: games === 3, pick: () => chooseGames(3) },
                             { id: "1", text: "Single game", on: games === 1, pick: () => chooseGames(1) },
                         ])}
                         <div className="dl-row">
-                            <button type="button" className="dl-btn dl-btn--main" disabled={!deckId || busy || open !== null} onClick={start}>
+                            <button type="button" className="dl-btn dl-btn--main" disabled={!(mineDeck || borrowed) || busy || open !== null} onClick={start}>
                                 {choice.kind === "solo" ? "Start a solo duel" : `Duel ${opponentName(choice)} · ${games === 1 ? "one game" : "best of 3"}`}
                             </button>
                         </div>

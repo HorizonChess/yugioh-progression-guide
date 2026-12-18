@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { BOT_LEVELS, CardIdSchema, DeviceAnswersSchema, PregameActionSchema, deckProblem, duelistById, duelistHasEra, ownedCountsById } from '@ygo/shared';
+import { BOT_LEVELS, CardIdSchema, DeviceAnswersSchema, PregameActionSchema, STARTER_DECKS, borrowKey, borrowedDeck, deckProblem, duelistById, duelistHasEra, ownedCountsById } from '@ygo/shared';
 import { z } from 'zod';
 import { duelsCollection, type Deck, type DuelDoc, type DuelProblem, type Seat } from '../duel/hub';
 import type { Team } from '@ygo/duel/session';
@@ -14,9 +14,13 @@ const DuelistSchema = z
     .refine((d) => !!duelistById(d.id) && (!d.era || duelistHasEra(duelistById(d.id)!, d.era)));
 /** Against the bot, the match is best of 3 or a single game (against the rival, always best of 3). */
 const GamesSchema = z.union([z.literal(1), z.literal(3)]);
+/** A duelist's deck to play with, in place of a saved one (practice only): `id:era`, one of the roster's. */
+const BorrowSchema = z.string().max(60).refine((key) => !!borrowedDeck(key));
 const StartBodySchema = z
-    .strictObject({ deckId: z.string().regex(/^[\w-]{1,64}$/), against: z.enum(['bot', 'solo', 'rival']), level: z.enum(BOT_LEVELS).optional(), duelist: DuelistSchema.optional(), games: GamesSchema.optional() })
-    .refine((b) => (!b.duelist && !b.games) || b.against === 'bot');
+    .strictObject({ deckId: z.string().regex(/^[\w-]{1,64}$/).optional(), borrow: BorrowSchema.optional(), against: z.enum(['bot', 'solo', 'rival']), level: z.enum(BOT_LEVELS).optional(), duelist: DuelistSchema.optional(), games: GamesSchema.optional() })
+    .refine((b) => (!b.duelist && !b.games) || b.against === 'bot')
+    // One deck: a saved one, or (never against the rival) a borrowed one.
+    .refine((b) => !!b.deckId !== !!b.borrow && (!b.borrow || b.against !== 'rival'));
 /** A guest's practice duel: the deck comes from the browser (guests keep their campaign there). */
 const GuestBodySchema = z.strictObject({
     deck: z.strictObject({ main: z.array(CardIdSchema).min(40).max(60), extra: z.array(CardIdSchema).max(15), side: z.array(CardIdSchema).max(15).optional() }),
@@ -87,7 +91,8 @@ const opponentKey = (d: DuelDoc) => d.players.find((p) => p.bot)?.duelist ?? 'bo
  *                                         (duelist { id, era? }: the bot is that duelist from the anime, with their deck and level)
  *                                         (games: 3, best of 3, the default; or 1, a single game: against the bot only)
  *   GET  /series/:seriesId/duels/open     the open duel you can play or answer, if any
- *   GET  /duels/practice/record           your practice matches won, lost and drawn, by bot (all series)
+ *   GET  /duels/practice/record           your practice matches won, lost and drawn, by bot (all series), and the decks won
+ * In practice `borrow` (`id:era`) takes the place of `deckId`: a duelist's deck, if it's a starter or was won.
  *   GET  /duels/:duelId                   its summary, and your state once it's on
  *   POST /duels/:duelId/accept            { deckId }: the rival takes the challenge
  *   POST /duels/:duelId/decline           the rival turns it down (or the challenger withdraws it)
@@ -112,6 +117,25 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
         return { main: deck.mainDeck, extra: deck.extraDeck, side };
     }
 
+    /** The decks won from the bots: `id:era` of every practice match this player won against a duelist, in any series. */
+    async function beatenBy(userId: ObjectId): Promise<string[]> {
+        const over = await duelsCollection(app.db)
+            .find({ kind: 'practice', challengerId: userId, 'match.over': true, 'players.duelist': { $exists: true } }, { projection: { players: 1, seats: 1, match: 1 } })
+            .toArray();
+        const keys = new Set<string>();
+        for (const d of over) {
+            const winner = matchWinner(d), bot = d.players.find((p) => p.bot);
+            if (winner !== null && !d.players[winner]!.bot && bot?.duelist) keys.add(borrowKey(bot.duelist, bot.era ?? duelistById(bot.duelist)?.eras[0]?.id ?? ''));
+        }
+        return [...keys];
+    }
+    /** A duelist's deck, if this player may borrow it: a starter, or one they won. */
+    async function borrowedFor(userId: ObjectId, key: string): Promise<Deck | DuelProblem> {
+        const found = borrowedDeck(key);
+        if (!found || !(STARTER_DECKS.includes(key) || (await beatenBy(userId)).includes(key))) return 'no-deck';
+        return { main: found.deck.main, extra: found.deck.extra, side: found.deck.side ?? [] };
+    }
+
     /** The duel named in the URL, if it's yours: you're in it (or the one challenged), or you hold a guest duel's token. */
     async function visibleDuel(request: FastifyRequest): Promise<DuelDoc | null> {
         const { duelId } = request.params as { duelId: string };
@@ -134,9 +158,11 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
         const body = StartBodySchema.safeParse(request.body);
         if (!body.success) return reply.code(400).send({ error: 'Invalid input' });
         const user = request.user!, series = request.series!;
-        const deck = await deckFor(series._id, user._id, body.data.deckId);
+        const { deckId, borrow } = body.data;
+        const deck = borrow ? await borrowedFor(user._id, borrow) : await deckFor(series._id, user._id, deckId!);
         if (typeof deck === 'string') return fail(reply, deck);
-        const duel = await app.duels.create({ seriesId: series._id, userId: user._id, name: user.duelistName, deck, deckId: body.data.deckId, against: body.data.against, level: body.data.level, duelist: body.data.duelist, games: body.data.games });
+        // (A borrowed deck is no saved deck: it's kept under its own name.)
+        const duel = await app.duels.create({ seriesId: series._id, userId: user._id, name: user.duelistName, deck, deckId: borrow ? `borrowed:${borrow}` : deckId!, against: body.data.against, level: body.data.level, duelist: body.data.duelist, games: body.data.games });
         if (typeof duel === 'string') return fail(reply, duel);
         if (duel.kind === 'rival') {
             const rivalId = series.memberIds.find((m) => !m.equals(user._id))!;
@@ -185,7 +211,8 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
             else if (d.players[winner]!.bot) r.lost++;
             else r.won++;
         }
-        return { record };
+        // And the decks won along the way (a duelist's deck is lent to whoever beats them with it).
+        return { record, beaten: await beatenBy(userId) };
     });
 
     app.get('/duels/:duelId', { preHandler: loadUser }, async (request, reply) => {

@@ -17,6 +17,7 @@ import { latestDeck, markDeckUsed } from "@/lib/deck-choice";
 import { ruleLines } from "@/lib/guide/lines";
 import { guide } from "@/lib/guide/store";
 import Loader from "@/components/ui/Loader";
+import Dropdown from "@/components/ui/Dropdown";
 import "@/components/duel/duel-field.css";
 import "@/components/duel/duel-launcher.css";
 
@@ -138,7 +139,7 @@ function DuelPageContent() {
                         <p>{mine ? "Waiting for your rival to accept…" : `A duel on ${duel.setName}. Pick your deck:`}</p>
                         {!mine && (legal.length ? (
                             <label className="dl-deck"><span>Your deck</span>
-                                <select value={chosen} onChange={(e) => setDeckId(e.target.value)}>{legal.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.mainDeck.length})</option>)}</select>
+                                <Dropdown label="Your deck" value={chosen} onChange={setDeckId} options={legal.map((d) => ({ value: d.id, label: d.name, hint: `${d.mainDeck.length} cards` }))} />
                             </label>
                         ) : <p className="dl-note">Build a deck of 40 to 60 cards first.</p>)}
                         <div className="dl-row">

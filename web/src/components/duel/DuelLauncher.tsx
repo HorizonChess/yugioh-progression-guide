@@ -13,6 +13,7 @@ import Medallion from "@/components/ui/Medallion";
 import { useAuth } from "@/context/AuthContext";
 import type { Member } from "@/lib/repo/types";
 import { asset } from "@/lib/utils";
+import Dropdown from "@/components/ui/Dropdown";
 import "./duel-launcher.css";
 
 /** The versus plate's rendered art (tools/blender/render_versus.py), handed to the stylesheet as custom properties. */
@@ -93,9 +94,7 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, decks, s
     const choosing = !!open && (!challenge || !!theirs);
     const yourDeck = choosing ? (
         legal.length ? (
-            <select aria-label="Your deck" value={deckId} onChange={(e) => setDeckId(e.target.value)}>
-                {legal.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.mainDeck.length})</option>)}
-            </select>
+            <Dropdown label="Your deck" value={deckId} onChange={setDeckId} options={legal.map((d) => ({ value: d.id, label: d.name, hint: `${d.mainDeck.length} cards` }))} />
         ) : <span>No deck yet</span>
     ) : <span>{brought ?? "Your deck"}</span>;
     // The match's games as sockets: yours fill gold from the left, the rival's red from the right.

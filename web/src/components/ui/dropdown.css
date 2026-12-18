@@ -1,0 +1,34 @@
+/* The app's dropdown (Dropdown.tsx). The field is dressed by where it stands; these are its bones. */
+.dd { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dd:disabled { cursor: default; opacity: 0.55; }
+.dd__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd__value small { font-size: 0.85em; opacity: 0.65; }
+.dd__chev { flex: none; width: 0.5em; height: 0.5em; margin: -0.2em 0.15em 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: 0.75; transition: transform 0.18s; }
+.dd.is-open .dd__chev { transform: translateY(0.25em) rotate(-135deg); }
+.dd:focus-visible { outline: 2px solid #ffe08a; outline-offset: 1px; }
+
+/* The list: dark lacquer with a gold rim, the same wherever it opens. Over everything (a close-up, Yugi). */
+.dd-list {
+  position: fixed; z-index: 4000; max-width: min(440px, 100vw - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border-radius: 9px;
+  background: linear-gradient(#1c140c, #100b07); color: #f1e7cc; font: 600 14px/1.25 var(--font-main);
+  box-shadow: inset 0 0 0 1px rgba(224, 181, 79, 0.65), inset 0 0 0 2px rgba(0, 0, 0, 0.5), 0 14px 34px rgba(0, 0, 0, 0.7);
+  scrollbar-width: thin; scrollbar-color: rgba(224, 181, 79, 0.5) transparent;
+  animation: dd-in 0.13s ease-out;
+}
+@keyframes dd-in { from { opacity: 0; transform: translateY(-4px); } }
+.dd-list__group { padding: 9px 10px 4px; font: 800 10.5px/1 var(--font-display); letter-spacing: 0.2em; text-transform: uppercase; color: #c9a44c; }
+.dd-list > div:not(:first-child) > .dd-list__group { margin-top: 4px; border-top: 1px solid rgba(224, 181, 79, 0.22); padding-top: 11px; }
+.dd-opt { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 10px 5px 6px; border-radius: 6px; cursor: pointer; user-select: none; }
+.dd-opt.is-at { background: rgba(224, 181, 79, 0.16); box-shadow: inset 0 0 0 1px rgba(224, 181, 79, 0.35); }
+.dd-opt.is-on { color: #ffe08a; }
+.dd-opt.is-off { cursor: default; color: #8c8069; }
+/* A tick on the one chosen; a small lock on one that can't be picked yet. */
+.dd-opt__mark { flex: none; width: 14px; height: 14px; position: relative; }
+.dd-opt.is-on .dd-opt__mark::after { content: ""; position: absolute; left: 4px; top: 0; width: 5px; height: 10px; border: solid #ffe08a; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.dd-opt.is-off .dd-opt__mark::before { content: ""; position: absolute; left: 2px; bottom: 1px; width: 10px; height: 7px; border-radius: 2px; background: currentColor; }
+.dd-opt.is-off .dd-opt__mark::after { content: ""; position: absolute; left: 4px; top: 0; width: 6px; height: 8px; border: 1.5px solid currentColor; border-bottom: 0; border-radius: 4px 4px 0 0; }
+.dd-opt__label { flex: 1 0 auto; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-opt__hint { flex: none; margin-left: 12px; font-size: 12px; color: #a99d80; }
+.dd-opt.is-off .dd-opt__hint { color: #8c8069; font-style: italic; }
+@media (pointer: coarse) { .dd-opt { min-height: 44px; font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .dd-list { animation: none; } .dd__chev { transition: none; } }

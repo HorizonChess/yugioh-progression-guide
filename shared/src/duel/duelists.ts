@@ -222,3 +222,23 @@ export function duelistDeck(duelist: Duelist, era?: string): { era: DuelistEra; 
     if (!deck) throw new Error(`No deck built for ${duelist.id}:${id}: run api/scripts/build-duelists.ts`);
     return { era: chosen, id, competitive, source: competitive ? chosen.competitive! : chosen.source, deck };
 }
+
+/**
+ * Decks a player may borrow in the Bots Arena, in place of one of their own: a duelist's deck from
+ * the anime, named `id:era` (`kaiba:dk`). Two are there from the start; any other is won by
+ * beating that duelist while they play it (a practice match won against `joey:bc` lends `joey:bc`).
+ */
+export const STARTER_DECKS: readonly string[] = ['yami_yugi:dk', 'kaiba:dk'];
+export const borrowKey = (id: string, era: string) => `${id}:${era}`;
+/** Every deck on the roster as `id:era`, weakest duelist first, an era's competitive build after it. */
+export const BORROWABLE: readonly string[] = DUELISTS.flatMap((d) => d.eras.flatMap((e) => [borrowKey(d.id, e.id), ...(e.competitive ? [borrowKey(d.id, `${e.id}+`)] : [])]));
+/** The deck `key` names, if it's one on the roster. */
+export function borrowedDeck(key: string): { duelist: Duelist; era: string; deck: DuelistDeck; label: string } | undefined {
+    const [id = '', era = ''] = key.split(':');
+    const duelist = duelistById(id);
+    if (!duelist || !era || !duelistHasEra(duelist, era)) return undefined;
+    const found = duelistDeck(duelist, era);
+    return { duelist, era, deck: found.deck, label: `${found.era.label}${found.competitive ? ' (competitive)' : ''}` };
+}
+/** The decks a player may borrow: the starters first, then those won (`beaten`: `id:era` of each practice match won), weakest duelist first. */
+export const borrowable = (beaten: readonly string[]): string[] => [...STARTER_DECKS, ...BORROWABLE.filter((k) => !STARTER_DECKS.includes(k) && beaten.includes(k))];

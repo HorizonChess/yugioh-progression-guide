@@ -1,4 +1,5 @@
 import type { BotLevel, DeviceAnswers, DuelAnswer, DuelMatchView, DuelModeId, DuelOnDevice, DuelPregameView, DuelServerMessage, DuelState, PregameAction } from "@ygo/shared";
+import { borrowKey, duelistById } from "@ygo/shared";
 import { API_BASE } from "@/lib/auth-client";
 import { apiRequest } from "@/lib/repo/remote";
 
@@ -43,8 +44,9 @@ export type BotChoice = { level: BotLevel } | { duelist: { id: string; era?: str
 export type MatchGames = 1 | 3;
 const botBody = (against: string, bot?: BotChoice, games?: MatchGames) => (against === "bot" ? { ...bot, ...(games ? { games } : {}) } : {});
 
-export const startDuel = async (seriesId: string, deckId: string, against: PracticeOpponent | "rival", bot?: BotChoice, games?: MatchGames) =>
-    (await apiRequest<{ duel: DuelSummary }>("POST", `/api/series/${seriesId}/duels`, { deckId, against, ...botBody(against, bot, games) })).duel;
+/** `deck`: a saved deck's id, or (practice only) a duelist's deck to borrow, as `id:era`. */
+export const startDuel = async (seriesId: string, deck: string | { borrow: string }, against: PracticeOpponent | "rival", bot?: BotChoice, games?: MatchGames) =>
+    (await apiRequest<{ duel: DuelSummary }>("POST", `/api/series/${seriesId}/duels`, { ...(typeof deck === "string" ? { deckId: deck } : deck), against, ...botBody(against, bot, games) })).duel;
 
 const TOKENS_KEY = "guestDuelTokens";
 const TOKEN_MS = 24 * 60 * 60_000;
@@ -81,15 +83,21 @@ export async function startGuestDuel(deck: { main: number[]; extra: number[]; si
 
 /** Practice matches won, lost and drawn against each bot: by a duelist's id, or `bot` for the practice bot. */
 export type BotRecord = Record<string, { won: number; lost: number; drawn: number }>;
-export const practiceRecord = async () => (await apiRequest<{ record: BotRecord }>("GET", "/api/duels/practice/record")).record;
+/** The record, and the decks won with it: `id:era` of each duelist beaten, in the deck they played (it's lent to the winner). */
+export type PracticeStanding = { record: BotRecord; beaten: string[] };
+export const practiceStanding = async (): Promise<PracticeStanding> => {
+    const { record, beaten } = await apiRequest<{ record: BotRecord; beaten?: string[] }>("GET", "/api/duels/practice/record");
+    return { record, beaten: beaten ?? [] };
+};
 
 const GUEST_RECORD_KEY = "ygo-bot-record";
 /**
  * A guest's record against the bots, kept in this browser: their last practice match (followed to
- * its last game) is counted once it's over, the first time it's looked at here.
+ * its last game) is counted once it's over, the first time it's looked at here. With it, the decks
+ * won (a record from before decks were lent says only who was beaten: their first deck it is).
  */
-export async function guestPracticeRecord(): Promise<BotRecord> {
-    let kept: { record: BotRecord; counted: string[] } = { record: {}, counted: [] };
+export async function guestPracticeStanding(): Promise<PracticeStanding> {
+    let kept: { record: BotRecord; counted: string[]; beaten?: string[] } = { record: {}, counted: [] };
     try {
         kept = { ...kept, ...(JSON.parse(localStorage.getItem(GUEST_RECORD_KEY) ?? "{}") as Partial<typeof kept>) };
     } catch {
@@ -103,16 +111,24 @@ export async function guestPracticeRecord(): Promise<BotRecord> {
     }
     const m = duel?.match;
     if (duel && m?.over && m.winner !== undefined && !kept.counted.includes(duel.id)) {
-        const key = duel.players.find((p) => p.bot)?.duelist ?? "bot";
+        const foe = duel.players.find((p) => p.bot);
+        const key = foe?.duelist ?? "bot";
         const r = (kept.record[key] ??= { won: 0, lost: 0, drawn: 0 });
+        kept.beaten ??= firstDecksOf(kept.record);
         if (m.winner === null) r.drawn++;
         else if (duel.players[m.winner]?.bot) r.lost++;
-        else r.won++;
+        else {
+            r.won++;
+            if (foe?.duelist && foe.era) kept.beaten = [...new Set([...kept.beaten, borrowKey(foe.duelist, foe.era)])];
+        }
         kept.counted = [...kept.counted, duel.id].slice(-50);
         localStorage.setItem(GUEST_RECORD_KEY, JSON.stringify(kept));
     }
-    return kept.record;
+    return { record: kept.record, beaten: kept.beaten ?? firstDecksOf(kept.record) };
 }
+/** The first deck of every duelist the record shows a win against. */
+const firstDecksOf = (record: BotRecord) =>
+    Object.entries(record).flatMap(([id, r]) => { const d = duelistById(id); return r.won && d ? [borrowKey(d.id, d.eras[0]!.id)] : []; });
 
 export const openDuels = async (seriesId: string) => (await apiRequest<{ duels: DuelSummary[] }>("GET", `/api/series/${seriesId}/duels/open`)).duels;
 

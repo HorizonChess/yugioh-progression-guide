@@ -68,11 +68,11 @@
 .db-ctrls .db-btn { min-height: 34px; padding: 0 4px; font-size: 13px; letter-spacing: 0.03em; white-space: nowrap; }
 /* the search: parchment fields, a pager, your cards */
 .db-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 10px; align-items: center; padding: 12px 14px; font: 700 13px/1 var(--font-main); letter-spacing: 0.06em; color: #c7b99a; border-bottom: 1px solid rgba(224, 181, 79, 0.2); }
-.db-fields input, .db-fields select {
+.db-fields input, .db-fields select, .db-fields .dd {
   min-width: 0; height: 30px; padding: 0 8px; border: 0; outline: 0; border-radius: 6px; color: #2a1c05; font: 600 14px var(--font-main);
   background: linear-gradient(#f5e7bf, #e2cc93); box-shadow: inset 0 1px 2px rgba(90, 60, 10, 0.4);
 }
-.db-fields input:focus, .db-fields select:focus { box-shadow: inset 0 1px 2px rgba(90, 60, 10, 0.4), 0 0 0 2px #ffe08a; }
+.db-fields input:focus, .db-fields select:focus, .db-fields .dd:focus-visible, .db-fields .dd.is-open { box-shadow: inset 0 1px 2px rgba(90, 60, 10, 0.4), 0 0 0 2px #ffe08a; }
 .db-pair { display: flex; align-items: center; gap: 6px; }
 .db-pair input { width: 0; flex: 1; }
 .db-pair i { font-style: normal; color: #a99d80; }
@@ -158,7 +158,7 @@
 /* A refusal ("every copy is in") shows over the close-up too. */
 body:has(.closeup) .dp-toast { position: fixed; z-index: 320; }
 .dp-sheet .db-fields { padding: 4px 0 12px; border: 0; }
-.dp-sheet .db-fields input, .dp-sheet .db-fields select { height: 38px; font-size: 16px; }
+.dp-sheet .db-fields input, .dp-sheet .db-fields select, .dp-sheet .db-fields .dd { height: 38px; font-size: 16px; }
 .dp-sheet__done { width: 100%; min-height: 44px; }
 .dp-toast { position: absolute; left: 50%; bottom: 104px; z-index: 60; transform: translateX(-50%); max-width: 90%; padding: 10px 14px; border-radius: 8px; text-align: center; font: 600 13px var(--font-main); background: #15100a; box-shadow: 0 0 0 1px #b04f4f, 0 10px 20px rgba(0, 0, 0, 0.5); animation: ps-fade-in 0.2s ease-out both; }
 

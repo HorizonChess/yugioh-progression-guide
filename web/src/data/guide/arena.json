@@ -118,6 +118,10 @@
   },
   "tougher": ["That's {n} wins over {name}! I think you're ready for {next}.", "{n} wins against {name}! {next} would be a real test now."],
   "easier": ["{name} is tough! No shame in warming up against {next} first.", "Still stuck on {name}? A few duels with {next} could show what your deck is missing."],
-  "noDeck": "Nobody here will duel us without a deck! We need 40 to 60 cards. Let's build one first.",
+  "noDeck": "No deck of your own yet? Borrow mine from Duelist Kingdom, or Kaiba's! Building your own takes 40 to 60 cards.",
+  "lent": [
+    "And {name}'s deck is yours to borrow now! Pick it under Your deck and see how it feels from the other side.",
+    "You've earned {name}'s deck! Choose it under Your deck whenever you like. Beat others for theirs!"
+  ],
   "competitive": "Competitive? That's {name}'s theme the way real tournaments built it. Much sharper than the deck from the show!"
 }

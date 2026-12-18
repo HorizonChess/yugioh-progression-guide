@@ -1,6 +1,6 @@
 import arenaJson from "@/data/guide/arena.json";
 import { DUELISTS } from "@ygo/shared";
-import { competitiveLine, meetLine, noDeckLine, practiceLines, practiceResult, type ArenaRecord } from "@/lib/guide/arena";
+import { competitiveLine, lentLine, meetLine, newlyLent, noDeckLine, practiceLines, practiceResult, type ArenaRecord } from "@/lib/guide/arena";
 import { PRIORITY } from "@/lib/guide/lines";
 
 const ROSTER = DUELISTS.map((d) => ({ id: d.id, name: d.name.split(" ")[0]!, label: d.name }));
@@ -54,11 +54,22 @@ describe("Yugi in the Bots Arena", () => {
         expect(noDeckLine().go?.href).toBe("/deck-builder");
     });
 
+    it("says a deck was won, once, and not for those won before this browser knew", () => {
+        localStorage.removeItem("ygo-arena-decks-seen");
+        expect(newlyLent(["joey:dk"])).toEqual([]);
+        expect(newlyLent(["joey:dk", "mai:bc"])).toEqual(["mai:bc"]);
+        expect(newlyLent(["joey:dk", "mai:bc"])).toEqual([]);
+        const line = lentLine("Mai Valentine", "mai:bc");
+        expect(line.text).toContain("Mai Valentine's deck");
+        expect(line.key).toBe("arena:lent:mai:bc");
+    });
+
     it("keeps every line under 140 characters, with the longest names filled in", () => {
         const all = [
             ...Object.values(arenaJson.who).flatMap((w) => [...w.meet, ...("won" in w ? w.won : []), ...("lost" in w ? w.lost : [])]),
             ...[...arenaJson.tougher, ...arenaJson.easier].map((t) => t.replace("{name}", "Serenity").replace("{next}", "Serenity").replace("{n}", "12")),
             arenaJson.noDeck,
+            ...arenaJson.lent.map((t) => t.replace("{name}", "Maximillion Pegasus")),
             competitiveLine("Pegasus").text,
         ];
         for (const text of all) {

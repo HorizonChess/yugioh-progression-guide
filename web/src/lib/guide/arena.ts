@@ -31,7 +31,7 @@ export function competitiveLine(name: string): Line {
     return { key: "arena:competitive", text: fill(arenaJson.competitive, { name }), mood: "neutral", priority: PRIORITY.details };
 }
 
-/** No deck of a legal size yet: the way to the deck builder. */
+/** No deck of their own of a legal size yet: two can be borrowed, and there's the way to the deck builder. */
 export function noDeckLine(): Line {
     return { key: "arena:no-deck", text: arenaJson.noDeck, mood: "neutral", priority: PRIORITY.pull, go: { label: "Build a deck", href: "/deck-builder" } };
 }
@@ -58,6 +58,26 @@ export function practiceLines(who: string, won: boolean, record: ArenaRecord, ro
         lines.push({ key: `arena:${won ? "tougher" : "easier"}:${who}`, text, mood: "neutral", priority: PRIORITY.result, target: tileOf(next.label) });
     }
     return lines;
+}
+
+/** A duelist's deck just won (BotsArena: "Your deck"), after his word on the match. */
+export function lentLine(name: string, key: string, seed = 0): Line {
+    return { key: `arena:lent:${key}`, text: fill(pick(arenaJson.lent, seed), { name }), mood: "happy", priority: PRIORITY.result, target: ".op .dl-deck" };
+}
+
+const LENT_KEY = "ygo-arena-decks-seen";
+/**
+ * The decks won since the arena was last open (`beaten`: every deck won, as `id:era`). None on the
+ * first look: what was won before this browser knew of it is simply there.
+ */
+export function newlyLent(beaten: readonly string[]): string[] {
+    try {
+        const before = JSON.parse(localStorage.getItem(LENT_KEY) ?? "null") as string[] | null;
+        localStorage.setItem(LENT_KEY, JSON.stringify(beaten));
+        return before ? beaten.filter((k) => !before.includes(k)) : [];
+    } catch {
+        return [];
+    }
 }
 
 const SEEN_KEY = "ygo-arena-record-seen";

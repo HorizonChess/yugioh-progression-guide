@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import StonePanel from "@/components/ui/StonePanel";
 import ParchmentInput from "@/components/ui/ParchmentInput";
+import Dropdown from "@/components/ui/Dropdown";
 import { fetchAllSets, CardSet } from "@/lib/api";
 
 export interface FilterState {
@@ -137,6 +138,7 @@ export default function CollectionFilters({ onFilterChange, className = "", hide
                     <div className="flex flex-col gap-2">
                         <FilterGroup label="Set">
                             <FilterSelect
+                                label="Set"
                                 value={filters.set}
                                 onChange={(val) => handleChange('set', val)}
                                 options={["All", ...sets.map(s => s.set_name)]}
@@ -145,6 +147,7 @@ export default function CollectionFilters({ onFilterChange, className = "", hide
 
                         <FilterGroup label="Rarity">
                             <FilterSelect
+                                label="Rarity"
                                 value={filters.rarity}
                                 onChange={(val) => handleChange('rarity', val)}
                                 options={RARITIES}
@@ -153,6 +156,7 @@ export default function CollectionFilters({ onFilterChange, className = "", hide
 
                         <FilterGroup label="Card Category">
                             <FilterSelect
+                                label="Card Category"
                                 value={filters.category}
                                 onChange={(val) => handleChange('category', val)}
                                 options={CATEGORIES}
@@ -161,6 +165,7 @@ export default function CollectionFilters({ onFilterChange, className = "", hide
 
                         <FilterGroup label="Type">
                             <FilterSelect
+                                label="Type"
                                 value={filters.cardType}
                                 onChange={(val) => handleChange('cardType', val)}
                                 options={CARD_TYPES}
@@ -169,6 +174,7 @@ export default function CollectionFilters({ onFilterChange, className = "", hide
 
                         <FilterGroup label="Subtype">
                             <FilterSelect
+                                label="Subtype"
                                 value={filters.subtype}
                                 onChange={(val) => handleChange('subtype', val)}
                                 options={SUBTYPES}
@@ -178,6 +184,7 @@ export default function CollectionFilters({ onFilterChange, className = "", hide
 
                         <FilterGroup label="Attribute">
                             <FilterSelect
+                                label="Attribute"
                                 value={filters.attribute}
                                 onChange={(val) => handleChange('attribute', val)}
                                 options={ATTRIBUTES}
@@ -187,6 +194,7 @@ export default function CollectionFilters({ onFilterChange, className = "", hide
 
                         <FilterGroup label="Level / Rank / Link">
                             <FilterSelect
+                                label="Level / Rank / Link"
                                 value={filters.level}
                                 onChange={(val) => handleChange('level', val)}
                                 options={LEVELS}
@@ -196,6 +204,7 @@ export default function CollectionFilters({ onFilterChange, className = "", hide
 
                         <FilterGroup label="Pendulum Scale">
                             <FilterSelect
+                                label="Pendulum Scale"
                                 value={filters.scale}
                                 onChange={(val) => handleChange('scale', val)}
                                 options={SCALES}
@@ -247,18 +256,13 @@ export default function CollectionFilters({ onFilterChange, className = "", hide
                     {/* Sort */}
                     <div className="flex flex-col gap-1 mt-2 pt-2 border-t border-white/10">
                         <label className="text-xs font-bold text-primary uppercase drop-shadow-sm">Sort By</label>
-                        <select
+                        <Dropdown
+                            label="Sort by"
                             value={filters.sort}
-                            onChange={(e) => {
-                                const option = SORT_OPTIONS.find((o) => o.value === e.target.value);
-                                if (option) setFilters((prev) => ({ ...prev, sort: option.value }));
-                            }}
-                            className="parchment-bg border-2 border-wood-border rounded-xl px-4 py-2 text-ink font-bold font-serif focus:outline-none focus:border-primary shadow-inner transition-all opacity-90 focus:opacity-100 appearance-none cursor-pointer w-full"
-                        >
-                            {SORT_OPTIONS.map(option => (
-                                <option key={option.value} value={option.value}>{option.label}</option>
-                            ))}
-                        </select>
+                            onChange={(sort) => setFilters((prev) => ({ ...prev, sort }))}
+                            options={SORT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                            className="parchment-bg border-2 border-wood-border rounded-xl px-4 py-2 text-ink font-bold font-serif focus:border-primary shadow-inner transition-all opacity-90 focus:opacity-100 w-full"
+                        />
                     </div>
 
                 </div>
@@ -293,27 +297,22 @@ function FilterGroup({ label, children }: { label: string, children: React.React
     );
 }
 
-function FilterSelect({ value, onChange, options, disabled = false }: {
+function FilterSelect({ value, onChange, options, label, disabled = false }: {
+    /** What it filters by, for screen readers. */
+    label: string,
     value: string,
     onChange: (val: string) => void,
     options: string[],
     disabled?: boolean
 }) {
     return (
-        <div className={`relative ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
-            <select
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                disabled={disabled}
-                className="parchment-bg border-2 border-wood-border rounded-xl px-3 py-1.5 pr-8 text-ink font-bold font-serif focus:outline-none focus:border-primary shadow-inner transition-all opacity-90 focus:opacity-100 appearance-none cursor-pointer w-full text-xs truncate"
-            >
-                {options.map(opt => (
-                    <option key={opt} value={opt}>{opt}</option>
-                ))}
-            </select>
-            <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-ink">
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
-            </div>
-        </div>
+        <Dropdown
+            label={label}
+            value={value}
+            onChange={onChange}
+            disabled={disabled}
+            options={options.map((o) => ({ value: o, label: o }))}
+            className="parchment-bg border-2 border-wood-border rounded-xl px-3 py-1.5 text-ink font-bold font-serif focus:border-primary shadow-inner transition-all opacity-90 focus:opacity-100 w-full text-xs"
+        />
     );
 }

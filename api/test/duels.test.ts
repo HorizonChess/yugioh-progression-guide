@@ -758,6 +758,48 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         expect((await kaiba.call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'rival' })).statusCode).toBe(201);
     });
 
+    it("lends a duelist's deck for practice: two from the start, the others once you've beaten them with it", async () => {
+        const yugi = await player('Yugi');
+        const id = (await yugi.call('POST', '/api/series', { name: 'Solo', mode: 'solo', startSetIndex: 0, packsPerSet: 12 })).json().series.id;
+        const start = (payload: object) => yugi.call('POST', `/api/series/${id}/duels`, { against: 'bot', ...payload });
+        // One deck, saved or borrowed; a deck on the roster; and never against the rival.
+        expect((await start({})).statusCode).toBe(400);
+        expect((await start({ deckId: 'main', borrow: 'kaiba:dk' })).statusCode).toBe(400);
+        expect((await start({ borrow: 'jaden:gx' })).statusCode).toBe(400);
+        expect((await start({ borrow: 'kaiba:dk', against: 'rival' })).statusCode).toBe(400);
+        // Joey's isn't won yet.
+        expect((await start({ borrow: 'joey:bc' })).statusCode).toBe(404);
+        expect((await yugi.call('GET', '/api/duels/practice/record')).json().beaten).toEqual([]);
+
+        // Kaiba's Duelist Kingdom deck is there from the start, with no saved deck at all.
+        const started = await start({ borrow: 'kaiba:dk' });
+        expect(started.statusCode).toBe(201);
+        const stored = await app.db.collection('duels').findOne({ _id: new ObjectId(started.json().duel.id) });
+        const seat = (stored!.players as { bot: boolean }[]).findIndex((p) => !p.bot);
+        const kaiba = duelistDeck(duelistById('kaiba')!, 'dk').deck;
+        expect(stored!.players[seat]).toMatchObject({ deckId: 'borrowed:kaiba:dk' });
+        expect(stored!.match.registered[seat]).toEqual({ main: kaiba.main, extra: kaiba.extra, side: kaiba.side ?? [] });
+        // (The practice bot plays a copy of it.)
+        expect(stored!.match.registered[1 - seat]).toMatchObject({ main: kaiba.main });
+        expect((await yugi.call('POST', `/api/duels/${started.json().duel.id}/concede?match=1`)).statusCode).toBe(204);
+        // Giving up against the bot is no win: nothing is lent for it.
+        expect((await yugi.call('GET', '/api/duels/practice/record')).json().beaten).toEqual([]);
+
+        // A practice match won against Joey in his Battle City deck lends that deck, and only that one.
+        const me = stored!.challengerId;
+        await app.db.collection('duels').insertOne({
+            kind: 'practice', status: 'finished', challengerId: me, seriesId: stored!.seriesId, players: [{ userId: me, name: 'Yugi', deckId: 'main', bot: false }, { userId: null, name: 'Joey Wheeler', deckId: null, bot: true, duelist: 'joey', era: 'bc' }],
+            match: { game: 2, games: 3, wins: [2, 0], over: true, winner: 0 }, answers: [], winner: 0, createdAt: new Date(), updatedAt: new Date(),
+        });
+        expect((await yugi.call('GET', '/api/duels/practice/record')).json()).toMatchObject({ record: { joey: { won: 1, lost: 0, drawn: 0 } }, beaten: ['joey:bc'] });
+        expect((await start({ borrow: 'joey:dk' })).statusCode).toBe(404);
+        const second = await start({ borrow: 'joey:bc', duelist: { id: 'kaiba', era: 'dk' } });
+        expect(second.statusCode).toBe(201);
+        const joey = duelistDeck(duelistById('joey')!, 'bc').deck;
+        const again = await app.db.collection('duels').findOne({ _id: new ObjectId(second.json().duel.id) });
+        expect(again!.match.registered[(again!.players as { bot: boolean }[]).findIndex((p) => !p.bot)]).toEqual({ main: joey.main, extra: joey.extra, side: joey.side });
+    });
+
     it("can't call a match against the bot off: there's no one to ask (giving up ends practice)", async () => {
         const { duel, token } = (await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [] }, setName: TIMELINE[0], against: 'bot' } })).json();
         const mine = { 'x-duel-token': token };

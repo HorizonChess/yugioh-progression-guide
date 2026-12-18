@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { PACKS_PER_SET_OPTIONS } from "@ygo/shared";
+import Dropdown from "@/components/ui/Dropdown";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
 import { fetchAllSets, type CardSet } from "@/lib/api";
 import { inviteLink, inviteRival } from "@/lib/duo-client";
@@ -117,13 +118,10 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
                 <Choice on={skipAhead} onPick={() => setSkipAhead(true)} title="Skip ahead" note="Start at a later set" />
             </div>
             {skipAhead && (
-                <select aria-label="Starting set" value={startSetIndex} onChange={(e) => setStartSetIndex(Number(e.target.value))} className="slots__field setup__sets">
-                    {sets.map((set, idx) => (
-                        <option key={`${set.set_code}-${idx}`} value={idx}>
-                            {idx + 1}. {set.set_name} ({set.tcg_date})
-                        </option>
-                    ))}
-                </select>
+                <Dropdown
+                    label="Starting set" value={startSetIndex} onChange={setStartSetIndex} className="slots__field setup__sets"
+                    options={sets.map((set, idx) => ({ value: idx, label: `${idx + 1}. ${set.set_name}`, ...(set.tcg_date ? { hint: set.tcg_date.slice(0, 4) } : {}) }))}
+                />
             )}
 
             <span className="slots__label" id="setup-packs">Packs you open each set</span>

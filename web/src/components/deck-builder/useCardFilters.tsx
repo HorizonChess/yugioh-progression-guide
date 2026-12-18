@@ -3,12 +3,15 @@
 import { eraText } from "@/lib/card-era";
 import { useMemo, useState } from "react";
 import { Card } from "@/lib/api";
+import Dropdown from "@/components/ui/Dropdown";
 
 /**
  * The deck builder's card search: every filter the search panel has (name, text,
  * card kind, monster type, attribute, level, ATK and DEF ranges, order), as one
  * hook, so the desktop panel and the phone drawer filter the same way.
  */
+const ORDERS = [{ value: "name_asc", label: "Name (A–Z)" }, { value: "name_desc", label: "Name (Z–A)" }, { value: "atk_desc", label: "ATK (High)" }, { value: "def_desc", label: "DEF (High)" }, { value: "level_desc", label: "Level (High)" }, { value: "newest", label: "Newest" }];
+
 export function useCardFilters(cards: Card[]) {
     const [name, setName] = useState("");
     const [desc, setDesc] = useState("");
@@ -98,23 +101,16 @@ export function CardFilterFields({ f, withName = true }: { f: CardFilters; withN
             {withName && (<><span>Name</span><input value={f.name} onChange={(e) => f.setName(e.target.value)} aria-label="Name" /></>)}
             <span>Text</span><input value={f.desc} onChange={(e) => f.setDesc(e.target.value)} aria-label="Card text" />
             <span>Card</span>
-            <select value={f.cardType} onChange={(e) => f.setCardType(e.target.value)} aria-label="Card kind">{CARD_KINDS.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+            <Dropdown label="Card kind" value={f.cardType} onChange={f.setCardType} options={CARD_KINDS.map((c) => ({ value: c, label: c }))} />
             <span>Type</span>
-            <select value={f.monsterType} onChange={(e) => f.setMonsterType(e.target.value)} aria-label="Monster type">{TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</select>
+            <Dropdown label="Monster type" value={f.monsterType} onChange={f.setMonsterType} options={TYPES.map((t) => ({ value: t, label: t }))} />
             <span>Attrib</span>
-            <select value={f.attribute} onChange={(e) => f.setAttribute(e.target.value)} aria-label="Attribute">{ATTRIBUTES.map((a) => <option key={a} value={a}>{a}</option>)}</select>
+            <Dropdown label="Attribute" value={f.attribute} onChange={f.setAttribute} options={ATTRIBUTES.map((a) => ({ value: a, label: a }))} />
             {range("Level", f.levelMin, f.setLevelMin, f.levelMax, f.setLevelMax)}
             {range("ATK", f.atkMin, f.setAtkMin, f.atkMax, f.setAtkMax)}
             {range("DEF", f.defMin, f.setDefMin, f.defMax, f.setDefMax)}
             <span>Order</span>
-            <select value={f.sortOrder} onChange={(e) => f.setSortOrder(e.target.value)} aria-label="Order">
-                <option value="name_asc">Name (A–Z)</option>
-                <option value="name_desc">Name (Z–A)</option>
-                <option value="atk_desc">ATK (High)</option>
-                <option value="def_desc">DEF (High)</option>
-                <option value="level_desc">Level (High)</option>
-                <option value="newest">Newest</option>
-            </select>
+            <Dropdown label="Order" value={f.sortOrder} onChange={f.setSortOrder} options={ORDERS} />
         </div>
     );
 }
