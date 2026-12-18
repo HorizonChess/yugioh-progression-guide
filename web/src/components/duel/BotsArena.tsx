@@ -15,6 +15,7 @@ import { competitiveLine, lentLine, meetLine, newlyLent, noDeckLine, practiceLin
 import { guide, seed } from "@/lib/guide/store";
 import { useWelcome } from "@/lib/guide/welcome";
 import Dropdown, { type DropdownOption } from "@/components/ui/Dropdown";
+import { faceStyle, sprite } from "./duelist-face";
 import { BotGlyph, HandGlyph } from "./DuelGlyphs";
 import "./duel-launcher.css";
 import "./bots-arena.css";
@@ -62,12 +63,6 @@ const GROUPS: { level: BotLevel; title: string }[] = [
     { level: "normal", title: "Intermediate" },
     { level: "hard", title: "Advanced" },
 ];
-/** Where a sprite's face is across (most are centred), and down (most near the top; little Yugi's hair stands tall). */
-const FACE_X: Record<string, string> = { mai: "58%" };
-const FACE_Y: Record<string, string> = { yugi: "6%" };
-const faceStyle = (d: Duelist) => ({ backgroundImage: `url('${sprite(d)}')`, backgroundPositionX: FACE_X[d.id] ?? "50%", ...(FACE_Y[d.id] ? { backgroundPositionY: FACE_Y[d.id] } : {}) });
-
-const sprite = (d: Duelist) => asset(`/sprites/${d.sprite}.webp`);
 const firstName = (d: Duelist) => (d.id === "pegasus" ? "Pegasus" : d.name.split(" ")[0]!);
 /** Their face, as on their tablet in the roster. */
 const faceOf = (o: Opponent, d: Duelist | undefined) =>

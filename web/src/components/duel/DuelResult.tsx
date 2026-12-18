@@ -1,0 +1,76 @@
+import type { CSSProperties } from "react";
+import { STARTER_DECKS, borrowedDeck, type DuelState } from "@ygo/shared";
+import { alreadyLent } from "@/lib/guide/arena";
+import { faceStyle } from "./duelist-face";
+
+/** The motes of gold that rise behind a win: where across, how big, how long the climb, when it starts, how far it sways. */
+const MOTES = Array.from({ length: 18 }, (_, i) => {
+    const r = (n: number) => ((i * 7919 + n * 104729) % 1000) / 1000;
+    return { "--x": `${4 + r(1) * 92}%`, "--s": `${3 + r(2) * 5}px`, "--t": `${6 + r(3) * 7}s`, "--d": `${0.6 + r(4) * 7}s`, "--sway": `${-40 + r(5) * 80}px` } as CSSProperties;
+});
+
+/**
+ * The end of a game: who won and why, the match's score, and the way on. It arrives in steps, not
+ * all at once: the field darkens under the word, a rule draws out, then the rest unfolds line by
+ * line (duel-field.css, `.df-result`). Winning a match against a duelist of the Bots Arena for the
+ * first time also shows the deck it lends (`prize`).
+ */
+export default function DuelResult({ result, match, rival, prize, onLeave, onNext }: {
+    result: NonNullable<DuelState["result"]>;
+    /** The match this game is part of (a single game against the bot is a match of one). */
+    match: DuelState["match"];
+    rival: { name: string; bot: boolean };
+    /** The deck won by winning the match (the duelist's own, as `id:era`). */
+    prize?: string;
+    onLeave: (result: "win" | "loss" | "draw" | null) => void;
+    onNext?: (duelId: string) => void;
+}) {
+    // (A single game against the bot is a match of one: it reads as a plain duel.)
+    const m = result.calledOff || match?.games === 1 ? undefined : match;
+    // A game of a match that isn't decided yet: on to the next. Otherwise it's over, and the match's winner counts.
+    const going = m && !m.over && m.next;
+    const winner = m?.over ? (m.winner ?? null) : result.winner;
+    const title = result.calledOff ? "Duel called off"
+        : going ? (result.winner === "me" ? `You win game ${m.game}!` : result.winner === "opp" ? `${rival.name} wins game ${m.game}` : `Game ${m.game} is a draw`)
+        : m ? (winner === "me" ? "You win the match!" : winner === "opp" ? `${rival.name} wins the match` : "The match is a draw")
+        : winner === "me" ? "You win!" : winner === "opp" ? `${rival.name} wins` : "A draw";
+    const booked = !rival.bot && (result.calledOff ? "Nothing was recorded. You can challenge each other again."
+        : going ? "Best of 3: the series is booked when the match is decided."
+        : winner === null ? "A draw: nothing is booked on your series." : "The result is booked on your series.");
+    // The deck this win lends, if the arena didn't know it as won already.
+    const won = !going && !result.calledOff && winner === "me" && prize && !STARTER_DECKS.includes(prize) && !alreadyLent(prize) ? borrowedDeck(prize) : undefined;
+    const tone = result.calledOff ? "quiet" : (going ? result.winner : winner) ?? "draw";
+    return (
+        <div className={`df-result df-result--${tone}`}>
+            {tone === "me" && (
+                <div className="df-result__light" aria-hidden="true">
+                    <i className="df-result__bloom" />
+                    <i className="df-result__flare" />
+                    {MOTES.map((m, i) => <i key={i} className="df-result__mote" style={m} />)}
+                </div>
+            )}
+            <div className="df-result__stack">
+                <h2 className="df-result__title">{title}</h2>
+                <i className="df-result__rule" aria-hidden="true" />
+                <div className="df-result__more">
+                    <div className={`df-result__card df-result__card--${result.winner ?? "draw"}`}>
+                        <p>{result.reason}</p>
+                        {m && <p className="df-result__score" aria-label={`You ${m.score[0]}, ${rival.name} ${m.score[1]}`}><span>You</span><b>{m.score[0]}</b><i>–</i><b>{m.score[1]}</b><span>{rival.name}</span></p>}
+                        {booked && <p className="df-result__note">{booked}</p>}
+                        {won && (
+                            <div className="df-result__prize" role="status">
+                                <span className="df-result__face" style={faceStyle(won.duelist)} />
+                                <span><small>Deck unlocked</small><b>{won.duelist.name} · {won.label}</b><em>Pick it under Your deck in the Bots Arena.</em></span>
+                            </div>
+                        )}
+                        {going ? <button type="button" className="df-opt" onClick={() => onNext?.(m.next!)}>To game {m.game + 1}: side decking</button> : (
+                            <button type="button" className="df-opt" onClick={() => onLeave(result.calledOff || winner === null ? null : winner === "me" ? "win" : "loss")}>
+                                {rival.bot || result.calledOff || winner === null ? "Back to the board" : winner === "me" ? "To your reward" : "To your pity packs"}
+                            </button>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}

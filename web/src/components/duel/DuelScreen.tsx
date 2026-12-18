@@ -3,6 +3,7 @@
 import { isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { clearDuelPushes } from "@/lib/push-client";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
+import DuelResult from "./DuelResult";
 import { loneMust, zoneKey, type ActionVerb, type DuelCardView, type DuelEvent, type DuelPrompt, type DuelView, type Phase, type PlaceZone, type PromptCard, type Side, type Zone } from "@ygo/shared";
 import { CardCloseUp, CardPlate } from "@/components/card/CardPlate";
 import { printedIn, type StageCard } from "@/components/packs/stage/plate";
@@ -106,8 +107,10 @@ const PLACES: ReadonlySet<ActionVerb> = new Set(["summon", "special", "set", "se
  */
 const STEADY = { onUpdate: () => {} };
 
-export default function DuelScreen({ duelId, local, onLeave, onNext }: {
+export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
     duelId: string;
+    /** The deck won by winning this match (Bots Arena: the duelist's own, as `id:era`), told on the result if it's new. */
+    prize?: string;
     /** A practice game against the bot, played on this device. */
     local?: LocalGame;
     /** Leaving once it's all over, with how it went (null: nothing was recorded). */
@@ -803,38 +806,7 @@ export default function DuelScreen({ duelId, local, onLeave, onNext }: {
                     </>}
                 </div>
             )}
-            {result && (
-                <motion.div className="df-result" {...STEADY} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                    <div className={`df-result__card df-result__card--${result.winner ?? "draw"}`}>
-                        {(() => {
-                            // (A single game against the bot is a match of one: it reads as a plain duel.)
-                            const m = result.calledOff || state.match?.games === 1 ? undefined : state.match;
-                            const rival = view.opp.name;
-                            // A game of a match that isn't decided yet: on to the next. Otherwise it's over, and the match's winner counts.
-                            const going = m && !m.over && m.next;
-                            const winner = m?.over ? (m.winner ?? null) : result.winner;
-                            const title = result.calledOff ? "Duel called off"
-                                : going ? (result.winner === "me" ? `You win game ${m.game}!` : result.winner === "opp" ? `${rival} wins game ${m.game}` : `Game ${m.game} is a draw`)
-                                : m ? (winner === "me" ? "You win the match!" : winner === "opp" ? `${rival} wins the match` : "The match is a draw")
-                                : winner === "me" ? "You win!" : winner === "opp" ? `${rival} wins` : "A draw";
-                            const booked = !state.rival.bot && (result.calledOff ? "Nothing was recorded. You can challenge each other again."
-                                : going ? "Best of 3: the series is booked when the match is decided."
-                                : winner === null ? "A draw: nothing is booked on your series." : "The result is booked on your series.");
-                            return <>
-                                <h2>{title}</h2>
-                                <p>{result.reason}</p>
-                                {m && <p className="df-result__score" aria-label={`You ${m.score[0]}, ${rival} ${m.score[1]}`}><span>You</span><b>{m.score[0]}</b><i>–</i><b>{m.score[1]}</b><span>{rival}</span></p>}
-                                {booked && <p className="df-result__note">{booked}</p>}
-                                {going ? <button type="button" className="df-opt" onClick={() => onNext?.(m.next!)}>To game {m.game + 1}: side decking</button> : (
-                                    <button type="button" className="df-opt" onClick={() => onLeave(result.calledOff || winner === null ? null : winner === "me" ? "win" : "loss")}>
-                                        {state.rival.bot || result.calledOff || winner === null ? "Back to the board" : winner === "me" ? "To your reward" : "To your pity packs"}
-                                    </button>
-                                )}
-                            </>;
-                        })()}
-                    </div>
-                </motion.div>
-            )}
+            {result && <DuelResult result={result} match={state.match} rival={{ name: view.opp.name, bot: state.rival.bot }} prize={prize} onLeave={onLeave} onNext={onNext} />}
         </>
     );
 

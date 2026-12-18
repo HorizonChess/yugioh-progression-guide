@@ -1,0 +1,42 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import DuelResult from "@/components/duel/DuelResult";
+
+const tea = { name: "Téa Gardner", bot: true };
+const won = { winner: "me" as const, reason: "Téa Gardner's Life Points reached 0." };
+const match = (over: boolean, winner: "me" | "opp" | null, score: [number, number]) => ({ games: 3 as const, game: 2, score, over, ...(over ? { winner } : { next: "next-duel" }) }) as never;
+
+describe("DuelResult", () => {
+    beforeEach(() => localStorage.clear());
+
+    it("tells of the deck a win over a duelist lends, and leads back", () => {
+        const onLeave = jest.fn();
+        render(<DuelResult result={won} match={undefined} rival={tea} prize="tea:bc" onLeave={onLeave} />);
+        expect(screen.getByRole("heading")).toHaveTextContent("You win!");
+        expect(screen.getByRole("status")).toHaveTextContent("Deck unlocked");
+        expect(screen.getByRole("status")).toHaveTextContent("Téa Gardner · Battle City");
+        fireEvent.click(screen.getByRole("button", { name: "Back to the board" }));
+        expect(onLeave).toHaveBeenCalledWith("win");
+    });
+
+    it("says nothing of a deck already won, a starter, a loss, or a game that doesn't decide the match", () => {
+        localStorage.setItem("ygo-arena-decks-seen", JSON.stringify(["tea:bc"]));
+        const { rerender } = render(<DuelResult result={won} match={undefined} rival={tea} prize="tea:bc" onLeave={() => {}} />);
+        expect(screen.queryByRole("status")).toBeNull();
+        localStorage.clear();
+        rerender(<DuelResult result={won} match={undefined} rival={tea} prize="kaiba:dk" onLeave={() => {}} />);
+        expect(screen.queryByRole("status")).toBeNull();
+        rerender(<DuelResult result={{ winner: "opp", reason: "Your Life Points reached 0." }} match={undefined} rival={tea} prize="tea:bc" onLeave={() => {}} />);
+        expect(screen.queryByRole("status")).toBeNull();
+        expect(screen.getByRole("heading")).toHaveTextContent("Téa Gardner wins");
+        rerender(<DuelResult result={won} match={match(false, null, [1, 0])} rival={tea} prize="tea:bc" onLeave={() => {}} />);
+        expect(screen.queryByRole("status")).toBeNull();
+        expect(screen.getByRole("button")).toHaveTextContent("To game 3: side decking");
+    });
+
+    it("shows the deck with the match's score once the match is won", () => {
+        render(<DuelResult result={won} match={match(true, "me", [2, 0])} rival={tea} prize="tea:bc" onLeave={() => {}} />);
+        expect(screen.getByRole("heading")).toHaveTextContent("You win the match!");
+        expect(screen.getByLabelText("You 2, Téa Gardner 0")).toBeInTheDocument();
+        expect(screen.getByRole("status")).toHaveTextContent("Téa Gardner · Battle City");
+    });
+});

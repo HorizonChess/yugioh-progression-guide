@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ruleChangeAt, ruleEraFor } from "@ygo/shared";
+import { borrowKey, duelistById, ruleChangeAt, ruleEraFor } from "@ygo/shared";
 import DuelScreen from "@/components/duel/DuelScreen";
 import GuideSprite from "@/components/layout/GuideSprite";
 import { useAuth } from "@/context/AuthContext";
@@ -181,6 +181,12 @@ function DuelPageContent() {
                 key={duel.id}
                 duelId={duel.id}
                 local={local.game}
+                // A duelist of the Bots Arena lends the deck they play to whoever beats them.
+                prize={(() => {
+                    const foe = duel.kind === "practice" ? duel.players.find((p) => p.bot && p.duelist) : undefined;
+                    const era = foe && (foe.era ?? duelistById(foe.duelist!)?.eras[0]?.id);
+                    return foe && era ? borrowKey(foe.duelist!, era) : undefined;
+                })()}
                 // The match's next game: its page, which opens on side decking.
                 onNext={(next) => {
                     carryGuestToken(duel.id, next);

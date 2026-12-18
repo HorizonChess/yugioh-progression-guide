@@ -80,6 +80,15 @@ export function newlyLent(beaten: readonly string[]): string[] {
     }
 }
 
+/** Whether the arena already knew this deck as won when it was last open (so winning it again is nothing new). */
+export function alreadyLent(key: string): boolean {
+    try {
+        return ((JSON.parse(localStorage.getItem(LENT_KEY) ?? "null") as string[] | null) ?? []).includes(key);
+    } catch {
+        return false;
+    }
+}
+
 const SEEN_KEY = "ygo-arena-record-seen";
 
 /**
