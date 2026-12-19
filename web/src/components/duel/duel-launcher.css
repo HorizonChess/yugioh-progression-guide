@@ -97,7 +97,7 @@
 .vs .medal--red { background-image: var(--vs-face-red); }
 .vs .medal::after { content: ""; position: absolute; inset: 0; background: var(--vs-rim-gold) center / 100% no-repeat; }
 .vs .medal--red::after { background-image: var(--vs-rim-red); }
-.vs .medal b { font-size: 40cqi; }
+.vs .medal b { background-size: 100%; }
 .vs .medal img { width: 74%; height: 74%; border-radius: 50%; }
 .vs-name { max-width: 100%; font: 900 max(14px, 1.7cqi)/1.15 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rm-ink, #f3e7c7); text-shadow: var(--rm-ink-shadow, 0 1px 2px #000); overflow-wrap: anywhere; text-wrap: balance; }
 /* each one's deck: a card back and its name (yours can be a choice; the rival's is face-down) */

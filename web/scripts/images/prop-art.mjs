@@ -1,7 +1,9 @@
 // Packs the duel's die and coin (tools/blender/render_props.py writes PNG
 // prototypes to tools/blender/out/props) into the WebP files the site serves,
 // in public/ui/duel: the ivory die's six faces square-on, and the eye coin's
-// heads (the eye) and tails (the ankh). Each is cut to its own outline.
+// heads (the eye) and tails (the ankh), each cut to its own outline; and the
+// chip a medallion shows for a player with no photo (gold for you, red for a
+// rival), kept on its full canvas so it sits under the versus plate's rim.
 //
 //   node scripts/images/prop-art.mjs
 
@@ -18,6 +20,11 @@ mkdirSync(OUT, { recursive: true });
 const PICKED = { "coin-heads": "coin-eye-heads", "coin-tails": "coin-eye-tails" };
 for (let n = 1; n <= 6; n++) PICKED[`die-${n}`] = `die-ivory-face${n}`;
 
+for (const tone of ["gold", "red"]) {
+    const out = join(OUT, `chip-${tone}.webp`);
+    await sharp(join(SRC, `chip-duelist-${tone}.png`)).resize(320, 320).webp({ quality: 88, alphaQuality: 92, effort: 6 }).toFile(out);
+    console.log(`chip-${tone}: ${Math.round(statSync(out).size / 1024)} KB`);
+}
 for (const [name, from] of Object.entries(PICKED)) {
     const out = join(OUT, `${name}.webp`);
     const cut = await sharp(join(SRC, `${from}.png`)).trim().toBuffer();
