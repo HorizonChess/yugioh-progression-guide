@@ -13,6 +13,7 @@ import Envelope from "./Envelope";
 import Letter from "./Letter";
 import LetterForms, { type Landing, type LetterView } from "./LetterForms";
 import { LEATHER, LINER, PAPER_GRAIN, PAPER_MOTTLE } from "./textures";
+import { uiMoment } from "@/lib/ui-sound";
 import "./onboarding.css";
 
 gsap.registerPlugin(useGSAP);
@@ -86,6 +87,7 @@ export default function OnboardingScene() {
 
     const start = () => {
         if (!scene?.title || loading) return;
+        uiMoment("start");
         if (user) {
             exit();
             return;

@@ -7,6 +7,7 @@ import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 import WaxSeal from "./WaxSeal";
 import { handwrite } from "./handwriting";
 import { burst, rasterize } from "./shards";
+import { uiMoment } from "@/lib/ui-sound";
 
 gsap.registerPlugin(useGSAP, DrawSVGPlugin);
 
@@ -117,6 +118,8 @@ export default function Envelope({ reduce, onLetterOut, onSignIn, onGuest }: { r
     const breakSeal = () => {
         if (phase !== "back" || !seal.current || !shards.current) return;
         setPhase("opening");
+        uiMoment("seal");
+        setTimeout(() => uiMoment("letter"), 1100);
         const rect = seal.current.getBoundingClientRect();
         // Same pixel density as on screen, so the filter's lighting matches the seal.
         const image = rasterize(seal.current, Math.ceil(rect.width * Math.min(window.devicePixelRatio || 1, 2))).catch(() => null);

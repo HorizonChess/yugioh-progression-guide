@@ -22,6 +22,7 @@ import BanInput from "@/components/rewards/BanInput";
 import SnatchModal from "@/components/rewards/SnatchModal";
 import { ALTAR, prizeDoes, relicFor } from "@/components/rewards/relics";
 import Relic from "@/components/rewards/Relic";
+import { uiMoment } from "@/lib/ui-sound";
 import "@/components/rewards/rewards.css";
 
 /**
@@ -212,6 +213,7 @@ export default function RewardsPage() {
     const start = (entry: RewardEntry, run: () => void) => {
         if (opening) return;
         setOpening(entry.id);
+        uiMoment("relic");
         openTimer.current = setTimeout(() => {
             setOpening(null);
             run();
