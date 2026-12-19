@@ -1,5 +1,21 @@
 import { z } from 'zod';
 
+/**
+ * The proxies believed in production when TRUST_PROXY is unset: the host's own network (private
+ * addresses) and Cloudflare, which Render puts in front of every service. Cloudflare adds the
+ * address that connected to it at the end of `X-Forwarded-For`, after whatever the client wrote
+ * there itself, so the client is the last address that isn't one of these. (Trusting every hop
+ * took the first address, the one a client can write: checked against the live service, each
+ * forged address got a rate limit of its own.) Cloudflare's ranges: cloudflare.com/ips.
+ */
+export const PRODUCTION_PROXIES = [
+    'loopback', 'linklocal', 'uniquelocal',
+    '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18',
+    '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13',
+    '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+    '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
+];
+
 /** Trusts the `hops` proxies nearest the server, whatever their addresses. */
 export const hopsTrusted = (hops: number) => (_address: string, hop: number) => hop < hops;
 
@@ -58,9 +74,9 @@ const EnvSchema = z.object({
      * is the client's (only right where nothing reaches the server except through those proxies,
      * as on Render; anyone connecting straight to it could name any address). Or a comma-separated
      * list of the proxies' addresses or ranges (`10.0.0.0/8, 127.0.0.1`); or `true`/`false` for
-     * all or none. Unset: all of them in production (a client can then name any address it likes
-     * in the header, unless the first proxy overwrites it), none elsewhere.
+     * all or none. Unset: PRODUCTION_PROXIES in production, none elsewhere.
      */
+    // (Unset in production: see PRODUCTION_PROXIES.)
     TRUST_PROXY: z
         .string()
         .trim()

@@ -15,7 +15,7 @@ import { ensureTokenIndexes } from './auth/tokens';
 import { ensureUserIndexes } from './auth/users';
 import { registerBackground } from './background';
 import { createCardCatalog, type CardCatalog } from './cards/catalog';
-import type { Config } from './config';
+import { PRODUCTION_PROXIES, type Config } from './config';
 import { connectDb } from './db';
 import { errorHandler } from './errors';
 import { logRequest } from './logging';
@@ -99,8 +99,8 @@ export async function buildApp({ config, logger, googleFetch, mailer, pushDelive
         // Requests are logged without their query strings (see logRequest).
         logger: (logger ?? config.NODE_ENV !== 'test') ? { serializers: { req: logRequest } } : false,
         // Render terminates TLS at its proxy; trust it so rate limits see client IPs. Which proxies
-        // exactly is TRUST_PROXY's to say; unset, all of them in production.
-        trustProxy: config.TRUST_PROXY ?? config.NODE_ENV === 'production',
+        // exactly is TRUST_PROXY's to say; unset, the host's network and Cloudflare in production.
+        trustProxy: config.TRUST_PROXY ?? (config.NODE_ENV === 'production' ? PRODUCTION_PROXIES : false),
         rewriteUrl: (req) => {
             const url = req.url ?? '/';
             return rewriteSegment ? rewriteSegment(url) : url;

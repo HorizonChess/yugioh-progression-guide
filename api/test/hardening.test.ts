@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import type { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { LOGIN_FAILURES, LOGIN_WINDOW_MS, clearLoginFailures, loginKey, loginLocked, mayMail, noteLoginFailure } from '../src/auth/throttles';
-import { hopsTrusted, loadConfig } from '../src/config';
+import { PRODUCTION_PROXIES, hopsTrusted, loadConfig } from '../src/config';
 import { SERVER_ERROR, errorHandler } from '../src/errors';
 import { PUSH_DEVICES_PER_USER, isPushEndpoint, pushSubscriptions } from '../src/game/push';
 import { loggedUrl, logRequest } from '../src/logging';
@@ -52,7 +52,7 @@ describe('a URL that can\'t be read', () => {
 describe('TRUST_PROXY', () => {
     const config = (value?: string) => loadConfig({ MONGODB_URI: 'mongodb://x', ...(value === undefined ? {} : { TRUST_PROXY: value }) }).TRUST_PROXY;
     /** The address a server with that setting takes for a client behind `forwarded`. */
-    async function clientSeen(trustProxy: ReturnType<typeof config>, forwarded: string) {
+    async function clientSeen(trustProxy: ReturnType<typeof config> | string[], forwarded: string) {
         const server = Fastify({ trustProxy: trustProxy ?? false });
         server.get('/', async (request) => request.ip);
         const res = await server.inject({ url: '/', headers: { 'x-forwarded-for': forwarded }, remoteAddress: '10.0.0.9' });
@@ -80,6 +80,12 @@ describe('TRUST_PROXY', () => {
         expect(await clientSeen(config('10.0.0.0/8,172.16.0.0/12'), forwarded)).toBe('198.51.100.7');
         expect(hopsTrusted(2)('anything', 1)).toBe(true);
         expect(hopsTrusted(2)('anything', 2)).toBe(false);
+    });
+
+    it('in production, unset, takes the address Cloudflare saw: not one the client wrote before it', async () => {
+        // forged by the client, the client as Cloudflare saw it, Cloudflare as the host's proxy saw it
+        expect(await clientSeen(PRODUCTION_PROXIES, '203.0.113.99, 198.51.100.7, 162.158.10.4')).toBe('198.51.100.7');
+        expect(await clientSeen(PRODUCTION_PROXIES, '198.51.100.7, 172.70.1.2')).toBe('198.51.100.7');
     });
 });
 

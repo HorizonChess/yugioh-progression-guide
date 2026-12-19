@@ -26,7 +26,7 @@ export default function PrivacyPage() {
                 </ul>
 
                 <h2>Playing as a guest</h2>
-                <p>Your saves stay in your own browser. One thing does reach the server: a practice duel against a bot is played there, so it holds the deck you used and your moves for 24 hours, with no account attached. Guest saves are uploaded only if you choose to bring them into an account when you sign up.</p>
+                <p>Your saves stay in your own browser. One thing does reach the server: a practice duel against a bot is played there, so it holds the deck you used and your moves, with no account or name attached. A finished duel is kept (see below); one you leave unfinished goes after 24 hours. Guest saves are uploaded only if you choose to bring them into an account when you sign up.</p>
 
                 <h2>Cookies and browser storage</h2>
                 <p>There is one cookie, <b>sid</b>, which keeps you signed in. It is strictly necessary, can&apos;t be read by scripts, and lasts 30 days, renewed while you keep playing. There is no advertising, analytics or tracking. Your preferences and guest saves are kept in your browser&apos;s local storage.</p>
@@ -50,8 +50,9 @@ export default function PrivacyPage() {
                 <ul>
                     <li>Sign-in sessions: 30 days after you last played.</li>
                     <li>Notifications: 60 days.</li>
-                    <li>Guest practice duels: 24 hours.</li>
-                    <li>Your account and game data: until you delete your account.</li>
+                    <li>Finished duels (the decks played and the moves made): kept, to train the computer opponents. A guest&apos;s duel carries no name or account, and the scrambled address it was started from is removed after a day.</li>
+                    <li>Guest practice duels left unfinished: 24 hours.</li>
+                    <li>Your account and game data: until you delete your account. Deleting it deletes your practice duels; a duel against another player stays, with your name and account removed.</li>
                 </ul>
 
                 <h2>Your choices</h2>

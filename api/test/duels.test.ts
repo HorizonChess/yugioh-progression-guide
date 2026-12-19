@@ -309,8 +309,12 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         expect(end.view.opp.monsters.every((m) => m === null)).toBe(true);
         const stored = await app.db.collection('duels').findOne({ _id: new ObjectId(duel.id) });
         expect(stored).toMatchObject({ status: 'finished', seriesId: null });
-        // Storage drops a guest's duel after a day; the token itself is never stored.
-        expect(stored!.expiresAt.getTime()).toBeGreaterThan(Date.now());
+        // A finished guest duel is kept (the bots learn from played games): it no longer goes after
+        // a day, as an unfinished one does. The token itself is never stored.
+        expect(stored!.expiresAt).toBeUndefined();
+        const open = await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [] }, setName: TIMELINE[0], against: 'solo' } });
+        const left = await app.db.collection('duels').findOne({ _id: new ObjectId(open.json().duel.id) });
+        expect(left!.expiresAt.getTime()).toBeGreaterThan(Date.now());
         expect(JSON.stringify(stored)).not.toContain(token);
     });
 

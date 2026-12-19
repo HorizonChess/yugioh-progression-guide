@@ -164,8 +164,14 @@ const GUEST_DUEL_MS = 24 * 60 * 60_000;
  */
 /** Guest duels open at once from one address: starting another drops the one left alone the longest. */
 export const GUEST_OPEN_DUELS = 5;
-/** Guest duels kept from one address (they go after a day): past this, no more are started for now. */
+/** Guest duels started from one address in a day: past this, no more are started for now. */
 export const GUEST_STORED_DUELS = 80;
+/**
+ * A guest's finished duel is kept for good (the bots learn from played games), if it is the size
+ * of a played game: the longest of 40 measured games took 33 KB. Anything bigger goes after a day
+ * like an unfinished one, so finishing duels can't be used to fill the database.
+ */
+export const GUEST_KEPT_BYTES = 200_000;
 /** Practice duels a signed-in player has open at once, over all their series (each series has one at most). */
 export const USER_OPEN_PRACTICE = 10;
 /** Live sockets one player has on one duel (tabs, a phone and a computer). */
@@ -356,6 +362,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 ...(finished ? { $unset: { openKey: '' as const, callOffBy: '' as const } } : session.callOffBy === null ? { $unset: { callOffBy: '' as const } } : {}),
             },
         );
+        if (finished && !session.result!.calledOff) await keepGuestDuel(duel);
         // A finished game moves its match along (the next game, or the match's result booked on the
         // series) before anyone is told, so their next screen shows it.
         if (finished && duel.match) await closeGame(duel, session.result!.winner, !!session.result!.calledOff);
@@ -741,7 +748,17 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             { _id: duel._id, status: 'active' },
             { $set: { status: 'finished', winner, reason, updatedAt: new Date() }, $unset: { openKey: '', callOffBy: '' } },
         );
+        if (done.modifiedCount) await keepGuestDuel(duel);
         if (done.modifiedCount && duel.match) await closeGame(duel, winner, false);
+    }
+
+    /** A guest's finished duel stops being one that goes after a day (see GUEST_KEPT_BYTES). */
+    async function keepGuestDuel(duel: DuelDoc) {
+        if (!duel.guestTokenHash) return;
+        await duels().updateOne(
+            { _id: duel._id, status: 'finished', $expr: { $lte: [{ $bsonSize: '$$ROOT' }, GUEST_KEPT_BYTES] } },
+            { $unset: { expiresAt: '' } },
+        );
     }
 
     async function start(duel: DuelDoc) {
@@ -857,12 +874,14 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             const set = timeline[setIndex];
             if (!set) return 'no-set';
             if ((await unknownCards([...deck.main, ...deck.extra, ...deck.side])).length) return 'unknown-card';
-            // One address only has so many guest duels: kept at all (they go after a day), and open at
-            // once. A guest can't list theirs to close one (a token lost with its tab is gone), so
+            // One address only has so many guest duels: started in a day, and open at once. (A kept
+            // duel is tied to the address it came from for that day only: then the tie is cut.) A guest can't list theirs to close one (a token lost with its tab is gone), so
             // past that the one left alone the longest makes way.
             const guestKey = from ? hashGuestToken(from).slice(0, 32) : undefined;
             if (guestKey) {
-                if ((await duels().countDocuments({ guestKey }, { limit: GUEST_STORED_DUELS })) >= GUEST_STORED_DUELS) return 'too-many';
+                const dayAgo = new Date(Date.now() - GUEST_DUEL_MS);
+                await duels().updateMany({ guestKey: { $exists: true }, expiresAt: { $exists: false }, updatedAt: { $lt: dayAgo } }, { $unset: { guestKey: '' } });
+                if ((await duels().countDocuments({ guestKey, updatedAt: { $gte: dayAgo } }, { limit: GUEST_STORED_DUELS })) >= GUEST_STORED_DUELS) return 'too-many';
                 const open = await duels().find({ guestKey, status: { $in: OPEN } }, { projection: { _id: 1 } }).sort({ updatedAt: 1 }).toArray();
                 for (const old of open.slice(0, Math.max(0, open.length - (GUEST_OPEN_DUELS - 1)))) await drop(old._id);
             }
@@ -1007,6 +1026,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                     { _id: duel._id, status: 'active' },
                     { $set: { status: 'finished', winner, reason: `${duel.players[team]!.name} surrendered`, updatedAt: new Date() }, $unset: { openKey: '' } },
                 );
+                await keepGuestDuel(duel);
                 if (duel.kind === 'rival') await recordResult(duel, duel.players[winner]!, duel.players[team]!);
             });
         },
