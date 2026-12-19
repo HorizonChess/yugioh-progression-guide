@@ -166,11 +166,11 @@ def die(sc, variant: str, view: str) -> None:
 
 # ---------------------------------------------------------------- reliefs
 
-def relief(name, r, height, mats) -> bpy.types.Object:
+def relief(name, r, height, mats, n: int = 340) -> bpy.types.Object:
     """A disc of radius r facing the camera, sculpted point by point.
     `height(x, y)` takes a point of the unit disc (x right, y up) and gives
-    (how far it stands toward the camera, in radii; which of `mats` it wears)."""
-    n = 340
+    (how far it stands toward the camera, in radii; which of `mats` it wears).
+    `n` is how many points across: more for a piece shown large."""
     verts, wear = [], []
     for j in range(n + 1):
         v = -1 + 2 * j / n
@@ -338,9 +338,11 @@ def coin(sc, emblem, hex_: str) -> None:
 def c_duelist(x, y):
     """Head and shoulders, rounded like a playing piece: nobody in particular."""
     rho = hyp(x, y)
-    head = hyp(x, y - 0.27) - 0.25
-    body = max(d_ellipse(x, y, 0, -0.98, 0.78, 0.84), rho - 0.87)
-    h = stand(head, 0.05, 0.1, 0.25, soft=True) + stand(body, 0.05, 0.09, 0.45, soft=True)
+    head = hyp(x, y - 0.3) - 0.26
+    # shoulders: a broad arch whose foot follows the ring round the field, a little inside it
+    body = max(d_ellipse(x, y, 0, -0.78, 0.6, 0.64), rho - 0.8)
+    # low, even relief with rolled edges, as struck on a coin (a full dome mirrors the room in one hard band)
+    h = stand(head, 0.045, 0.05, 0.16, edge=0.02, soft=True) + stand(body, 0.045, 0.05, 0.2, edge=0.02, soft=True)
     return h, 1 if min(head, body) < 0.0 else 0
 
 
@@ -392,8 +394,8 @@ def chip(sc, emblem, red: bool) -> None:
     disc (gold, or the rival's deep red) with a gold emblem standing on it.
     Shot from where the rim and the old coin face are (render_versus.py), so
     it drops in under the same rim."""
-    field = R.metal("field", "#7d1814" if red else "#a97c2c", 0.48)
-    mark = R.metal("mark", "#f2c35a" if red else "#f6d27a", 0.26)
+    field = R.metal("field", "#7d1814" if red else "#8a5f1c", 0.55)
+    mark = R.metal("mark", "#f2c35a" if red else "#f8d98a", 0.52)
 
     def height(x, y):
         rho = hyp(x, y)
@@ -402,7 +404,7 @@ def chip(sc, emblem, red: bool) -> None:
         e, w = emblem(x, y)
         return h + e, w
 
-    relief("chip", CHIP_R, height, [field, mark])
+    relief("chip", CHIP_R, height, [field, mark], n=560)
     V.front(sc, 2.1)
 
 
@@ -433,7 +435,7 @@ def main() -> None:
         sc = R.reset_scene(48 if a["draft"] else R.SAMPLES)
         build(sc)
         sc.frame_set(1)
-        R.shoot(sc, out / f"{name}.png", SIZE)
+        R.shoot(sc, out / f"{name}.png", 768 if name.startswith("chip") else SIZE)
 
 
 if __name__ == "__main__":

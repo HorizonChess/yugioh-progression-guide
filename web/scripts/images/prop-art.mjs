@@ -22,7 +22,7 @@ for (let n = 1; n <= 6; n++) PICKED[`die-${n}`] = `die-ivory-face${n}`;
 
 for (const tone of ["gold", "red"]) {
     const out = join(OUT, `chip-${tone}.webp`);
-    await sharp(join(SRC, `chip-duelist-${tone}.png`)).resize(320, 320).webp({ quality: 88, alphaQuality: 92, effort: 6 }).toFile(out);
+    await sharp(join(SRC, `chip-duelist-${tone}.png`)).resize(384, 384).webp({ quality: 88, alphaQuality: 92, effort: 6 }).toFile(out);
     console.log(`chip-${tone}: ${Math.round(statSync(out).size / 1024)} KB`);
 }
 for (const [name, from] of Object.entries(PICKED)) {
