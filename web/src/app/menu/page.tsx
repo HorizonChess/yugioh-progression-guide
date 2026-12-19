@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PENDING_JOIN_KEY } from "@/lib/duo-client";
 import { asset } from '@/lib/utils';
+import { FAN_NOTICE, SOURCE_URL } from "@/lib/about";
 import SaveSlotList from "@/components/layout/SaveSlotList";
 import { useAuth } from "@/context/AuthContext";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
@@ -118,7 +119,7 @@ export default function Menu() {
                 <div className="menu-screen__left">
                     <div className="menu-word">
                         <small>The road through history</small>
-                        <b>Progression Series</b>
+                        <b>Progression Road</b>
                     </div>
                     {view !== "menu" ? (
                         <div className="menu-form animate-in slide-in-from-left-10 fade-in duration-300">
@@ -150,7 +151,13 @@ export default function Menu() {
 
             <div className="menu-screen__foot">
                 <span>System · Online</span>
-                <span>Version 0.6 Alpha<Link href="/privacy" className="menu-screen__privacy">Privacy</Link></span>
+                <span>Version 0.6 Alpha</span>
+                <nav className="menu-screen__links" aria-label="About this game">
+                    <Link href="/privacy">Privacy</Link>
+                    <Link href="/terms">Terms</Link>
+                    <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source</a>
+                </nav>
+                <p className="menu-screen__notice">{FAN_NOTICE}</p>
             </div>
             {/* Just his tablet: he's already painted beside the menu. */}
             <GuideSprite bare />

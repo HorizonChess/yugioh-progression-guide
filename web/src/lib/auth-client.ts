@@ -95,6 +95,32 @@ export const avatarUrl = (userId: string, at: number) => `${API_BASE}/api/avatar
 export const setAvatar = (image: string) => call("/api/profile/avatar", "PUT", { image }, parseUser);
 export const removeAvatar = () => call("/api/profile/avatar", "DELETE", undefined, parseUser);
 
+/** How the server knows it's really them before deleting: the password, or (a Google-only account has none) their duelist name typed out. */
+export type DeleteProof = { password: string } | { duelistName: string };
+/** Deletes the signed-in account and everything in it, for good. */
+export const deleteAccount = (proof: DeleteProof) => call("/api/account/delete", "POST", proof, parseNothing);
+
+/** Saves everything the server holds about the signed-in account as a JSON file. */
+export async function downloadMyData(): Promise<ApiResult<true>> {
+    let response: Response;
+    try {
+        response = await fetch(`${API_BASE}/api/account/export`, { credentials: "include" });
+    } catch {
+        return failureFrom(0, { error: "Can't reach the server. Try again in a moment." });
+    }
+    if (!response.ok) return failureFrom(response.status, await response.json().catch(() => null));
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "yugioh-progression-my-data.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // (Not at once: the browser is still reading it.)
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    return { ok: true, data: true };
+}
+
 export async function checkDuelistName(name: string): Promise<{ available: boolean; reason?: string }> {
     const result = await call("/duelist-name-available?name=" + encodeURIComponent(name), "GET", undefined, (body) =>
         isRecord(body) && typeof body.available === "boolean"

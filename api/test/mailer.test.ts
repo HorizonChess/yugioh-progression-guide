@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FastifyBaseLogger } from 'fastify';
 import { loadConfig } from '../src/config';
-import { createMailer, type SmtpTransport } from '../src/mail/mailer';
+import { createMailer, recipientTag, type SmtpTransport } from '../src/mail/mailer';
 
 const config = (extra: Record<string, string> = {}) =>
     loadConfig({ NODE_ENV: 'test', MONGODB_URI: 'mongodb://x', SMTP_USER: 'me@gmail.com', SMTP_PASSWORD: 'app pass word', GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'secret', ...extra });
@@ -59,14 +59,16 @@ describe('mailer', () => {
         const smtp = smtpWith(() => Object.assign(new Error('Invalid login'), { code: 'EAUTH' })), g = google(), { log, as } = logger();
         await expect(createMailer(config({ GMAIL_REFRESH_TOKEN: 'rt' }), as, { transport: smtp, fetch: g.fake }).send(mail)).rejects.toThrow('Invalid login');
         expect(g.calls).not.toHaveBeenCalled();
-        expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ to: mail.to, via: 'smtp' }), 'email not sent');
+        // (The address itself stays out of the log.)
+        expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ to: recipientTag(mail.to), via: 'smtp' }), 'email not sent');
+        expect(JSON.stringify(log.error.mock.calls.map((call) => call[0]?.to))).not.toContain(mail.to);
     });
 
     it('logs loudly when SMTP is blocked and there is no fallback', async () => {
         const { log, as } = logger();
         await expect(createMailer(config(), as, { transport: smtpWith(blockedPort) }).send(mail)).rejects.toThrow();
         expect(log.error).toHaveBeenCalledWith(expect.anything(), expect.stringContaining('no Gmail API fallback'));
-        expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ to: mail.to }), 'email not sent');
+        expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ to: recipientTag(mail.to) }), 'email not sent');
     });
 
     it('logs a Gmail API refusal as an email not sent', async () => {

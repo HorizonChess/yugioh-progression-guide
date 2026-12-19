@@ -1,6 +1,7 @@
 import { ObjectId, type Db } from 'mongodb';
 import type { WebSocket } from 'ws';
 import { describeNotification, notificationTitle, type NotificationPayload, type NotificationType } from '@ygo/shared';
+import { WS_TRY_AGAIN_LATER, messageBudget } from '../ws-limits';
 import type { Pusher } from './push';
 
 /*
@@ -24,6 +25,10 @@ export interface NotificationDoc {
 
 const KEEP_DAYS = 60;
 const PING_MS = 30_000;
+/** Live sockets one player has open at once (tabs, a phone and a computer). */
+export const NOTIFICATION_SOCKETS_PER_USER = 6;
+/** The page never says anything on this socket: more than a stray message or two is a flood. */
+const LISTENER_MESSAGES = { burst: 10, perSecond: 1 };
 
 export const notificationsCollection = (db: Db) => db.collection<NotificationDoc>('notifications');
 
@@ -47,6 +52,8 @@ export interface Notifier {
     send(userId: ObjectId, type: NotificationType, seriesId: ObjectId, payload: NotificationPayload): Promise<void>;
     /** Pushes the user's new notifications down `socket` until it closes. */
     listen(userId: ObjectId, socket: WebSocket): void;
+    /** How many sockets the user has listening (at most NOTIFICATION_SOCKETS_PER_USER). */
+    listening(userId: ObjectId): number;
 }
 
 /**
@@ -75,10 +82,15 @@ export function createNotifier(db: Db, pusher?: Pusher): Notifier {
             for (const socket of sockets.get(userId.toHexString()) ?? []) socket.send(message);
             await pusher?.send(userId, pushOf(doc));
         },
+        listening: (userId) => sockets.get(userId.toHexString())?.size ?? 0,
         listen(userId, socket) {
             const key = userId.toHexString();
             const open = sockets.get(key) ?? new Set();
+            // (The route turns these away before the socket opens; this is for the ones that raced it.)
+            if (open.size >= NOTIFICATION_SOCKETS_PER_USER) return socket.close(WS_TRY_AGAIN_LATER, 'Too many connections');
             sockets.set(key, open.add(socket));
+            const withinBudget = messageBudget(socket, LISTENER_MESSAGES);
+            socket.on('message', () => void withinBudget());
             // Proxies drop quiet connections; a ping keeps this one alive.
             const ping = setInterval(() => socket.ping(), PING_MS);
             socket.on('close', () => {

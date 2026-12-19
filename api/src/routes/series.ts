@@ -105,8 +105,9 @@ export async function seriesRoutes(app: FastifyInstance, options: { catalog: Car
         }
     });
 
-    // A guest save can be large: a whole run's binder.
-    app.post('/import', { preHandler: requireAuth, bodyLimit: 4 * 1024 * 1024, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
+    // A guest save can be large: a whole run's binder. So only a few a minute: each is megabytes to
+    // read and check. (A browser moves its runs one after another; past ten the rest wait a minute.)
+    app.post('/import', { preHandler: requireAuth, bodyLimit: 4 * 1024 * 1024, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request, reply) => {
         const body = GuestSaveBodySchema.safeParse(request.body);
         if (!body.success) return reply.code(400).send({ error: "This guest save couldn't be read" });
         const user = request.user!;

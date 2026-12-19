@@ -3,7 +3,7 @@ import { MongoServerError, ObjectId, type Db } from 'mongodb';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import {
-    BOT_NAMES, DuelClientMessageSchema, cardVersionAt, duelistById, duelistDeck, ruleEraFor, resolveSetIndex,
+    BOT_NAMES, DUEL_MAX_ANSWERS, DUEL_MAX_ANSWER_BYTES, DuelClientMessageSchema, cardVersionAt, duelistById, duelistDeck, ruleEraFor, resolveSetIndex,
     type BotLevel, type DeviceAnswers, type DuelMatchView, type DuelOnDevice, type DuelModeId, type DuelPregameView, type DuelServerMessage, type DuelState, type MatchDeck, type PregameAction, type RpsHand,
 } from '@ygo/shared';
 import { confirmReport, reportDuoMatch } from '../game/matches';
@@ -12,6 +12,7 @@ import { notificationsCollection } from '../game/notifications';
 import { engineDataId } from '@ygo/duel/engine';
 import { engineFaulted, loadEngine } from './engine';
 import { DUEL_RULES, DuelSession, type DuelSetup, type Team } from '@ygo/duel/session';
+import { WS_TRY_AGAIN_LATER, hangUp, messageBudget } from '../ws-limits';
 
 /*
  * Duels: stored in Mongo as their setup and every answer (enough to rebuild one exactly),
@@ -114,6 +115,8 @@ export interface DuelDoc {
     challengerId: ObjectId | null;
     /** A guest's duel: the hash of the token that opens it. */
     guestTokenHash?: string;
+    /** A guest's duel: where it was started from (a hash of the address), to count how many one place has going. */
+    guestKey?: string;
     /** A guest's duel is removed after this (a TTL index). */
     expiresAt?: Date;
     mode: DuelModeId;
@@ -138,6 +141,9 @@ export async function ensureDuelIndexes(db: Db): Promise<void> {
     // A player's practice record (GET /duels/practice/record).
     await duelsCollection(db).createIndex({ challengerId: 1, kind: 1 });
     await duelsCollection(db).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+    // The guest duels started from one place (see GUEST_OPEN_DUELS), and the games of one match.
+    await duelsCollection(db).createIndex({ guestKey: 1, updatedAt: 1 }, { partialFilterExpression: { guestKey: { $exists: true } } });
+    await duelsCollection(db).createIndex({ 'match.id': 1 }, { partialFilterExpression: { 'match.id': { $exists: true } } });
 }
 
 import { decodeAnswer as decode, encodeAnswer as encode } from '@ygo/duel/answers';
@@ -152,18 +158,42 @@ const newSeed = (): DuelSetup['seed'] => {
 export const hashGuestToken = (token: string) => createHash('sha256').update(token).digest('hex');
 const GUEST_DUEL_MS = 24 * 60 * 60_000;
 
+/*
+ * How much one player can have going, so duels can't be used to fill the database or the server's
+ * memory. All far above what playing takes.
+ */
+/** Guest duels open at once from one address: starting another drops the one left alone the longest. */
+export const GUEST_OPEN_DUELS = 5;
+/** Guest duels kept from one address (they go after a day): past this, no more are started for now. */
+export const GUEST_STORED_DUELS = 80;
+/** Practice duels a signed-in player has open at once, over all their series (each series has one at most). */
+export const USER_OPEN_PRACTICE = 10;
+/** Live sockets one player has on one duel (tabs, a phone and a computer). */
+export const DUEL_SOCKETS_PER_PLAYER = 4;
+/**
+ * A duel socket's messages. A player sends one per choice, and the next once the board has
+ * answered. An answer the duel takes is a move played, and a game has only so many; what's held
+ * to a budget is everything else: messages that make no sense, answers the duel refuses (not
+ * your turn, the wrong question), and the ones that cost the server or the rival something
+ * whether they come to anything or not (taking a move back rebuilds the duel; asking to call it
+ * off rings the rival). And no socket has more than so many messages waiting their turn.
+ */
+const DUEL_MESSAGES = { burst: 60, perSecond: 15 };
+const DUEL_MESSAGES_WAITING = 30;
+const OPEN = ['waiting', 'pregame', 'active'] as const;
+
 export type Deck = MatchDeck;
 export type Opponent = 'bot' | 'solo';
 /** Practice against a duelist from the anime: who, and the era of their deck (their first if missing). */
 export interface PracticeDuelist { id: string; era?: string }
 
-export type DuelProblem = 'no-set' | 'no-deck' | 'deck-illegal' | 'unknown-card' | 'busy' | 'finished' | 'no-rival' | 'not-yours' | 'not-waiting' | 'not-now' | 'bad-side';
+export type DuelProblem = 'no-set' | 'no-deck' | 'deck-illegal' | 'unknown-card' | 'busy' | 'finished' | 'no-rival' | 'not-yours' | 'not-waiting' | 'not-now' | 'bad-side' | 'too-many' | 'too-long';
 
 export interface DuelHub {
     /** Starts a practice duel or challenges the rival. */
     create(input: { seriesId: ObjectId; userId: ObjectId; name: string; deck: Deck; deckId: string; against: Opponent | 'rival'; level?: BotLevel; duelist?: PracticeDuelist; games?: MatchGames }): Promise<DuelDoc | DuelProblem>;
-    /** A guest's practice duel at a set of the timeline, opened later with the returned token. */
-    createGuest(input: { deck: Deck; setName: string; against: Opponent; level?: BotLevel; duelist?: PracticeDuelist; games?: MatchGames }): Promise<{ duel: DuelDoc; token: string } | DuelProblem>;
+    /** A guest's practice duel at a set of the timeline, opened later with the returned token. `from`: the address asking. */
+    createGuest(input: { deck: Deck; setName: string; against: Opponent; level?: BotLevel; duelist?: PracticeDuelist; games?: MatchGames; from?: string }): Promise<{ duel: DuelDoc; token: string } | DuelProblem>;
     accept(input: { duel: DuelDoc; userId: ObjectId; name: string; deck: Deck; deckId: string }): Promise<DuelDoc | DuelProblem>;
     /** Before a game: a hand thrown, who goes first chosen, or a side-decked deck handed in. */
     pregame(duel: DuelDoc, seat: Seat, action: PregameAction): Promise<DuelDoc | DuelProblem>;
@@ -180,6 +210,13 @@ export interface DuelHub {
     concede(duel: DuelDoc, team: Team, wholeMatch?: boolean): Promise<void>;
     /** `after`: where the page was (its last cursor), so a reconnect is shown what it missed. */
     connect(duel: DuelDoc, team: Team, socket: WebSocket, after?: string): void;
+    /** How many live sockets this player has on the duel (at most DUEL_SOCKETS_PER_PLAYER). */
+    watching(duel: DuelDoc, team: Team): number;
+    /**
+     * Whether everything is decided: the duel is over and so is the match it's a game of. Until
+     * then what it's stored with (both decks, the seed) is not for a player to see.
+     */
+    settled(duel: DuelDoc): Promise<boolean>;
     /** Rule check before a duel: are these all cards the engine knows? */
     unknownCards(codes: number[]): Promise<number[]>;
     /** A game played on the player's device: what their page needs to play it, or pick it up again. */
@@ -581,7 +618,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             seriesId: duel.seriesId, setIndex: duel.setIndex, setName: duel.setName, kind: duel.kind, status: 'pregame',
             ...(duel.openKey ? { openKey: duel.openKey } : {}),
             players: seats, challengerId: duel.challengerId,
-            ...(duel.guestTokenHash ? { guestTokenHash: duel.guestTokenHash, expiresAt: new Date(now.getTime() + GUEST_DUEL_MS) } : {}),
+            ...(duel.guestTokenHash ? { guestTokenHash: duel.guestTokenHash, ...(duel.guestKey ? { guestKey: duel.guestKey } : {}), expiresAt: new Date(now.getTime() + GUEST_DUEL_MS) } : {}),
             mode: duel.mode, setup: null, engineVersion: duel.engineVersion, answers: [], winner: null, reason: null,
             match: { ...m, game: m.game + 1 },
             pre: { rps: [null, null], chooser, why: wonSeat === null ? 'coin' : 'lost', first: null, decks },
@@ -714,6 +751,19 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         await persistAndBroadcast(duel);
     }
 
+    const watching = (duel: DuelDoc, team: Team) => [...(sockets.get(duel._id.toHexString()) ?? [])].filter((s) => s.team === team).length;
+
+    /** Removes a guest's abandoned duel outright: from storage, from memory, and from any page still on it. */
+    async function drop(_id: ObjectId) {
+        const id = _id.toHexString();
+        await serial(id, async () => {
+            await duels().deleteOne({ _id, guestTokenHash: { $exists: true } });
+            live.get(id)?.session.destroy();
+            live.delete(id);
+            for (const s of sockets.get(id) ?? []) s.socket.close(4404, 'No such duel');
+        });
+    }
+
     return {
         unknownCards,
         async onDevice(duel, team) {
@@ -726,10 +776,19 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             const id = duel._id.toHexString();
             return serial(id, async () => {
                 // The duel as it is now, with how many answers it keeps (not the answers: a long game has many).
+                // And the size of those that stay (the ones before `from`).
+                const size = { $cond: [{ $eq: [{ $type: '$$this' }, 'string'] }, { $strLenBytes: '$$this' }, 0] };
                 const [fresh] = await duels()
-                    .aggregate<Omit<DuelDoc, 'answers'> & { kept: number }>([{ $match: { _id: duel._id } }, { $set: { kept: { $size: '$answers' } } }, { $unset: 'answers' }])
+                    .aggregate<Omit<DuelDoc, 'answers'> & { kept: number; keptBytes: number }>([
+                        { $match: { _id: duel._id } },
+                        { $set: { kept: { $size: '$answers' }, keptBytes: from ? { $sum: { $map: { input: { $slice: ['$answers', from] }, in: size } } } : { $literal: 0 } } },
+                        { $unset: 'answers' },
+                    ])
                     .toArray();
                 if (!fresh || fresh.status !== 'active' || !fresh.setup?.onDevice || from > fresh.kept) return 'not-now' as const;
+                // A duel keeps only so much (far more than a game is): it's no place to store anything else.
+                const bytes = answers.reduce((sum, a) => sum + Buffer.byteLength(a), 0);
+                if (from + answers.length > DUEL_MAX_ANSWERS || fresh.keptBytes + bytes > DUEL_MAX_ANSWER_BYTES) return 'too-long' as const;
                 // Usually the answers carry on from the end, and are added to it. From earlier, they
                 // replace what was kept from there on (a move taken back on the device).
                 const kept = { _id: duel._id, status: 'active' as const, answers: { $size: fresh.kept } };
@@ -739,7 +798,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                         ? await duels().updateOne(kept, { $push: { answers: { $each: answers } }, $set: { updatedAt: now } })
                         : await duels().updateOne(kept, [{ $set: { answers: from ? { $concatArrays: [{ $slice: ['$answers', from] }, { $literal: answers }] } : { $literal: answers }, updatedAt: now } }]);
                 if (!stored.matchedCount) return 'not-now' as const;
-                const { kept: _, ...rest } = fresh;
+                const { kept: _, keptBytes: _b, ...rest } = fresh;
                 Object.assign(duel, rest, { answers: [...duel.answers.slice(0, from), ...answers] });
                 if (!end) return duel;
                 const winner = end.winner === null ? null : ((end.winner === 'me' ? team : 1 - team) as Team);
@@ -778,6 +837,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 updatedAt: now,
             };
             if (solo) {
+                if ((await duels().countDocuments({ challengerId: userId, kind: 'practice', status: { $in: OPEN } }, { limit: USER_OPEN_PRACTICE })) >= USER_OPEN_PRACTICE) return 'too-many';
                 Object.assign(doc, await practice(doc._id, me, deck, at.set.tcg_date, mode, against, level, duelist, games));
             } else {
                 doc.challengerDeck = deck;
@@ -791,12 +851,21 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             if (doc.status === 'active') await start(doc);
             return doc;
         },
-        async createGuest({ deck, setName, against, level, duelist, games }) {
+        async createGuest({ deck, setName, against, level, duelist, games, from }) {
             const timeline = await app.catalog.timeline();
             const setIndex = timeline.findIndex((s) => s.set_name === setName);
             const set = timeline[setIndex];
             if (!set) return 'no-set';
             if ((await unknownCards([...deck.main, ...deck.extra, ...deck.side])).length) return 'unknown-card';
+            // One address only has so many guest duels: kept at all (they go after a day), and open at
+            // once. A guest can't list theirs to close one (a token lost with its tab is gone), so
+            // past that the one left alone the longest makes way.
+            const guestKey = from ? hashGuestToken(from).slice(0, 32) : undefined;
+            if (guestKey) {
+                if ((await duels().countDocuments({ guestKey }, { limit: GUEST_STORED_DUELS })) >= GUEST_STORED_DUELS) return 'too-many';
+                const open = await duels().find({ guestKey, status: { $in: OPEN } }, { projection: { _id: 1 } }).sort({ updatedAt: 1 }).toArray();
+                for (const old of open.slice(0, Math.max(0, open.length - (GUEST_OPEN_DUELS - 1)))) await drop(old._id);
+            }
             const engine = await loadEngine();
             const mode = ruleEraFor(set.tcg_date).id;
             const token = randomBytes(24).toString('base64url');
@@ -815,6 +884,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 ...(await practice(_id, me, deck, set.tcg_date, mode, against, level, duelist, games)),
                 challengerId: null,
                 guestTokenHash: hashGuestToken(token),
+                ...(guestKey ? { guestKey } : {}),
                 expiresAt: new Date(now.getTime() + GUEST_DUEL_MS),
                 mode,
                 engineVersion: engine.version,
@@ -940,8 +1010,19 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 if (duel.kind === 'rival') await recordResult(duel, duel.players[winner]!, duel.players[team]!);
             });
         },
+        watching,
+        async settled(duel) {
+            if (OPEN.includes(duel.status as (typeof OPEN)[number])) return false;
+            if (!duel.match || duel.match.over) return true;
+            // An earlier game of a match: over when the match's last game says so.
+            return !!(await duels().findOne({ 'match.id': duel.match.id, 'match.over': true }, { projection: { _id: 1 } }));
+        },
         connect(duel, team, socket, after) {
             const id = duel._id.toHexString();
+            // (The route turns these away before the socket opens; this is for the ones that raced it.)
+            if (watching(duel, team) >= DUEL_SOCKETS_PER_PLAYER) return socket.close(WS_TRY_AGAIN_LATER, 'This duel is open in too many windows');
+            const charge = messageBudget(socket, DUEL_MESSAGES);
+            let waiting = 0;
             const entry = { socket, team };
             const set = sockets.get(id) ?? new Set();
             sockets.set(id, set.add(entry));
@@ -958,14 +1039,19 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 if (!set.size) sockets.delete(id);
             });
             socket.on('message', (raw: Buffer) => {
+                // (Hung up on: what was already on its way is dropped.)
+                if (socket.readyState !== socket.OPEN) return;
                 let parsed;
                 try {
                     parsed = DuelClientMessageSchema.safeParse(JSON.parse(raw.toString()));
                 } catch {
-                    return;
+                    return void charge();
                 }
-                if (!parsed.success) return;
+                if (!parsed.success) return void charge();
                 const message = parsed.data;
+                if ((message.type === 'back' || message.type === 'call-off') && !charge()) return;
+                if (waiting >= DUEL_MESSAGES_WAITING) return hangUp(socket);
+                waiting++;
                 void serial(id, async () => {
                     const { session } = await sessionOf(duel);
                     if (message.type === 'back') {
@@ -984,8 +1070,10 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                         quitters.set(id, team);
                         session.concede(team);
                     }
-                    else if (!session.answer(team, message.seq, message.answer)) {
+                    // (A duel keeps only so many answers: one that long is stuck, and can only be given up or called off.)
+                    else if (session.answers.length >= DUEL_MAX_ANSWERS || !session.answer(team, message.seq, message.answer)) {
                         // Not this player's turn to answer, or an answer that doesn't fit: resend the truth.
+                        charge();
                         send(socket, { type: 'state', frames: [], state: stateOf(duel, session, team), cursor: session.cursor(team) });
                         return;
                     }
@@ -1014,7 +1102,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                     } catch (rebuild) {
                         app.log.error({ err: rebuild, duel: id }, 'duel could not be rebuilt after a failed step');
                     }
-                });
+                }).finally(() => waiting--);
             });
             void serial(id, async () => {
                 const { session } = await sessionOf(duel);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
 import gsap from "gsap";
 import { EmailSchema, PasswordSchema, type PublicUser } from "@ygo/shared";
 import { useAuth } from "@/context/AuthContext";
@@ -34,6 +35,13 @@ function Heading({ kicker, title }: { kicker: string; title: string }) {
 }
 
 const Links = ({ children }: { children: ReactNode }) => <p className="ob-letter__links ob-ink">{children}</p>;
+
+/** What making an account agrees to. The pages open in a new tab, so what's typed on the letter stays. */
+const Agreement = () => (
+    <p className="ob-letter__fine ob-ink">
+        By signing up you confirm you are 16 or older and accept the <Link href="/terms" target="_blank">Terms</Link> and <Link href="/privacy" target="_blank">Privacy notice</Link>.
+    </p>
+);
 
 /** Every account form, written on the letter. `onEnter` leaves for the menu once signed in. */
 export default function LetterForms({ start, landing, reduce, onEnter, onGuest }: { start: LetterView; landing?: Landing; reduce: boolean; onEnter: () => void; onGuest: () => void }) {
@@ -203,6 +211,7 @@ export default function LetterForms({ start, landing, reduce, onEnter, onGuest }
                 <div className="ob-letter__actions">
                     <WaxButton disabled={!chips.every((c) => c.lit) || busy}>{busy ? "Sealing…" : "Accept the Invitation"}</WaxButton>
                 </div>
+                <Agreement />
                 <Links>
                     <button type="button" onClick={() => go("signin")}>Already invited? Present your invitation</button>
                     <button type="button" onClick={onGuest}>Play as a guest</button>
@@ -218,6 +227,7 @@ export default function LetterForms({ start, landing, reduce, onEnter, onGuest }
                 <div className="ob-letter__actions">
                     <WaxButton disabled={!name.ok || busy}>Claim the Name</WaxButton>
                 </div>
+                <Agreement />
             </form>
         );
     } else if (view === "reset") {

@@ -19,6 +19,19 @@ services:
         value: production
       - key: WEB_DIST
         value: web/out
+      # Whose word the server takes for a client's address (X-Forwarded-For): rate limits count
+      # by it. Unset, every proxy is believed, and so, perhaps, is an address a client writes
+      # into that header itself. Set it to the number of proxies between the internet and this
+      # service, once that number is CONFIRMED here on Render (it isn't known from outside):
+      #   1. curl -H "X-Forwarded-For: 203.0.113.99" https://<the service>/api/health
+      #   2. In the service's logs, find that request's "incoming request" line: its
+      #      req.remoteAddress is the address the server took for the client.
+      #   3. If it shows 203.0.113.99, the forged address was believed: set TRUST_PROXY (try 1,
+      #      then 2, ...) and repeat, until it shows your own public address instead - not the
+      #      forged one, and not a proxy's (too low a number shows a proxy's address, and
+      #      everyone then shares one rate limit).
+      # - key: TRUST_PROXY
+      #   value: "1"
       - key: MONGODB_DB
         value: ygo-progression
       - key: IMAGE_HOST

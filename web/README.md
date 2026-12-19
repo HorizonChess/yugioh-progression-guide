@@ -1,4 +1,4 @@
-# Yu-Gi-Oh! Progression Series Web App
+# YGO Progression Road: web app
 
 A Next.js application designed to track and simulate a "Progression Series" style journey through Yu-Gi-Oh! history. Players start from the first set (or a custom starting point), open packs, build decks, and advance through the timeline by winning matches.
 
@@ -246,6 +246,7 @@ export default function MyPage() {
 -   **`/`**: Title screen and the Duelist Kingdom onboarding (sign up on the invitation letter, sign in, password reset, Google name claim). Email links and the Google redirect land here. A new account can bring this browser's guest saves along.
 -   **`/menu`**: Main menu. Campaign Mode lists your series (solo or duo), with the new-series form (mode, rival, starting set, packs per set), invites from rivals, and any guest saves left in this browser to move into the account.
 -   **`/join`**: An invitation to a duo series, from a link (`?code=`) or a named invite (`?invite=`). Signed out, it keeps the code through sign-in.
+-   **`/privacy`** and **`/terms`**: What's kept about a player and why, and the rules of the house (with the fan-project notice and the open-source credits). Plain text pages on one sheet (`app/privacy/privacy.css`), open to anyone, signed in or not; linked from the menu's footer (Privacy · Terms · Source), the sign-up letter and the user area. The privacy page states what the code does: change one with the other. The notice's wording, the source link and the contact address are in `src/lib/about.ts`.
 -   **`/timeline`**: Timeline visualization of unlocked sets.
 -   **`/record-match`**: Match recording interface.
 -   **`/rewards`**: Reward ledger (claim wheel prizes and pity packs).
@@ -267,6 +268,9 @@ export default function MyPage() {
     -   **Double-Click to Add**: Quickly add cards to deck by double-clicking in the search panel.
 
 The app talks to the API through `src/lib/auth-client.ts` and `src/lib/repo/remote.ts`; set `NEXT_PUBLIC_API_URL` (e.g. `http://localhost:4100`) when the API is on another origin, and list the web origin in the API's `ALLOWED_ORIGINS`.
+
+### Your data (the user area)
+The medallion's panel (`components/layout/UserArea.tsx`) ends with a player's say over what's kept. Signed in: **Download my data** saves `GET /api/account/export` as a JSON file, and **Delete my account** opens a red tablet that says what goes and asks for the password (an account that only signs in with Google types its duelist name), then calls `POST /api/account/delete` and returns to the title screen. A guest has **Erase guest data**: every guest run is deleted through the repo as the run list does, then `eraseGuestData` (`lib/guest-saves.ts`) clears what's kept beside them (the record against the bots, practice-duel keys, deck drafts); preferences stay. A dialog's message may hold a field (`focusField` in `GameDialog`).
 
 ### `src/context`
 -   **`AuthContext`**: The signed-in account (or none, for a guest), sign-in and sign-out.

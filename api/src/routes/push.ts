@@ -1,12 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { ObjectId } from 'mongodb';
 import { z } from 'zod';
-import { pushSubscriptions } from '../game/push';
+import { PUSH_DEVICES_PER_USER, isPushEndpoint, pushSubscriptions } from '../game/push';
 import { requireAuth } from '../middleware/requireAuth';
 
-/** A browser's push subscription, as `PushSubscription.toJSON()` gives it. */
+/** A browser's push subscription, as `PushSubscription.toJSON()` gives it: an address at a push service (see isPushEndpoint). */
 const SubscriptionSchema = z.object({
-    endpoint: z.url().max(2000).startsWith('https://'),
+    endpoint: z.url().max(2000).startsWith('https://').refine(isPushEndpoint),
     keys: z.strictObject({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
 });
 const UnsubscribeSchema = z.strictObject({ endpoint: z.string().max(2000) });
@@ -33,6 +33,9 @@ export async function pushRoutes(app: FastifyInstance): Promise<void> {
             },
             { upsert: true },
         );
+        // A player has only so many devices: the ones subscribed longest ago make way.
+        const extra = await pushSubscriptions(app.db).find({ userId: request.user!._id }, { projection: { _id: 1 } }).sort({ createdAt: -1, _id: -1 }).skip(PUSH_DEVICES_PER_USER).toArray();
+        if (extra.length) await pushSubscriptions(app.db).deleteMany({ _id: { $in: extra.map((d) => d._id) } });
         return reply.code(204).send();
     });
 

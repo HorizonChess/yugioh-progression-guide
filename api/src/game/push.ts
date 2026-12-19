@@ -36,6 +36,28 @@ interface KeysDoc {
 
 export const pushSubscriptions = (db: Db) => db.collection<PushSubscriptionDoc>('pushSubscriptions');
 
+/** Devices one player has subscribed: past this, the oldest makes way. */
+export const PUSH_DEVICES_PER_USER = 10;
+
+/** The browsers' push services: Chrome and its kin (FCM), Firefox, Safari, Edge and Windows. */
+const PUSH_SERVICES = ['fcm.googleapis.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com', 'wns.windows.com'];
+
+/**
+ * Whether `endpoint` is an address at one of the browsers' push services, over https. A
+ * subscription is an address the server will send requests to, handed in by the client: anything
+ * else (a host inside the network, someone else's site) is not a device, and is never called.
+ */
+export function isPushEndpoint(endpoint: string): boolean {
+    let url: URL;
+    try {
+        url = new URL(endpoint);
+    } catch {
+        return false;
+    }
+    const host = url.hostname.toLowerCase();
+    return url.protocol === 'https:' && !url.port && !url.username && !url.password && PUSH_SERVICES.some((service) => host === service || host.endsWith(`.${service}`));
+}
+
 export interface Pusher {
     /** The public key a browser subscribes with. */
     publicKey: string;
@@ -74,7 +96,8 @@ export async function createPusher(db: Db, subject: string, deliver: PushDeliver
     return {
         publicKey: vapid.publicKey,
         async send(userId, message) {
-            const devices = await pushSubscriptions(db).find({ userId }).toArray();
+            // (Only real push services are called, whatever is in storage from before that was checked.)
+            const devices = (await pushSubscriptions(db).find({ userId }).toArray()).filter((d) => isPushEndpoint(d.endpoint));
             // Each device on its own: one that fails doesn't keep the others from hearing.
             const sent = await Promise.allSettled(devices.map(async (d) => {
                 try {

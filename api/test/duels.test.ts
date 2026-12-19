@@ -1,11 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { ObjectId } from 'mongodb';
 import type { MongoMemoryReplSet } from 'mongodb-memory-server';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { cardVersionAt, collectionKey, duelistById, duelistDeck, type DuelAnswer, type DuelMatchView, type DuelOnDevice, type DuelPrompt, type DuelServerMessage, type DuelState } from '@ygo/shared';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DUEL_ANSWER_MAX_LENGTH, DUEL_MAX_ANSWERS, DUEL_MAX_ANSWER_BYTES, cardVersionAt, collectionKey, duelistById, duelistDeck, type DuelAnswer, type DuelMatchView, type DuelOnDevice, type DuelPrompt, type DuelServerMessage, type DuelState } from '@ygo/shared';
 import { cardSetsCollection, cardsCollection } from '../src/cards/sync';
 import { engineDataAvailable, loadEngine } from '../src/duel/engine';
-import { decode, encode } from '../src/duel/hub';
+import { DUEL_SOCKETS_PER_PLAYER, GUEST_OPEN_DUELS, GUEST_STORED_DUELS, decode, encode } from '../src/duel/hub';
 import { DuelSession, type DuelSetup, type Team } from '@ygo/duel/session';
 import { packSessions } from '../src/game/packs';
 import { seriesCollection, seriesPlayersCollection } from '../src/game/series';
@@ -479,6 +479,136 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         expect(stored!.openKey).toBeUndefined();
     });
 
+    it('keeps only so many guest duels open from one address: the one left alone the longest makes way', async () => {
+        const start = async () => (await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [] }, setName: TIMELINE[0], against: 'solo' } })).json() as { duel: { id: string }; token: string };
+        const open = [];
+        for (let i = 0; i < GUEST_OPEN_DUELS; i++) open.push(await start());
+        // The first is played on (so it's no longer the one left alone the longest); the second isn't.
+        await playOnDevice(open[0]!.duel.id, { 'x-duel-token': open[0]!.token }, 2);
+        const sixth = await start();
+        const there = async (d: { duel: { id: string }; token: string }) => (await app.inject({ method: 'GET', url: `/api/duels/${d.duel.id}`, headers: { 'x-duel-token': d.token } })).statusCode;
+        expect(await there(open[1]!)).toBe(404);
+        for (const d of [open[0]!, open[2]!, open[3]!, open[4]!, sixth]) expect(await there(d)).toBe(200);
+        expect(await app.db.collection('duels').countDocuments({ status: 'active' })).toBe(GUEST_OPEN_DUELS);
+        // The address itself isn't stored, only a hash of it.
+        expect(JSON.stringify(await app.db.collection('duels').findOne())).not.toContain('127.0.0.1');
+
+        // A finished one doesn't count as open: nothing makes way for the next.
+        await app.inject({ method: 'POST', url: `/api/duels/${sixth.duel.id}/concede`, headers: { 'x-duel-token': sixth.token } });
+        await start();
+        for (const d of [open[0]!, open[2]!, open[3]!, open[4]!, sixth]) expect(await there(d)).toBe(200);
+
+        // And an address has only so many kept at all (they go after a day).
+        const one = await app.db.collection('duels').findOne({ status: 'finished' });
+        await app.db.collection('duels').insertMany(Array.from({ length: GUEST_STORED_DUELS }, () => ({ ...one!, _id: new ObjectId() })));
+        const refused = await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [] }, setName: TIMELINE[0], against: 'solo' } });
+        expect(refused.statusCode).toBe(409);
+        expect(refused.json().error).toMatch(/Too many/);
+    });
+
+    it('keeps only so much of a device game: so many answers, of such a size, in uploads of such a size', async () => {
+        const started = await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [] }, setName: TIMELINE[0], against: 'solo' } });
+        const { duel, token } = started.json();
+        const headers = { 'x-duel-token': token };
+        const send = (from: number, answers: string[]) => app.inject({ method: 'POST', url: `/api/duels/${duel.id}/answers`, headers, payload: { from, answers } });
+        const keep = (answers: string[]) => app.db.collection('duels').updateOne({ _id: new ObjectId(duel.id) }, { $set: { answers } });
+        const kept = async () => ((await app.db.collection('duels').findOne({ _id: new ObjectId(duel.id) }))!.answers as string[]).length;
+
+        // One answer is short, and one upload small.
+        expect((await send(0, ['x'.repeat(DUEL_ANSWER_MAX_LENGTH + 1)])).statusCode).toBe(400);
+        expect((await send(0, Array<string>(300).fill('x'.repeat(DUEL_ANSWER_MAX_LENGTH)))).statusCode).toBe(413);
+        expect(await kept()).toBe(0);
+
+        // As many answers as a duel keeps: not one more, though one can still be replaced.
+        await keep(Array<string>(DUEL_MAX_ANSWERS).fill('{}'));
+        expect((await send(DUEL_MAX_ANSWERS, ['{}'])).statusCode).toBe(413);
+        expect((await send(DUEL_MAX_ANSWERS - 1, ['{}', '{}'])).statusCode).toBe(413);
+        expect((await send(DUEL_MAX_ANSWERS - 1, ['[]'])).statusCode).toBe(200);
+        expect(await kept()).toBe(DUEL_MAX_ANSWERS);
+
+        // As much as a duel keeps, by size: what's sent counts with what stays, not with what it replaces.
+        const big = 'x'.repeat(DUEL_ANSWER_MAX_LENGTH), n = DUEL_MAX_ANSWER_BYTES / DUEL_ANSWER_MAX_LENGTH;
+        await keep(Array<string>(n).fill(big));
+        expect((await send(n, ['y'])).statusCode).toBe(413);
+        expect((await send(n - 1, [big, 'y'])).statusCode).toBe(413);
+        expect((await send(n - 1, [big])).statusCode).toBe(200);
+        expect((await send(n - 2, ['y', 'y'])).statusCode).toBe(200);
+        expect(await kept()).toBe(n);
+    });
+
+    it('opens only so many live sockets for one player on a duel, and hangs up on a flood of messages', async () => {
+        const started = await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [] }, setName: TIMELINE[0], against: 'solo' } });
+        const { duel, token } = started.json();
+        await onServer(duel.id);
+        const connect = () => app.injectWS(`/api/duels/${duel.id}/live?token=${token}`, { socket: { remoteAddress: '127.0.0.1' } } as never);
+        const sockets: Awaited<ReturnType<typeof connect>>[] = [];
+        for (let i = 0; i < DUEL_SOCKETS_PER_PLAYER; i++) sockets.push(await connect());
+        // One too many is refused before it opens (so the page backs off rather than knocking every second).
+        await expect(connect()).rejects.toThrow(/429/);
+        // A window closed makes room for another.
+        sockets[0]!.terminate();
+        const stored = (await app.duels.find(new ObjectId(duel.id)))!;
+        const watchers = () => app.duels.watching(stored, 0) + app.duels.watching(stored, 1);
+        await vi.waitFor(() => expect(watchers()).toBe(DUEL_SOCKETS_PER_PLAYER - 1));
+        /** A socket on the duel, once the board has come down it (the server is listening by then). */
+        const shown = async () => {
+            const socket = await connect();
+            await new Promise((resolve) => socket.once('message', resolve));
+            return socket;
+        };
+        const flooder = await shown();
+
+        // Far more nonsense at once than a page ever sends: the socket is closed on it.
+        const hungUp = new Promise<number>((resolve) => flooder.once('close', (code: number) => resolve(code)));
+        for (let i = 0; i < 200; i++) flooder.send('{"type":"nonsense"}');
+        expect(await hungUp).toBe(1008);
+        // So is one that piles up answers without waiting for the board (none of them to the question asked).
+        // (Its place is free once the server has let go of it: a moment after hanging up.)
+        await vi.waitFor(() => expect(watchers()).toBe(DUEL_SOCKETS_PER_PLAYER - 1), { timeout: 5000 });
+        const piler = await shown();
+        const piledUp = new Promise<number>((resolve) => piler.once('close', (code: number) => resolve(code)));
+        for (let i = 0; i < 200; i++) piler.send(JSON.stringify({ type: 'answer', seq: 9999, answer: { kind: 'choice', id: 0 } }));
+        expect(await piledUp).toBe(1008);
+        // The others (the same player's, well-behaved) are still on.
+        expect(sockets[1]!.readyState).toBe(sockets[1]!.OPEN);
+        for (const s of sockets) s.terminate();
+    });
+
+    it("keeps a rival duel's record (both decks, the seed) to itself until the match is over", async () => {
+        const yami = await player('Yami');
+        const kaiba = await player('Kaiba');
+        const id = (await yami.call('POST', '/api/series', { name: 'Battle City', mode: 'duo', startSetIndex: 0, packsPerSet: 12 })).json().series.id;
+        const { code } = (await yami.call('POST', `/api/series/${id}/invites`)).json();
+        await kaiba.call('POST', '/api/invites/accept', { code });
+        for (const userId of [await withDeck(yami, id), await withDeck(kaiba, id)]) {
+            await packSessions(app.db).insertOne({ _id: new ObjectId(), seriesId: new ObjectId(id), userId, setIndex: 0, setName: TIMELINE[0]!, source: 'set', packs: [], flipped: [], stage: 'saved', active: true, createdAt: new Date() } as never);
+        }
+        const first = (await yami.call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'rival' })).json().duel.id as string;
+        await kaiba.call('POST', `/api/duels/${first}/accept`, { deckId: 'main' });
+        await ready(first, [{ cookie: yami.cookie }, { cookie: kaiba.cookie }]);
+
+        // Being played: not for either player.
+        for (const p of [yami, kaiba]) {
+            const res = await p.call('GET', `/api/duels/${first}/record`);
+            expect(res.statusCode).toBe(409);
+            expect(res.body).not.toContain('seed');
+        }
+        // Game 1 is over but the match isn't (game 2 is to come, with the same decks): still not.
+        await yami.call('POST', `/api/duels/${first}/concede`);
+        const second = (await lookAt(first, { cookie: yami.cookie })).duel.next as string;
+        expect(second).toBeTruthy();
+        expect((await kaiba.call('GET', `/api/duels/${first}/record`)).statusCode).toBe(409);
+        // The match given up (before game 2 began): now the game that was played can be had, by its players only.
+        await yami.call('POST', `/api/duels/${second}/concede`);
+        await app.settleBackground();
+        for (const p of [yami, kaiba]) {
+            const res = await p.call('GET', `/api/duels/${first}/record`);
+            expect(res.statusCode).toBe(200);
+            expect(res.json()).toMatchObject({ setup: { seed: expect.any(Array) }, answers: expect.any(Array) });
+        }
+        expect((await (await player('Joey')).call('GET', `/api/duels/${first}/record`)).statusCode).toBe(404);
+    });
+
     it('refuses a guest deck that is too small, has unknown cards, or is at a set that does not exist', async () => {
         const post = (payload: object) => app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [] }, setName: TIMELINE[0], against: 'bot', ...payload } });
         expect((await post({ deck: { main: DECK.slice(0, 30), extra: [] } })).statusCode).toBe(400);
@@ -584,7 +714,7 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         for (const userId of [await withDeck(yami, id), await withDeck(kaiba, id)]) {
             await packSessions(app.db).insertOne({ _id: new ObjectId(), seriesId: new ObjectId(id), userId, setIndex: 0, setName: TIMELINE[0]!, source: 'set', packs: [], flipped: [], stage: 'saved', active: true, createdAt: new Date() } as never);
         }
-        for (const [p, endpoint] of [[yami, 'https://push.example/yami'], [kaiba, 'https://push.example/kaiba']] as const) {
+        for (const [p, endpoint] of [[yami, 'https://fcm.googleapis.com/fcm/send/yami'], [kaiba, 'https://fcm.googleapis.com/fcm/send/kaiba']] as const) {
             await p.call('POST', '/api/push/subscriptions', { endpoint, keys: { p256dh: 'BPk3', auth: 'a1' } });
         }
         const duelId = (await yami.call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'rival' })).json().duel.id;
@@ -627,7 +757,7 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         expect(told).toHaveLength(1);
         expect(told[0]).toMatchObject({ type: 'duel-turn', read: false, payload: { from: mover.name, duelId } });
         expect((await mover.call('GET', '/api/notifications')).json().notifications).toEqual([]);
-        expect(pushed).toEqual([{ endpoint: `https://push.example/${away.name.toLowerCase()}`, message: expect.objectContaining({ title: 'Your move', tag: `duel:${duelId}` }) }]);
+        expect(pushed).toEqual([{ endpoint: `https://fcm.googleapis.com/fcm/send/${away.name.toLowerCase()}`, message: expect.objectContaining({ title: 'Your move', tag: `duel:${duelId}` }) }]);
 
         // Opening the duel is reading it.
         await playUntilStuck(away);
@@ -641,7 +771,7 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         await app.settleBackground();
         expect((await away.call('GET', '/api/notifications')).json().notifications).toMatchObject([{ type: 'duel-result', payload: { youWon: true, from: mover.name } }]);
         expect((await mover.call('GET', '/api/notifications')).json().notifications).toEqual([]);
-        expect(pushed.map((p) => p.endpoint)).toEqual([`https://push.example/${away.name.toLowerCase()}`]);
+        expect(pushed.map((p) => p.endpoint)).toEqual([`https://fcm.googleapis.com/fcm/send/${away.name.toLowerCase()}`]);
     });
 
     it('calls a rival duel off only when both players agree: nothing is recorded, and a new challenge can be sent', async () => {

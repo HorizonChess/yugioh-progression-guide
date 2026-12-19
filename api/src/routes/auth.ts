@@ -5,6 +5,7 @@ import { clearSessionCookie, SESSION_COOKIE, setSessionCookie } from '../auth/co
 import { burnPasswordCheck, hashPassword, verifyPassword } from '../auth/passwords';
 import type { EmailFlows } from '../auth/email-flows';
 import { createSession, deleteSession, deleteUserSessions } from '../auth/sessions';
+import { clearLoginFailures, loginKey, loginLocked, noteLoginFailure } from '../auth/throttles';
 import { consumeToken } from '../auth/tokens';
 import {
     AccountTakenError,
@@ -69,11 +70,21 @@ export async function authRoutes(app: FastifyInstance, options: { secureCookies:
             ? await findUserByEmail(app.db, body.identifier)
             : await findUserByDuelistName(app.db, body.identifier);
 
+        // After too many wrong passwords for one account, wherever they came from, no more are
+        // looked at for a while (the right one included, so the refusal can't be used to test one).
+        // A name with no account is counted and refused the same way.
+        const throttle = loginKey(user?._id, body.identifier);
+        if (await loginLocked(app.db, throttle)) {
+            return reply.code(429).send({ error: 'Too many sign-in attempts. Try again in a few minutes, or reset your password.' });
+        }
+
         // One answer and one cost for every failure, so nothing reveals which accounts exist.
         const ok = user?.passwordHash ? await verifyPassword(user.passwordHash, body.password) : await burnPasswordCheck(body.password);
         if (!user || !ok) {
+            await noteLoginFailure(app.db, throttle);
             return reply.code(401).send({ error: 'Wrong email, duelist name or password' });
         }
+        await clearLoginFailures(app.db, throttle);
 
         setSessionCookie(reply, await createSession(app.db, user._id), secureCookies);
         return { user: toPublicUser(user) };
@@ -102,9 +113,11 @@ export async function authRoutes(app: FastifyInstance, options: { secureCookies:
         return taken ? { available: false, reason: 'Already taken' } : { available: true };
     });
 
-    /** Re-sends the confirmation email to the signed-in user. */
+    /** Re-sends the confirmation email to the signed-in user (their own address, so it can say when it's too soon). */
     app.post('/verify/send', { preHandler: requireAuth, config: { rateLimit: { max: 3, timeWindow: '1 minute' } } }, async (request, reply) => {
-        if (!request.user!.emailVerified) emailFlows.queueVerification(request.user!);
+        if (!request.user!.emailVerified && !(await emailFlows.resendVerification(request.user!))) {
+            return reply.code(429).send({ error: 'A confirmation email was sent a moment ago. Check your inbox (and spam), or try again in a few minutes.' });
+        }
         return reply.code(204).send();
     });
 
@@ -136,6 +149,8 @@ export async function authRoutes(app: FastifyInstance, options: { secureCookies:
             return reply.code(400).send(BAD_LINK);
         }
         await deleteUserSessions(app.db, spent.userId);
+        // The mailbox's owner has spoken: wrong guesses at the old password hold nobody back now.
+        await clearLoginFailures(app.db, loginKey(spent.userId, ''));
         return reply.code(204).send();
     });
 }

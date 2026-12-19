@@ -659,8 +659,26 @@ html::-webkit-scrollbar-corner,
 .menu-yugi__glow { position: absolute; left: 67%; top: 54%; width: 22%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255, 200, 90, 0.45), transparent 65%); mix-blend-mode: screen; animation: menu-glow 2.6s ease-in-out infinite; }
 @keyframes menu-glow { 50% { opacity: 0.55; transform: scale(0.92); } }
 .menu-screen__foot { position: relative; display: flex; justify-content: space-between; padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); font: 700 11px/1 var(--font-main); letter-spacing: 0.16em; text-transform: uppercase; color: #a99d80; background: linear-gradient(rgba(10, 7, 4, 0.4), rgba(10, 7, 4, 0.85)); box-shadow: inset 0 1px 0 rgba(224, 181, 79, 0.35); }
-.menu-screen__privacy { margin-left: 14px; color: inherit; opacity: 0.7; text-decoration: none; }
-.menu-screen__privacy:hover { opacity: 1; color: #e0b54f; }
+/* In the footer: the pages about the game, and whose game it isn't. One line on a wide screen; the
+   notice drops to a line of its own on a narrower one. Kept low, so Yugi's tablet stays clear of it. */
+.menu-screen__foot { align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.menu-screen__links { display: flex; }
+.menu-screen__links a { color: inherit; opacity: 0.8; text-decoration: none; }
+.menu-screen__links a + a::before { content: "·"; margin: 0 8px; }
+.menu-screen__links a:hover, .menu-screen__links a:focus-visible { opacity: 1; color: #e0b54f; }
+.menu-screen__notice { order: 5; flex: 1 0 100%; margin: 0; text-align: center; font: 600 10px/1.4 var(--font-main); letter-spacing: 0.02em; text-transform: none; opacity: 0.75; }
+@media (min-width: 1200px) {
+  .menu-screen__foot { flex-wrap: nowrap; }
+  .menu-screen__notice { order: -1; flex: 1 1 auto; line-height: 1.1; }
+  .menu-screen__foot > span:first-child { order: -2; }
+}
+@media (min-width: 900px) and (max-width: 1199px) { .guide--bare .guide__tablet { margin-bottom: calc(54px + var(--guide-rise, 0px)); } }
+/* Phones: the version and the links share the first line. */
+@media (max-width: 899px) {
+  .menu-screen__foot { letter-spacing: 0.1em; }
+  .menu-screen__foot > span:first-child { display: none; }
+}
+@media (max-width: 399px) { .menu-screen__foot { letter-spacing: 0.03em; } }
 /* phones: Yugi heads the screen, the menu below */
 @media (max-width: 899px) {
   .menu-screen__body { grid-template-columns: 1fr; align-content: start; gap: 0; padding: 14px 16px 16px; }
@@ -718,6 +736,11 @@ html::-webkit-scrollbar-corner,
 .user-panel__row:disabled { opacity: 0.6; cursor: default; }
 .user-panel__note { margin: 0; padding: 0 6px 10px; font: 600 12px/1.4 var(--font-main); color: #a99d80; }
 .user-panel__note--bad { color: #ff9c8a; }
+/* what's kept about the player: a copy of it, deleting it. Quiet links at the panel's foot. */
+.user-panel__data { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 6px 2px; border-top: 1px solid rgba(224, 181, 79, 0.18); }
+.user-panel__data button, .user-panel__data a { min-height: 28px; padding: 0; border: 0; background: none; cursor: pointer; font: 600 12px/28px var(--font-main); color: #a99d80; text-decoration: underline; text-decoration-color: rgba(169, 157, 128, 0.4); text-underline-offset: 3px; }
+.user-panel__data button:hover:not(:disabled), .user-panel__data button:focus-visible, .user-panel__data a:hover, .user-panel__data a:focus-visible { color: #ffe08a; }
+.user-panel__data button:disabled { opacity: 0.6; cursor: default; }
 /* the guide's switch: a track with a gold knob */
 .user-panel__switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .user-panel__switch i { flex: none; position: relative; width: 40px; height: 22px; border-radius: 11px; background: #120d08; box-shadow: inset 0 0 0 1px rgba(224, 181, 79, 0.5), inset 0 2px 4px #000; transition: background 0.2s; }

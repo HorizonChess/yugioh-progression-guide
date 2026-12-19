@@ -118,7 +118,8 @@ function DuelPageContent() {
                     <div className="dl">
                         <p>This duel hit a server error and can&rsquo;t be picked up again. Sorry!</p>
                         <p><small>{broken}</small></p>
-                        <button type="button" className="dl-btn" onClick={save}>Download the duel record</button>
+                        {/* A duel against a person keeps its record back until the match is over: it would show the other's deck. */}
+                        {!rival && <button type="button" className="dl-btn" onClick={save}>Download the duel record</button>}
                         <button type="button" className="dl-btn" onClick={end}>{rival ? "End it (it counts as a loss)" : "End this duel"}</button>
                         <button type="button" className="dl-btn" onClick={() => router.push(home)}>Back</button>
                     </div>

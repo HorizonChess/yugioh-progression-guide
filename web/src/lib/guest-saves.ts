@@ -5,6 +5,21 @@ import { loadPersistedState, persistState, type SaveSlot } from "@/lib/storage";
 /** The guest saves kept in this browser. */
 export const guestSaves = (): SaveSlot[] => loadPersistedState().saves;
 
+/**
+ * What this browser keeps of a guest's play, besides the saves: their record against the bots (with
+ * the decks won), the keys to their practice duels, and which deck they used last. Preferences
+ * (sound, the guide) aren't the player's data and stay.
+ */
+const GUEST_KEYS = ["ygo-bot-record", "guestDuelTokens", "ygo-deck-used", "ygo-arena-record-seen", "ygo-arena-decks-seen", "yugioh-progression-save"];
+
+/** Erases every guest save in this browser, and what's kept with them. Nothing brings them back. */
+export function eraseGuestData(): void {
+    // A deck being built is kept per save (`deckDraft:<save id>`, lib/deck-draft.ts).
+    const drafts = guestSaves().map((save) => `deckDraft:${save.id}`);
+    persistState({ saves: [], activeSaveId: null });
+    for (const key of [...GUEST_KEYS, ...drafts]) localStorage.removeItem(key);
+}
+
 const clip = (text: string, fallback: string) => text.trim().slice(0, 40).trim() || fallback;
 const index = (n: number) => Math.max(0, Math.floor(n));
 

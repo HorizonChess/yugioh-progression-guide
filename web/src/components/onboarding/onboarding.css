@@ -72,6 +72,8 @@
 .ob-logo-sub { margin: 0; font-family: var(--font-cinzel), serif; font-weight: 700; letter-spacing: 0.55em; text-indent: 0.55em; text-transform: uppercase; font-size: clamp(0.85rem, 2.6vw, 1.5rem); color: #ecd59b; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
 .ob-welcome, .ob-banner { margin: 0.5rem 0 0; font-style: italic; font-size: 1.15rem; color: #f0dcae; text-shadow: 0 1px 8px #000; }
 .ob-banner { font-style: normal; font-size: 0.95rem; border: 1px solid rgba(236,213,155,0.4); padding: 0.4rem 0.9rem; border-radius: 4px; background: rgba(0,0,0,0.35); }
+/* whose game it isn't: small print on the desk's bottom edge, out of the title's way */
+.ob-legal { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 0 1rem calc(0.6rem + env(safe-area-inset-bottom)); text-align: center; font: 400 0.7rem/1.4 var(--font-fell), serif; letter-spacing: 0.02em; color: #cdbb8d; opacity: 0.8; text-shadow: 0 1px 4px #000; pointer-events: none; }
 .ob-press { margin-top: clamp(2rem, 8vh, 4.5rem); background: none; border: 0; cursor: pointer; font-family: var(--font-cinzel), serif; letter-spacing: 0.45em; text-indent: 0.45em; text-transform: uppercase; font-size: 0.95rem; color: #f3e1b3; text-shadow: 0 0 12px rgba(255,190,90,0.6); }
 
 /* ---------- paper ---------- */
@@ -212,6 +214,10 @@
 .ob-wax-btn:focus-visible, .ob-google:focus-visible, .ob-letter__links button:focus-visible, .ob-desk-link:focus-visible, .ob-press:focus-visible, .ob-env-hint:focus-visible { outline: 2px dashed #b8860b; outline-offset: 4px; }
 .ob-google { padding: 0.7rem 1.2rem; border-radius: 999px; border: 1px solid rgba(90,60,30,0.45); font-family: var(--font-cinzel), serif; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); background: rgba(255,250,235,0.45); }
 .ob-google:hover { background: rgba(255,250,235,0.8); }
+/* under the seal: what signing up agrees to */
+.ob-letter__fine { margin: 0; text-align: center; font-size: 0.82rem; line-height: 1.35; color: var(--ink-soft); }
+.ob-letter__fine a { color: inherit; text-decoration: underline; text-decoration-color: rgba(109,76,48,0.45); text-underline-offset: 2px; }
+.ob-letter__fine a:hover, .ob-letter__fine a:focus-visible { color: var(--ink); text-decoration-color: currentColor; }
 .ob-letter__links { margin: 0.2rem 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem 1.2rem; }
 .ob-letter__links button { background: none; border: 0; padding: 0; cursor: pointer; font-family: var(--font-fell), serif; font-style: italic; font-size: 1rem; color: var(--ink-soft); text-decoration: underline; text-decoration-color: rgba(109,76,48,0.35); text-underline-offset: 3px; }
 .ob-letter__links button:hover { color: var(--ink); text-decoration-color: currentColor; }

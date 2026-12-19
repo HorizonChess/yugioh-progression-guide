@@ -164,8 +164,8 @@ export default function Envelope({ reduce, onLetterOut, onSignIn, onGuest }: { r
                         <Postmark />
                         <div className="ob-env__address">
                             <p className="ob-write ob-write--small">Welcome to the</p>
-                            <p className="ob-write ob-write--big">Yu-Gi-Oh!</p>
-                            <p className="ob-write ob-write--big">Progression Series</p>
+                            <p className="ob-write ob-write--big">YGO</p>
+                            <p className="ob-write ob-write--big">Progression Road</p>
                             <svg viewBox="0 0 300 20" className="ob-flourish-svg" aria-hidden>
                                 <path className="ob-flourish" d="M4 12 C60 2 110 18 160 10 S250 4 296 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                             </svg>

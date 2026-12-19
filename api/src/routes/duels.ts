@@ -2,7 +2,7 @@ import { ObjectId } from 'mongodb';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { BOT_LEVELS, CardIdSchema, DeviceAnswersSchema, PregameActionSchema, STARTER_DECKS, borrowKey, borrowedDeck, deckProblem, duelistById, duelistHasEra, ownedCountsById } from '@ygo/shared';
 import { z } from 'zod';
-import { duelsCollection, type Deck, type DuelDoc, type DuelProblem, type Seat } from '../duel/hub';
+import { DUEL_SOCKETS_PER_PLAYER, duelsCollection, type Deck, type DuelDoc, type DuelProblem, type Seat } from '../duel/hub';
 import type { Team } from '@ygo/duel/session';
 import { findPlayer, findSeries } from '../game/series';
 import { loadUser, requireAuth } from '../middleware/requireAuth';
@@ -51,7 +51,14 @@ const PROBLEMS: Record<DuelProblem, [number, string]> = {
     'not-waiting': [409, 'That challenge is no longer open'],
     'not-now': [409, 'That can\'t be done right now'],
     'bad-side': [409, 'That isn\'t your registered deck with cards swapped: each part must keep its size'],
+    'too-many': [409, 'Too many practice duels are open or were started lately: finish or leave one, or try again later'],
+    'too-long': [413, 'This duel has grown too long to keep'],
 };
+/**
+ * The most one upload of a device game's answers weighs. The page sends the few answers given
+ * since its last upload; a whole game at once (after a spell offline) is some tens of KB.
+ */
+const ANSWERS_BODY_BYTES = 256 * 1024;
 const fail = (reply: FastifyReply, problem: DuelProblem) => reply.code(PROBLEMS[problem][0]).send({ error: PROBLEMS[problem][1] });
 
 /** A duel's public summary (no decks, no answers). */
@@ -181,7 +188,7 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
         for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
         const known = await app.catalog.cardsByIds([...counts.keys()]);
         if (known.length !== counts.size || [...counts.values()].some((n) => n > 3)) return reply.code(409).send({ error: 'That deck is not legal' });
-        const created = await app.duels.createGuest({ deck: { ...deck, side: deck.side ?? [] }, setName, against, level, duelist, games });
+        const created = await app.duels.createGuest({ deck: { ...deck, side: deck.side ?? [] }, setName, against, level, duelist, games, from: request.ip });
         if (typeof created === 'string') return fail(reply, created);
         return reply.code(201).send({ duel: summary(created.duel), token: created.token });
     });
@@ -242,6 +249,12 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
         const duel = await duelFor(request, reply);
         if (!duel) return;
         if (teamIn(duel, request) === null || !duel.setup) return reply.code(404).send({ error: 'Not found' });
+        // Between two players it holds what neither may see while they play: the rival's deck and
+        // the seed the cards are dealt from. It's theirs once the duel (and its match) is over.
+        // (Against the bot there's nothing to hide: the game is played on the player's own device.)
+        if (duel.players.every((p) => !p.bot) && !(await app.duels.settled(duel))) {
+            return reply.code(409).send({ error: 'The record of a duel against your rival can be downloaded once the match is over' });
+        }
         return { id: duel._id.toHexString(), status: duel.status, setup: duel.setup, answers: duel.answers };
     });
 
@@ -299,7 +312,7 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(204).send();
     });
 
-    app.post('/duels/:duelId/answers', { preHandler: loadUser, config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (request, reply) => {
+    app.post('/duels/:duelId/answers', { preHandler: loadUser, bodyLimit: ANSWERS_BODY_BYTES, config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (request, reply) => {
         const body = DeviceAnswersSchema.safeParse(request.body);
         if (!body.success) return reply.code(400).send({ error: 'Invalid input' });
         const duel = await duelFor(request, reply);
@@ -311,7 +324,18 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
         return { duel: summary(after), ...(after.match ? { match: app.duels.matchView(after, team) } : {}) };
     });
 
-    app.get('/duels/:duelId/live', { websocket: true, preHandler: loadUser }, async (socket, request) => {
+    // A player with the duel already open in too many windows is refused before another socket
+    // opens (a plain 429, so the page's retries back off; a socket opened and shut again would
+    // have it knock every second). Anyone else is answered once it's open, as before.
+    const roomToWatch = async (request: FastifyRequest, reply: FastifyReply) => {
+        const duel = await visibleDuel(request);
+        const team = duel ? teamIn(duel, request) : null;
+        if (duel && team !== null && app.duels.watching(duel, team) >= DUEL_SOCKETS_PER_PLAYER) {
+            return reply.code(429).send({ error: 'This duel is open in too many windows' });
+        }
+    };
+
+    app.get('/duels/:duelId/live', { websocket: true, preHandler: [loadUser, roomToWatch] }, async (socket, request) => {
         const duel = await visibleDuel(request);
         // (A game played on the device has no live socket: the page plays it.)
         const team = duel && duel.status === 'active' && !duel.setup?.onDevice ? teamIn(duel, request) : null;

@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Trusts the `hops` proxies nearest the server, whatever their addresses. */
+export const hopsTrusted = (hops: number) => (_address: string, hop: number) => hop < hops;
+
 /**
  * Server configuration, read once from the environment at startup. Secrets
  * (the Mongo URI and, later, OAuth/SMTP credentials) only ever come from here,
@@ -35,7 +38,7 @@ const EnvSchema = z.object({
     SMTP_USER: z.string().min(1).optional(),
     /** A Gmail app password. Google displays it in groups of four; the spaces aren't part of it. */
     SMTP_PASSWORD: z.string().min(1).transform(value => value.replace(/\s+/g, '')).optional(),
-    /** The From header, e.g. `Yu-Gi-Oh Progression Guide <me@gmail.com>`. Defaults to `SMTP_USER`. */
+    /** The From header, e.g. `YGO Progression Road <me@gmail.com>`. Defaults to `SMTP_USER`. */
     MAIL_FROM: z.string().min(1).optional(),
     /**
      * The fallback when this host can't reach the SMTP server (Render's free plan blocks the mail
@@ -48,6 +51,37 @@ const EnvSchema = z.object({
     GMAIL_CLIENT_SECRET: z.string().min(1).optional(),
     /** Where the browser lands after Google sign-in. Defaults to PUBLIC_URL; set to the Next dev server locally. */
     WEB_URL: z.url().optional(),
+    /**
+     * Which proxies in front of the server are believed when they say who the client is
+     * (`X-Forwarded-For`): rate limits count by that address. A number is how many proxies sit in
+     * front: that many hops, counted from the server, are trusted, and the address one further out
+     * is the client's (only right where nothing reaches the server except through those proxies,
+     * as on Render; anyone connecting straight to it could name any address). Or a comma-separated
+     * list of the proxies' addresses or ranges (`10.0.0.0/8, 127.0.0.1`); or `true`/`false` for
+     * all or none. Unset: all of them in production (a client can then name any address it likes
+     * in the header, unless the first proxy overwrites it), none elsewhere.
+     */
+    TRUST_PROXY: z
+        .string()
+        .trim()
+        .optional()
+        .transform((value, ctx): boolean | string[] | ((address: string, hop: number) => boolean) | undefined => {
+            if (!value) return undefined;
+            if (value === 'true' || value === 'false') return value === 'true';
+            // (As a function: Fastify takes a bare number to mean "trust nothing". Hop 0 is whoever connected to the server.)
+            if (/^\d{1,2}$/.test(value)) return hopsTrusted(Number(value));
+            const ranges = value.split(',').map(range => range.trim()).filter(Boolean);
+            if (ranges.length && ranges.every(range => /^[0-9a-fA-F:.]+(\/\d{1,3})?$/.test(range))) return ranges;
+            ctx.addIssue({ code: 'custom', message: 'must be true, false, a number of proxies, or a comma-separated list of addresses or ranges' });
+            return z.NEVER;
+        }),
+    /**
+     * Email to one address is held back so nobody's inbox can be flooded through the sign-up,
+     * "send it again" and "forgot password" forms: one message every MAIL_COOLDOWN_SECONDS, and
+     * MAIL_DAILY_MAX in a day.
+     */
+    MAIL_COOLDOWN_SECONDS: z.coerce.number().int().min(0).default(120),
+    MAIL_DAILY_MAX: z.coerce.number().int().positive().default(8),
 });
 
 export type Config = z.infer<typeof EnvSchema>;

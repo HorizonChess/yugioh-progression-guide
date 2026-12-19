@@ -1,4 +1,4 @@
-# Yu-Gi-Oh! Progression Guide
+# YGO Progression Road
 
 A web app for playing a Yu-Gi-Oh! "progression series": you start in 2002 with the
 first booster set, open packs, build a deck from what you pulled, and unlock each
@@ -25,6 +25,11 @@ new set in release order by winning duels.
   Steal copies a card from their binder, and a bell shows their moves live.
 - **Guest play** with saves stored in the browser. Signing up (or in) offers to
   move them into the account.
+- **Your data is yours**: the user area has "Download my data" (everything the
+  server holds about you, as a JSON file: `GET /api/account/export`) and "Delete my
+  account" (`POST /api/account/delete`, confirmed with your password). A guest has
+  "Erase guest data" there instead. What's kept and why is on `/privacy`; the
+  rules of the house are on `/terms`.
 - A custom stone-and-parchment design with an animated guide character.
 
 ## Tech stack
@@ -117,4 +122,11 @@ More detail on the architecture, pack logic and design system is in
 [web/README.md](web/README.md) and
 [web/src/data/pack_opening_rules.md](web/src/data/pack_opening_rules.md).
 
-_Yu-Gi-Oh! is a trademark of Konami. This is a non-commercial fan project._
+## Licence
+
+The project's own code is under the [GNU AGPL, version 3 or later](LICENSE). What it
+builds on, and what the licence doesn't cover (the cards themselves), is in
+[NOTICE.md](NOTICE.md).
+
+_Unofficial fan project. Not affiliated with or endorsed by Konami. Yu-Gi-Oh! is a
+trademark of its owners. This is a non-commercial fan project._

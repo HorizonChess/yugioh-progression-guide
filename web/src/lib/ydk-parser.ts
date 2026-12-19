@@ -54,7 +54,7 @@ export function parseYDKWithSections(content: string): { main: number[], extra: 
  * Generates YDK file content from deck sections.
  */
 export function generateYDK(deck: { main: number[], extra: number[], side: number[] }): string {
-    const lines = ['#created by Progression Series Guide', '#main'];
+    const lines = ['#created by YGO Progression Road', '#main'];
     deck.main.forEach(id => lines.push(id.toString()));
     lines.push('#extra');
     deck.extra.forEach(id => lines.push(id.toString()));
@@ -67,7 +67,7 @@ export function generateYDK(deck: { main: number[], extra: number[], side: numbe
  * Generates YDK file content from a flat collection (main deck only format).
  */
 export function generateYDKFromCollection(collection: Collection): string {
-    const lines = ['#created by Progression Series Guide', '#main'];
+    const lines = ['#created by YGO Progression Road', '#main'];
 
     for (const [id, count] of ownedCountsById(collection)) {
         for (let i = 0; i < count; i++) lines.push(id.toString());

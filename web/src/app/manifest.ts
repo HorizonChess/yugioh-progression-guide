@@ -8,8 +8,8 @@ const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 export default function manifest(): MetadataRoute.Manifest {
     return {
-        name: "Yu-Gi-Oh! Progression Series",
-        short_name: "YGO Series",
+        name: "YGO Progression Road",
+        short_name: "YGO Road",
         description: "Open packs set by set, build decks and duel through the game's history.",
         id: `${base}/`,
         start_url: `${base}/`,

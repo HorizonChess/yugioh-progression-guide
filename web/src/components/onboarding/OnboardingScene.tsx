@@ -7,6 +7,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useAuth } from "@/context/AuthContext";
 import { verifyEmail } from "@/lib/auth-client";
+import { FAN_NOTICE } from "@/lib/about";
 import Desk from "./Desk";
 import Envelope from "./Envelope";
 import Letter from "./Letter";
@@ -98,10 +99,10 @@ export default function OnboardingScene() {
             {scene?.title && (
                 <div className="ob-stage ob-title" onClick={start}>
                     <h1 className="ob-logo">
-                        <span className="ob-logo__main">YU-GI-OH!</span>
-                        <span className="ob-logo__shine" aria-hidden>YU-GI-OH!</span>
+                        <span className="ob-logo__main">YGO</span>
+                        <span className="ob-logo__shine" aria-hidden>YGO</span>
                     </h1>
-                    <p className="ob-logo-sub">Progression Series</p>
+                    <p className="ob-logo-sub">Progression Road</p>
                     {banner && <p role="status" className="ob-banner">{banner}</p>}
                     {user && <p className="ob-welcome">Welcome back, {user.duelistName}</p>}
                     {/* Focused, so Enter or Space starts; its click bubbles to the title's. */}
@@ -110,6 +111,8 @@ export default function OnboardingScene() {
                     </button>
                 </div>
             )}
+            {/* Outside the title (a tap anywhere on that starts): small print along the bottom edge. */}
+            {scene?.title && <p className="ob-legal">{FAN_NOTICE}</p>}
             {scene?.envelope && (
                 <div className={`ob-stage ${scene.letter ? "ob-stage--behind" : ""}`}>
                     <Envelope

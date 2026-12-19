@@ -10,12 +10,15 @@ import { createEmailFlows } from './auth/email-flows';
 import { AUTH_PAGE_PATH } from './auth/landing';
 import { ensureGoogleIndexes } from './auth/google/pending';
 import { ensureSessionIndexes } from './auth/sessions';
+import { ensureThrottleIndexes } from './auth/throttles';
 import { ensureTokenIndexes } from './auth/tokens';
 import { ensureUserIndexes } from './auth/users';
 import { registerBackground } from './background';
 import { createCardCatalog, type CardCatalog } from './cards/catalog';
 import type { Config } from './config';
 import { connectDb } from './db';
+import { errorHandler } from './errors';
+import { logRequest } from './logging';
 import { createDuelHub, ensureDuelIndexes, type DuelHub } from './duel/hub';
 import { ensureInviteIndexes } from './game/invites';
 import { ensureMatchIndexes } from './game/matches';
@@ -26,6 +29,7 @@ import { migrateCardIds } from './cards/card-ids-migration';
 import { createMailer, type Mailer } from './mail/mailer';
 import { cors } from './middleware/cors';
 import { originCheck } from './middleware/originCheck';
+import { accountRoutes } from './routes/account';
 import { authRoutes } from './routes/auth';
 import { deckRoutes } from './routes/decks';
 import { duelRoutes } from './routes/duels';
@@ -92,14 +96,18 @@ declare module 'fastify' {
 export async function buildApp({ config, logger, googleFetch, mailer, pushDelivery }: AppOptions): Promise<FastifyInstance> {
     const rewriteSegment = config.WEB_DIST ? nextSegmentRewrite(config.WEB_DIST) : null;
     const app = Fastify({
-        logger: logger ?? config.NODE_ENV !== 'test',
-        // Render terminates TLS at its proxy; trust it so rate limits see client IPs.
-        trustProxy: config.NODE_ENV === 'production',
+        // Requests are logged without their query strings (see logRequest).
+        logger: (logger ?? config.NODE_ENV !== 'test') ? { serializers: { req: logRequest } } : false,
+        // Render terminates TLS at its proxy; trust it so rate limits see client IPs. Which proxies
+        // exactly is TRUST_PROXY's to say; unset, all of them in production.
+        trustProxy: config.TRUST_PROXY ?? config.NODE_ENV === 'production',
         rewriteUrl: (req) => {
             const url = req.url ?? '/';
             return rewriteSegment ? rewriteSegment(url) : url;
         },
     });
+    // Before any route: a route keeps the error handler that was set when it was added.
+    app.setErrorHandler(errorHandler);
 
     await app.register(helmet, {
         contentSecurityPolicy: {
@@ -127,6 +135,7 @@ export async function buildApp({ config, logger, googleFetch, mailer, pushDelive
     await ensureSessionIndexes(app.db);
     await ensureGoogleIndexes(app.db);
     await ensureTokenIndexes(app.db);
+    await ensureThrottleIndexes(app.db);
     await ensureSeriesIndexes(app.db);
     await ensurePackIndexes(app.db);
     await ensureNotificationIndexes(app.db);
@@ -147,7 +156,7 @@ export async function buildApp({ config, logger, googleFetch, mailer, pushDelive
     app.decorate('duels', createDuelHub(app, { engineHost: config.IMAGE_HOST }));
 
     const publicUrl = config.PUBLIC_URL ?? `http://localhost:${config.PORT}`;
-    const emailFlows = createEmailFlows(app, mailer ?? createMailer(config, app.log), config.WEB_URL ?? publicUrl);
+    const emailFlows = createEmailFlows(app, mailer ?? createMailer(config, app.log), config.WEB_URL ?? publicUrl, { cooldownMs: config.MAIL_COOLDOWN_SECONDS * 1000, perDay: config.MAIL_DAILY_MAX });
 
     // Rate limits cover the API only: a single page load fetches dozens of static chunks.
     await app.register(async (api) => {
@@ -172,6 +181,7 @@ export async function buildApp({ config, logger, googleFetch, mailer, pushDelive
         await api.register(pushRoutes, { prefix: '/push' });
         await api.register(inviteRoutes, { prefix: '/invites' });
         await api.register(profileRoutes);
+        await api.register(accountRoutes, { prefix: '/account', secureCookies });
         if (config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET) {
             await api.register(googleRoutes, {
                 prefix: '/auth/google',

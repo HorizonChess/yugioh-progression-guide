@@ -360,12 +360,22 @@ export interface DuelOnDevice {
 }
 
 /**
+ * The most one duel keeps: answers, and their size together. A game is some hundreds of answers of
+ * a few dozen characters each (the longest of many bot games: 1,300 answers, 33 KB), so these are
+ * far past any real one; they're here so a duel can't be used to fill the database.
+ */
+export const DUEL_MAX_ANSWERS = 20_000;
+export const DUEL_MAX_ANSWER_BYTES = 1_000_000;
+/** The longest one answer may be (the longest seen is 61 characters). */
+export const DUEL_ANSWER_MAX_LENGTH = 1000;
+
+/**
  * The answers of a game played on the device, from answer `from` on (earlier ones taken back are
  * replaced). `end`: the game is over, and how (the server books it as it's told).
  */
 export const DeviceAnswersSchema = z.strictObject({
-    from: z.number().int().min(0).max(20_000),
-    answers: z.array(z.string().max(4000)).max(5000),
+    from: z.number().int().min(0).max(DUEL_MAX_ANSWERS),
+    answers: z.array(z.string().max(DUEL_ANSWER_MAX_LENGTH)).max(5000),
     end: z.strictObject({ winner: z.enum(['me', 'opp']).nullable(), reason: z.string().max(300) }).optional(),
 });
 export type DeviceAnswers = z.infer<typeof DeviceAnswersSchema>;

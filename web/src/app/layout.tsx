@@ -36,11 +36,11 @@ const IMAGE_READY = `(function(){var ok=false,q=[],st;function set(t){t.setAttri
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 export const metadata: Metadata = {
-  title: "Yu-Gi-Oh! Progression Series",
+  title: "YGO Progression Road",
   description: "Track your progression series journey",
   // Installed on a phone's home screen it opens as an app (the manifest: app/manifest.ts).
-  applicationName: "YGO Series",
-  appleWebApp: { capable: true, title: "YGO Series", statusBarStyle: "black" },
+  applicationName: "YGO Road",
+  appleWebApp: { capable: true, title: "YGO Road", statusBarStyle: "black" },
   icons: { apple: `${BASE}/icons/apple-touch-icon.png` },
 };
 

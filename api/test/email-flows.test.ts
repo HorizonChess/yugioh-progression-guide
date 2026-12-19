@@ -26,7 +26,8 @@ afterAll(async () => {
 beforeEach(async () => {
     sent = [];
     failSending = false;
-    ({ app } = await testApp(mongo, { WEB_URL: 'https://app.example' }, { mailer: recorder }));
+    // (No pause between two emails to one address: these tests send them back to back. The pause has its own tests below.)
+    ({ app } = await testApp(mongo, { WEB_URL: 'https://app.example', MAIL_COOLDOWN_SECONDS: '0' }, { mailer: recorder }));
 });
 afterEach(async () => {
     await app.close();

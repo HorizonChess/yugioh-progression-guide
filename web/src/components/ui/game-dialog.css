@@ -57,6 +57,13 @@
   white-space: pre-line; overflow-wrap: anywhere; max-height: min(50vh, 340px); overflow-y: auto;
 }
 .gd__message b { color: #ffe08a; }
+.gd__message p + p { margin-top: 8px; }
+/* a field in the message: the password that confirms deleting an account */
+.gd__field { display: grid; gap: 6px; margin-top: 16px; text-align: left; }
+.gd__field span { font: 700 11px/1.3 var(--font-main); letter-spacing: 0.12em; text-transform: uppercase; color: #a99d80; text-shadow: none; }
+.gd__field input { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 3px; font: 600 16px/1 var(--font-main); color: #f1e7cc; background: rgba(8, 6, 4, 0.85); box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.35), inset 0 2px 6px #000; }
+.gd__field input:focus-visible { outline: 2px solid var(--gd-edge); outline-offset: 1px; }
+.gd__wrong { margin-top: 8px; color: #ff9c8a; }
 
 .gd__buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 18px; margin-top: 22px; }
 

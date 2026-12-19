@@ -1,7 +1,7 @@
 import { ObjectId } from 'mongodb';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { notificationsCollection, publicNotification } from '../game/notifications';
+import { NOTIFICATION_SOCKETS_PER_USER, notificationsCollection, publicNotification } from '../game/notifications';
 import { requireAuth } from '../middleware/requireAuth';
 
 const PAGE = 30;
@@ -33,7 +33,15 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(204).send();
     });
 
-    app.get('/live', { websocket: true, preHandler: requireAuth }, (socket, request) => {
+    // A player with too many live sockets already is refused before another opens (a plain 429, so
+    // the page's retries back off; a socket opened and shut again would have it knock every second).
+    const roomToListen = async (request: FastifyRequest, reply: FastifyReply) => {
+        if (request.user && app.notifier.listening(request.user._id) >= NOTIFICATION_SOCKETS_PER_USER) {
+            return reply.code(429).send({ error: 'Too many connections' });
+        }
+    };
+
+    app.get('/live', { websocket: true, preHandler: [requireAuth, roomToListen] }, (socket, request) => {
         app.notifier.listen(request.user!._id, socket);
     });
 }

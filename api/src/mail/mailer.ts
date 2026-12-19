@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createTransport } from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import type { FastifyBaseLogger } from 'fastify';
@@ -71,6 +72,9 @@ function gmailApi(clientId: string, clientSecret: string, refreshToken: string, 
     };
 }
 
+/** A recipient as the log names it: the start of a hash of the address, never the address. */
+export const recipientTag = (address: string) => createHash('sha256').update(address.trim().toLowerCase()).digest('hex').slice(0, 10);
+
 /**
  * Outgoing mail. SMTP (Gmail with an app password) is the normal route. If this host can't
  * reach the SMTP server at all, and a Gmail API refresh token is set, mail goes through the
@@ -114,7 +118,9 @@ export function createMailer(config: Config, log: FastifyBaseLogger, deps: Maile
     return {
         async send(mail) {
             const notSent = (err: unknown, via: string) => {
-                log.error({ err, to: mail.to, subject: mail.subject, via }, 'email not sent');
+                // Not the address itself (logs aren't the place for players' emails): a short hash,
+                // enough to tell whether several failures were to the same one.
+                log.error({ err, to: recipientTag(mail.to), subject: mail.subject, via }, 'email not sent');
                 return err;
             };
             if (smtp && !smtpBlocked) {

@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { ObjectId } from 'mongodb';
 import type { MongoMemoryReplSet } from 'mongodb-memory-server';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebPushError } from 'web-push';
 import { usersCollection } from '../src/auth/users';
+import { NOTIFICATION_SOCKETS_PER_USER } from '../src/game/notifications';
 import { pushSender, pushSubscriptions } from '../src/game/push';
 import { startMongo, testApp } from './helpers';
 
@@ -91,6 +92,30 @@ describe('notifications', () => {
         for (const ws of [...tabs, other]) ws.terminate();
     });
 
+    it('opens only so many live sockets for one player, and hangs up on one that floods it', async () => {
+        const yami = await player('Yami');
+        const kaiba = await player('Kaiba');
+        const tabs: Awaited<ReturnType<typeof live>>[] = [];
+        for (let i = 0; i < NOTIFICATION_SOCKETS_PER_USER; i++) tabs.push(await live({ cookie: yami.cookie }));
+        // One too many is refused before it opens; another player's is not.
+        await expect(live({ cookie: yami.cookie })).rejects.toThrow(/429/);
+        const other = await live({ cookie: kaiba.cookie });
+        // A tab closed makes room for another.
+        tabs[0]!.terminate();
+        await vi.waitFor(() => expect(app.notifier.listening(yami.id)).toBe(NOTIFICATION_SOCKETS_PER_USER - 1));
+        const flooder = await live({ cookie: yami.cookie });
+
+        // The page never says anything on this socket: one that keeps talking is closed.
+        const hungUp = new Promise<number>((resolve) => flooder.once('close', (code: number) => resolve(code)));
+        for (let i = 0; i < 50; i++) flooder.send('hello');
+        expect(await hungUp).toBe(1008);
+        // The rest still hear what happens.
+        const heard = new Promise<string>((resolve) => tabs[1]!.once('message', (data) => resolve(String(data))));
+        await app.notifier.send(yami.id, 'invite', SERIES, { from: 'Kaiba' });
+        expect(JSON.parse(await heard).notification).toMatchObject({ type: 'invite' });
+        for (const ws of [...tabs, other]) ws.terminate();
+    });
+
     it('refuses sockets from signed-out visitors and other sites', async () => {
         const yami = await player('Yami');
         await expect(live()).rejects.toThrow(/401/);
@@ -103,31 +128,31 @@ describe('notifications', () => {
         const subscribe = (cookie: string, endpoint: string) =>
             app.inject({ method: 'POST', url: '/api/push/subscriptions', headers: { cookie }, payload: { endpoint, keys: { p256dh: 'BPk3', auth: 'a1' }, expirationTime: null } });
         expect((await app.inject({ url: '/api/push/key' })).json().key).toMatch(/^[A-Za-z0-9_-]{80,}$/);
-        expect((await subscribe('', 'https://push.example/none')).statusCode).toBe(401);
-        expect((await subscribe(yami.cookie, 'http://push.example/plain')).statusCode).toBe(400);
-        for (const endpoint of ['https://push.example/phone', 'https://push.example/laptop']) expect((await subscribe(yami.cookie, endpoint)).statusCode).toBe(204);
-        expect((await subscribe(kaiba.cookie, 'https://push.example/kaiba')).statusCode).toBe(204);
+        expect((await subscribe('', 'https://fcm.googleapis.com/fcm/send/none')).statusCode).toBe(401);
+        expect((await subscribe(yami.cookie, 'http://fcm.googleapis.com/fcm/send/plain')).statusCode).toBe(400);
+        for (const endpoint of ['https://fcm.googleapis.com/fcm/send/phone', 'https://fcm.googleapis.com/fcm/send/laptop']) expect((await subscribe(yami.cookie, endpoint)).statusCode).toBe(204);
+        expect((await subscribe(kaiba.cookie, 'https://fcm.googleapis.com/fcm/send/kaiba')).statusCode).toBe(204);
 
         await app.notifier.send(yami.id, 'duel-challenge', SERIES, { from: 'Kaiba', setName: 'Metal Raiders', duelId: 'd1' });
-        expect(pushed.map((p) => p.endpoint).sort()).toEqual(['https://push.example/laptop', 'https://push.example/phone']);
+        expect(pushed.map((p) => p.endpoint).sort()).toEqual(['https://fcm.googleapis.com/fcm/send/laptop', 'https://fcm.googleapis.com/fcm/send/phone']);
         const id = (await list(yami.cookie)).json().notifications[0].id;
         expect(pushed[0]!.message).toEqual({ id, title: 'Duel challenge', body: 'Kaiba challenges you to a duel on Metal Raiders!', tag: 'duel:d1', url: `?notification=${id}` });
 
         // The laptop unsubscribed in the browser: the push service says so, and it's dropped.
         pushed = [];
-        gone.add('https://push.example/laptop');
+        gone.add('https://fcm.googleapis.com/fcm/send/laptop');
         await app.notifier.send(yami.id, 'banlist', SERIES, { from: 'Kaiba', seriesName: 'Battle City', banned: true });
-        expect(pushed.map((p) => p.endpoint)).toEqual(['https://push.example/phone']);
+        expect(pushed.map((p) => p.endpoint)).toEqual(['https://fcm.googleapis.com/fcm/send/phone']);
         expect(await pushSubscriptions(app.db).countDocuments({ userId: yami.id })).toBe(1);
 
         // Yami turns them off on the phone; then Kaiba, signed in on it, turns them on: it's his now.
-        await app.inject({ method: 'DELETE', url: '/api/push/subscriptions', headers: { cookie: yami.cookie }, payload: { endpoint: 'https://push.example/phone' } });
-        await subscribe(kaiba.cookie, 'https://push.example/phone');
+        await app.inject({ method: 'DELETE', url: '/api/push/subscriptions', headers: { cookie: yami.cookie }, payload: { endpoint: 'https://fcm.googleapis.com/fcm/send/phone' } });
+        await subscribe(kaiba.cookie, 'https://fcm.googleapis.com/fcm/send/phone');
         pushed = [];
         await app.notifier.send(yami.id, 'invite', SERIES, { from: 'Kaiba', seriesName: 'Battle City' });
         expect(pushed).toEqual([]);
         await app.notifier.send(kaiba.id, 'invite', SERIES, { from: 'Yami', seriesName: 'Battle City' });
-        expect(pushed.map((p) => p.endpoint).sort()).toEqual(['https://push.example/kaiba', 'https://push.example/phone']);
+        expect(pushed.map((p) => p.endpoint).sort()).toEqual(['https://fcm.googleapis.com/fcm/send/kaiba', 'https://fcm.googleapis.com/fcm/send/phone']);
     });
 
     it('signs pushes as the site when it has a public https address, else as the game', () => {

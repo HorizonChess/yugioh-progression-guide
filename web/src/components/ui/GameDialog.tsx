@@ -30,6 +30,8 @@ export interface DialogRequest<T> {
     tone?: DialogTone;
     /** The button focused on open (by index); Enter presses it. */
     focus?: number;
+    /** The message holds a field to type in (a password to confirm with): it takes the focus on open instead. */
+    focusField?: boolean;
 }
 
 interface Pending {
@@ -85,6 +87,7 @@ export function gameConfirm(
 export function GameDialogHost() {
     const [current, setCurrent] = useState<Pending | null>(queue[0] ?? null);
     const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+    const tablet = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         hosts++;
@@ -108,7 +111,8 @@ export function GameDialogHost() {
         if (!current) return;
         const { request } = current;
         const opener = document.activeElement as HTMLElement | null;
-        buttons.current[request.focus ?? request.buttons.length - 1]?.focus();
+        const field = request.focusField ? tablet.current?.querySelector<HTMLElement>(".gd__message input") : null;
+        (field ?? buttons.current[request.focus ?? request.buttons.length - 1])?.focus();
         const onKey = (e: KeyboardEvent) => {
             if (e.key === "Escape") {
                 // Ours alone: a close-up or chamber underneath must not close too.
@@ -116,9 +120,9 @@ export function GameDialogHost() {
                 e.preventDefault();
                 answer(request.dismissValue);
             } else if (e.key === "Tab") {
-                // Keep the focus on the tablet's buttons.
-                const list = buttons.current.filter((b): b is HTMLButtonElement => !!b);
-                const at = list.indexOf(document.activeElement as HTMLButtonElement);
+                // Keep the focus on the tablet: a field in its message, then its buttons.
+                const list = [...(tablet.current?.querySelectorAll<HTMLElement>(".gd__message input, .gd__btn") ?? [])];
+                const at = list.indexOf(document.activeElement as HTMLElement);
                 e.preventDefault();
                 list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus();
             }
@@ -140,6 +144,7 @@ export function GameDialogHost() {
         <div className="gd" onPointerDown={(e) => e.target === e.currentTarget && answer(request.dismissValue)}>
             <div
                 key={current.id}
+                ref={tablet}
                 className={`gd__tablet ${request.tone === "danger" ? "gd__tablet--danger" : ""}`}
                 role={request.buttons.length > 1 ? "alertdialog" : "dialog"}
                 aria-modal="true"
