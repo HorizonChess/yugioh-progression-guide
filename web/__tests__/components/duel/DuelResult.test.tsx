@@ -30,7 +30,7 @@ describe("DuelResult", () => {
         expect(screen.getByRole("heading")).toHaveTextContent("Téa Gardner wins");
         rerender(<DuelResult result={won} match={match(false, null, [1, 0])} rival={tea} prize="tea:bc" onLeave={() => {}} />);
         expect(screen.queryByRole("status")).toBeNull();
-        expect(screen.getByRole("button")).toHaveTextContent("To game 3: side decking");
+        expect(screen.getByRole("button")).toHaveTextContent("On to game 3");
     });
 
     it("shows the deck with the match's score once the match is won", () => {

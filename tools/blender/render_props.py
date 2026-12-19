@@ -126,7 +126,7 @@ def die(sc, variant: str, view: str) -> None:
     with a dark seam round each), `basalt` (black stone panels set in a gold
     cage that shows along every edge, gold studs), `lapis` (flecked blue
     stone, each pip a gold stud in a gold collar). `view` is "three" (5 up, 6
-    and 4 toward the camera) or "face5" (the 5 square-on, as it lands in the app)."""
+    and 4 toward the camera) or "face1" to "face6" (that face square-on, as it lands in the app)."""
     root = R.empty("root")
     gold = R.metal("gold", "#f2c35a", 0.24)
     dark = R.plain("seam", "#1a0f06", 0.8)
@@ -143,7 +143,7 @@ def die(sc, variant: str, view: str) -> None:
             rounded("panel", size, stone, 0.02, root, tuple(c * 0.49 for c in n), seg=3)
         out = 0.515
     for n, u, v, count in DIE_FACES:
-        if view == "face5" and count != 5:
+        if view != "three" and view != f"face{count}":
             continue   # square-on, the other faces' studs would only notch the outline
         for a, b in PIPS[count]:
             at = tuple(n[k] * out + u[k] * a + v[k] * b for k in range(3))
@@ -159,7 +159,8 @@ def die(sc, variant: str, view: str) -> None:
         root.rotation_euler = (0, 0, rad(-38))
         R.camera(sc, 1.95, (0, 0, -0.02), elev=33.0)
     else:
-        root.rotation_euler = (rad(90), 0, 0)
+        up = next(n for n, _, _, count in DIE_FACES if view == f"face{count}")
+        root.rotation_euler = Vector(up).rotation_difference(Vector((0, -1, 0))).to_euler()
         V.front(sc, 1.2)
 
 
@@ -412,7 +413,8 @@ GOLD, ELECTRUM = "#f0c25a", "#d8d6c4"
 PIECES = {}
 for _v in ("ivory", "basalt", "lapis"):
     PIECES[f"die-{_v}"] = lambda sc, v=_v: die(sc, v, "three")
-    PIECES[f"die-{_v}-face5"] = lambda sc, v=_v: die(sc, v, "face5")
+    for _n in range(1, 7):
+        PIECES[f"die-{_v}-face{_n}"] = lambda sc, v=_v, n=_n: die(sc, v, f"face{n}")
 for _v, _heads, _tails, _pale in (("eye", e_eye, e_ankh, GOLD), ("star", e_star, e_pyramid, GOLD), ("sun", e_sun, e_moon, ELECTRUM)):
     PIECES[f"coin-{_v}-heads"] = lambda sc, e=_heads: coin(sc, e, GOLD)
     PIECES[f"coin-{_v}-tails"] = lambda sc, e=_tails, c=_pale: coin(sc, e, c)

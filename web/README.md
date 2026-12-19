@@ -111,7 +111,7 @@ We use a suite of custom scripts to maintain assets and data integrity:
 -   **`crop_stats_panel.py`**: Crops images down to their non-transparent content bounds.
 
 ### Prop prototypes (`tools/blender/render_props.py`)
-Candidate art for the duel's die and coin and for the medallion of a player with no photo, three alternatives each, built with the altar's kit: `blender -b --factory-startup -P tools/blender/render_props.py` writes PNGs into `tools/blender/out/props` (not committed). None is in the app yet.
+Candidate art for the duel's die and coin and for the medallion of a player with no photo, three alternatives each, built with the altar's kit: `blender -b --factory-startup -P tools/blender/render_props.py` writes PNGs into `tools/blender/out/props` (not committed). The duel uses the ivory die (all six faces, `--only die-ivory-face`) and the eye coin; `node web/scripts/images/prop-art.mjs` packs those into `web/public/ui/duel`. The medallion chip isn't chosen yet.
 
 ### Rewards altar art (`tools/blender/`, `tools/comfy/`)
 The relics on the rewards altar, the padlock and the altar are Blender renders, built and rendered by a script (no hand-made `.blend` file), then packed for the site:

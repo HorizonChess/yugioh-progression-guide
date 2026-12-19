@@ -85,7 +85,8 @@ export default function StoreView({
                     <>
                         {setQuantity && (
                             <div className="store__qty" role="group" aria-label="How many packs">
-                                <button onClick={() => setQuantity(Math.max(1, quantity - 1))} aria-label="One fewer">−</button>
+                                <div className="store__step">
+                                <button onClick={() => setQuantity(Math.max(1, quantity - 1))} disabled={quantity <= 1} aria-label="One fewer">−</button>
                                 <input
                                     type="number"
                                     min={1}
@@ -97,11 +98,14 @@ export default function StoreView({
                                     aria-label="Packs to open"
                                 />
                                 <button onClick={() => setQuantity(quantity + 1)} aria-label="One more">+</button>
-                                {[1, 5, 10, 24].map((n) => (
-                                    <button key={n} onClick={() => setQuantity(n)} className={quantity === n ? "store__chip store__chip--on" : "store__chip"}>
-                                        {n}
-                                    </button>
-                                ))}
+                                </div>
+                                <div className="store__presets">
+                                    {[1, 5, 10, 24].map((n) => (
+                                        <button key={n} onClick={() => setQuantity(n)} aria-pressed={quantity === n} aria-label={`${n} ${n === 1 ? "pack" : "packs"}`} className={quantity === n ? "store__chip store__chip--on" : "store__chip"}>
+                                            <i aria-hidden="true">×</i>{n}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
                         )}
                         <div className="store__row">

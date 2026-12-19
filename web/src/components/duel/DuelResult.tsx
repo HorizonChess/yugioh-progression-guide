@@ -64,7 +64,7 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
                                 <span><small>Deck unlocked</small><b>{won.duelist.name} · {won.label}</b><em>Pick it under Your deck in the Bots Arena.</em></span>
                             </div>
                         )}
-                        {going ? <CartoucheButton className="df-result__go" onClick={() => onNext?.(m.next!)}>To game {m.game + 1}: side decking</CartoucheButton> : (
+                        {going ? <CartoucheButton className="df-result__go" onClick={() => onNext?.(m.next!)}>On to game {m.game + 1}</CartoucheButton> : (
                             <CartoucheButton className="df-result__go" next={winner === "me" && !rival.bot} onClick={() => onLeave(result.calledOff || winner === null ? null : winner === "me" ? "win" : "loss")}>
                                 {rival.bot || result.calledOff || winner === null ? "Back to the board" : winner === "me" ? "To your reward" : "To your pity packs"}
                             </CartoucheButton>

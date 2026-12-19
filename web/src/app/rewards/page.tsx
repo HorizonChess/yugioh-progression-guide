@@ -352,7 +352,22 @@ export default function RewardsPage() {
                                 )}
                             </>
                         ) : (
-                            <p className="rw-empty">No rewards waiting. Win or lose a match to earn some.</p>
+                            <>
+                                <div className="rw-stage rw-stage--bare" aria-hidden="true">
+                                    <div className="rw-pool" />
+                                    <div className="rw-altar">
+                                        <div className="rw-holder"><i className="rw-dust" /><i className="rw-dust" /><i className="rw-dust" /></div>
+                                        <img className="rw-slab" src={ALTAR} alt="" draggable={false} />
+                                    </div>
+                                </div>
+                                <div className="rw-info">
+                                    <h2>The altar stands empty</h2>
+                                    <p>Win or lose, every match leaves something here: spoils for the winner, pity packs for the loser.</p>
+                                    <div className="rw-act">
+                                        <CartoucheButton href="/record-match">Record a match</CartoucheButton>
+                                    </div>
+                                </div>
+                            </>
                         )
                     ) : (
                         <section className="rw-scroll" aria-label="The chronicle">

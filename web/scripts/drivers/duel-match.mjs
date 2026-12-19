@@ -67,7 +67,7 @@ try {
     await page.getByRole("heading", { name: "Practice Bot wins game 1" }).waitFor({ timeout: 15000 });
     check(((await page.locator(".df-result__score").textContent()) ?? "").replace(/\s/g, "") === "You0–1PracticeBot", "the result shows the match score, 0–1");
     await page.screenshot({ path: outPath(`duel-match-game1-${tag}.png`) });
-    await button("To game 2: side decking").click();
+    await button("On to game 2").click();
     await page.getByText("Game 2 of 3").waitFor({ timeout: 15000 });
     check((await page.getByText("You lost the last game, so you choose who goes first.").count()) === 1, "the loser of game 1 chooses who goes first");
     const part = (label) => page.locator(".pg-part").filter({ hasText: label });

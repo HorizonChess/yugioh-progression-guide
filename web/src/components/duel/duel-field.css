@@ -497,8 +497,10 @@
 .df-result__card--opp { border-color: #8c3a2c; box-shadow: 0 0 60px rgba(160, 50, 40, 0.35); }
 .df-result__card p { margin: 0 0 12px; color: #c9bc9a; font-size: 14px; }
 .df-result__note { font-size: 12px !important; }
-.df-result__card .df-result__go { display: block; width: min(250px, 78%); margin: 6px auto 8px; }
-.df-result__go .cartouche-btn__label { max-width: 70%; font-size: 14px; white-space: normal; }
+/* (Flex, not block: the label's max-width only holds it inside the rim as a flex item. Its letters are sized
+   from the button's own width, so they can't outgrow the face.) */
+.df-result__card .df-result__go { display: flex; width: min(190px, 62%); margin: 6px auto 10px; container-type: inline-size; }
+.df-result__go .cartouche-btn__label { max-width: 72%; font-size: 12.5px; font-size: 6.6cqw; white-space: normal; }
 .df-offline, .df-retry { position: absolute; left: 50%; top: 10px; z-index: 70; translate: -50% 0; padding: 6px 14px; border-radius: 16px; background: rgba(60, 14, 10, 0.92); border: 1px solid #e0533c; font-size: 12px; }
 
 /* ---------------------------------------------------------------- questions */
@@ -527,7 +529,7 @@
 .df-listcard.is-eyed img { box-shadow: 0 0 0 2px #f5c542, 0 0 14px rgba(245, 197, 66, 0.7); filter: brightness(0.55); }
 .df-listcard.is-eyed.is-picked img { box-shadow: 0 0 0 3px #8dff8d, 0 0 16px #8dff8d; }
 .df-listcard__ask { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 59 / 86; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 5px; animation: df-listcard-ask 0.16s ease-out; }
-.df-listcard__ask .df-pop__btn { width: 100%; min-height: 34px; padding: 0 2px; font-size: 12px; }
+.df-listcard__ask .df-pop__btn { width: 100%; min-width: 0; height: 34px; padding: 0 2px; font-size: 12px; line-height: 1; }
 .df-listcard__ask .df-pop__btn--quiet { background: rgba(12, 8, 4, 0.85); color: #f1e7cc; }
 @keyframes df-listcard-ask { from { opacity: 0; transform: scale(0.9); } }
 .df-sheet__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
@@ -569,7 +571,7 @@
 .df-pop__btn {
     min-width: 7.5em; padding: 6px 10px; border-radius: 7px; border: 1px solid rgba(212, 175, 55, 0.7); cursor: pointer;
     background: linear-gradient(#3a2c17, #21180c); color: #f5e9c8; font: 12px/1.2 var(--font-techno); white-space: nowrap;
-    display: flex; flex-direction: column; align-items: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
 .df-pop__btn:hover { border-color: #f5c542; background: linear-gradient(#4b3a1e, #2c2010); }
 .df-pop__btn small { font-size: 9px; color: #c9bc9a; max-width: 14em; white-space: normal; text-align: center; }
@@ -685,17 +687,16 @@
 .df-toss__result { margin: 0; opacity: 0; animation: df-toss-result 0.3s ease-out 1.35s forwards; }
 @keyframes df-toss-result { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
 .df-coin {
-    position: relative; width: 54px; height: 54px; transform-style: preserve-3d;
+    position: relative; width: 58px; height: 58px; transform-style: preserve-3d;
     animation: df-coin-flip 1.35s cubic-bezier(0.2, 0.6, 0.35, 1) both;
 }
 .df-coin.is-tails { --land: 180deg; }
 .df-coin__face {
-    position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; backface-visibility: hidden;
-    font: 700 22px/1 var(--font-display, serif); font-style: normal; color: #5a3d06;
-    background: radial-gradient(circle at 35% 30%, #fff3b8, #f5c542 45%, #b8860b 80%, #7a5500);
-    box-shadow: inset 0 0 0 3px rgba(122, 85, 0, 0.6), inset 0 0 0 6px rgba(255, 236, 160, 0.5), 0 6px 14px rgba(0, 0, 0, 0.6);
+    position: absolute; inset: 0; border-radius: 50%; backface-visibility: hidden;
+    background: center / contain no-repeat; /* the eye (heads) and the ankh (tails), set by DuelScreen through asset() */
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6);
 }
-.df-coin__face--tails { transform: rotateY(180deg); background: radial-gradient(circle at 35% 30%, #fbe9c0, #d9a441 45%, #9a6a10 80%, #5e3f00); }
+.df-coin__face--tails { transform: rotateY(180deg); }
 @keyframes df-coin-flip {
     0% { transform: translateY(30px) rotateY(0deg) scale(0.6); }
     45% { transform: translateY(-46px) rotateY(1440deg) scale(1.1); }
@@ -704,8 +705,8 @@
     100% { transform: translateY(0) rotateY(calc(2160deg + var(--land, 0deg))) scale(1); }
 }
 .df-die {
-    display: grid; place-items: center; width: 50px; height: 50px; border-radius: 9px; font-size: 46px; line-height: 1; color: #1a120b;
-    background: linear-gradient(145deg, #fffaf0, #d8cdb8); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2), 0 6px 14px rgba(0, 0, 0, 0.6);
+    width: 52px; height: 52px; background: center / contain no-repeat; /* the ivory die's face, set by DuelScreen through asset() */
+    filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.65));
     animation: df-die-roll 1.2s cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 @keyframes df-die-roll {

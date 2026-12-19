@@ -1029,16 +1029,38 @@ html::-webkit-scrollbar-corner,
 .store__btn { width: clamp(140px, 13vw + 40px, 220px); }
 .store__locked { margin: 0; max-width: 30rem; font: 600 14px/1.4 var(--font-main); color: #f1c8c0; text-shadow: 0 1px 4px #000; }
 .store__note { margin: 0; font: 600 12px/1.3 var(--font-main); letter-spacing: 0.06em; color: #a99d80; text-shadow: 0 1px 3px #000; }
-.store__qty { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; }
-.store__qty button, .store__qty input {
-  height: 34px; min-width: 34px; padding: 0 8px; border-radius: 6px; border: 1px solid #8a6a2c; cursor: pointer;
-  background: linear-gradient(#2d2517, #16110a); color: #f1e7cc; font: 800 14px/1 var(--font-main);
-  box-shadow: inset 0 1px 0 rgba(255, 230, 160, 0.2), 0 2px 0 #0a0805;
+/* How many packs: a gold-rimmed counter (less, the number in a dark well, more) over a row of quick amounts. */
+.store__qty { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.store__step {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px;
+  background: linear-gradient(#f3d98a, #b5852a 45%, #6e4f17); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 245, 200, 0.7);
 }
-.store__qty input { width: 58px; text-align: center; cursor: text; -moz-appearance: textfield; appearance: textfield; }
-.store__qty input::-webkit-inner-spin-button, .store__qty input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.store__chip { margin-left: 2px; }
-.store__chip--on { color: #2a1c05 !important; background: linear-gradient(#ffe8a6, #e0b54f 55%, #b5852a) !important; border-color: #ffe08a !important; }
+.store__step button {
+  width: 38px; height: 38px; padding: 0 0 2px; border: 0; border-radius: 50%; cursor: pointer;
+  background: radial-gradient(circle at 35% 28%, #4d3b1d, #1c140a 70%); color: #f5c542; font: 800 22px/1 var(--font-main);
+  box-shadow: inset 0 1px 0 rgba(255, 230, 160, 0.25), inset 0 -2px 4px rgba(0, 0, 0, 0.6); transition: transform 0.1s, color 0.15s, filter 0.15s;
+}
+.store__step button:hover { color: #fff3c4; filter: brightness(1.25); }
+.store__step button:active { transform: scale(0.92); }
+.store__step button:disabled { color: #6b5a36; cursor: default; filter: none; transform: none; }
+.store__step input {
+  width: 64px; height: 38px; padding: 0; border: 0; border-radius: 8px; text-align: center; cursor: text;
+  background: #0e0a06; color: #fff3c4; font: 22px/1 var(--font-techno); text-shadow: 0 0 10px rgba(245, 197, 66, 0.5);
+  box-shadow: inset 0 3px 7px #000, inset 0 0 0 1px rgba(0, 0, 0, 0.8); -moz-appearance: textfield; appearance: textfield;
+}
+.store__step input:focus-visible { outline: 2px solid #ffe08a; outline-offset: -2px; }
+.store__step input::-webkit-inner-spin-button, .store__step input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.store__presets { display: flex; gap: 8px; }
+.store__chip {
+  height: 28px; min-width: 46px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(212, 175, 55, 0.45); cursor: pointer;
+  background: rgba(14, 10, 5, 0.75); color: #e9d9ad; font: 800 13px/1 var(--font-main); letter-spacing: 0.04em;
+  transition: border-color 0.15s, color 0.15s, transform 0.1s;
+}
+.store__chip i { margin-right: 2px; font-style: normal; font-weight: 600; opacity: 0.6; }
+.store__chip:hover { border-color: #ffe08a; color: #fff3c4; }
+.store__chip:active { transform: scale(0.94); }
+.store__chip--on { color: #2a1c05; background: linear-gradient(#ffe8a6, #e0b54f 55%, #b5852a); border-color: #ffe08a; box-shadow: 0 0 12px rgba(245, 197, 66, 0.45); }
+.store__chip--on:hover { color: #2a1c05; }
 @keyframes store-in { from { opacity: 0; transform: translateY(10px); } }
 
 /* ---------- the haul (opened packs) and the set's card list ---------- */

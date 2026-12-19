@@ -24,6 +24,9 @@ import { clearRecorder, noteEvent, noteRecorder, recorderLog, recorderOn, record
 import "./duel-field.css";
 import "./duel-mats.css";
 
+/** The coin a card flips and the die it rolls (tools/blender/render_props.py, packed by scripts/images/prop-art.mjs). */
+const COIN = { heads: { backgroundImage: `url('${asset("/ui/duel/coin-heads.webp")}')` }, tails: { backgroundImage: `url('${asset("/ui/duel/coin-tails.webp")}')` } };
+const DIE = [1, 2, 3, 4, 5, 6].map((n) => `url('${asset(`/ui/duel/die-${n}.webp`)}')`);
 /** The art the mats' looks use, handed to their CSS through asset() (which knows the base path). */
 const MAT_ART = { "--mat-stone": `url('${asset("/ui/record-match/stone.webp")}')`, "--mat-eye": `url('${asset("/ui/millennium-eye.webp")}')` } as React.CSSProperties;
 
@@ -753,8 +756,8 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
                                     <div className="df-toss__coins">
                                         {b.results.map((r, i) => (
                                             <span key={i} className={`df-coin is-${r}`} style={{ animationDelay: `${i * 0.15}s` }}>
-                                                <i className="df-coin__face df-coin__face--heads">H</i>
-                                                <i className="df-coin__face df-coin__face--tails">T</i>
+                                                <i className="df-coin__face df-coin__face--heads" style={COIN.heads} />
+                                                <i className="df-coin__face df-coin__face--tails" style={COIN.tails} />
                                             </span>
                                         ))}
                                     </div>
@@ -791,7 +794,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
                             <div className="df-toss">
                                 <p>{effects.banner.side === "me" ? "You roll" : `${view.opp.name} rolls`}</p>
                                 <div className="df-toss__coins">
-                                    {effects.banner.results.map((r, i) => <span key={i} className="df-die" style={{ animationDelay: `${i * 0.15}s` }}>{"⚀⚁⚂⚃⚄⚅"[r - 1] ?? r}</span>)}
+                                    {effects.banner.results.map((r, i) => <span key={i} className="df-die" role="img" aria-label={String(r)} style={{ animationDelay: `${i * 0.15}s`, backgroundImage: DIE[r - 1] }} />)}
                                 </div>
                                 <h3 className="df-toss__result">{effects.banner.results.join(", ")}</h3>
                             </div>
