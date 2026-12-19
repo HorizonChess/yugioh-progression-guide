@@ -170,7 +170,12 @@ describe('deleting your account', () => {
         expect(await seriesPlayersCollection(app.db).countDocuments({})).toBe(0);
         expect(await packSessions(app.db).countDocuments({})).toBe(0);
         expect(await invitesCollection(app.db).countDocuments({})).toBe(0);
-        expect(await duelsCollection(app.db).countDocuments({})).toBe(0);
+        // The finished practice duel is kept for the bots to learn from, tied to no one and no series.
+        const keptDuels = await duelsCollection(app.db).find({}).toArray();
+        expect(keptDuels).toHaveLength(1);
+        expect(keptDuels[0]).toMatchObject({ seriesId: null, status: 'finished', challengerId: null });
+        expect(keptDuels[0]!.players.some((p) => p.userId)).toBe(false);
+        expect(JSON.stringify(keptDuels)).not.toContain(yami.id.toHexString());
         // Kaiba's invite to the series that's gone went with it.
         expect(await notificationsCollection(app.db).countDocuments({})).toBe(0);
         // Kaiba's own account is untouched, and the name and email are free again.
@@ -213,7 +218,7 @@ describe('deleting your account', () => {
         expect(await seriesPlayersCollection(app.db).countDocuments({ userId: kaiba.id })).toBe(1);
         expect(await matchReports(app.db).countDocuments({})).toBe(0);
         expect(await duelsCollection(app.db).countDocuments({ $or: [{ 'players.userId': yami.id }, { challengerId: yami.id }] })).toBe(0);
-        expect(await duelsCollection(app.db).countDocuments({ _id: practice })).toBe(0);
+        expect(await duelsCollection(app.db).findOne({ _id: practice })).toMatchObject({ seriesId: null, status: 'finished' });
         expect(await duelsCollection(app.db).countDocuments({ _id: kaibasPractice })).toBe(1);
         const kept = await duelsCollection(app.db).findOne({ _id: played });
         expect(kept!.players).toEqual([{ userId: null, name: FORMER_DUELIST, deckId: null, bot: false }, human(kaiba)]);

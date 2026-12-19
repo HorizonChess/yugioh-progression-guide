@@ -52,7 +52,7 @@ export default function PrivacyPage() {
                     <li>Notifications: 60 days.</li>
                     <li>Finished duels (the decks played and the moves made): kept, to train the computer opponents. A guest&apos;s duel carries no name or account, and the scrambled address it was started from is removed after a day.</li>
                     <li>Guest practice duels left unfinished: 24 hours.</li>
-                    <li>Your account and game data: until you delete your account. Deleting it deletes your practice duels; a duel against another player stays, with your name and account removed.</li>
+                    <li>Your account and game data: until you delete your account. Your finished duels stay after that, with your name and account removed from them: only the decks and the moves are kept.</li>
                 </ul>
 
                 <h2>Your choices</h2>

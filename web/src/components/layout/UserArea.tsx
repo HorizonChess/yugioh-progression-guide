@@ -79,7 +79,7 @@ export default function UserArea() {
                 tone: "danger",
                 message: (
                     <>
-                        <p>This is permanent. Your account, photo, runs, cards, decks, rewards and duels are removed and can&apos;t be brought back.</p>
+                        <p>This is permanent. Your account, photo, runs, cards, decks and rewards are removed and can&apos;t be brought back. Finished duels are kept without your name, to train the computer opponents.</p>
                         <p>A duo run stays with your rival, paused, without your cards or your name.</p>
                         <label className="gd__field">
                             <span>{byPassword ? "Your password, to confirm" : `Type your duelist name (${user.duelistName}) to confirm`}</span>

@@ -146,7 +146,9 @@ const OPEN: ReadonlySet<DuelDoc['status']> = new Set(['waiting', 'pregame', 'act
 /**
  * Deletes `user` and everything of theirs, all or nothing.
  *
- * A series only they were in goes whole, with its duels. A series shared with a rival stays for
+ * A series only they were in goes whole. Its finished duels stay, as every finished duel of
+ * theirs does: cut loose from the series and from them (no id, no name: the decks and the moves
+ * are what the bots learn from). Unfinished ones go. A series shared with a rival stays for
  * the rival, as when a player leaves one (`leaveSeries`): the leaver's cards, decks, rewards and
  * openings go, the series pauses, and it passes to the rival if the leaver owned it. Its match
  * history keeps the results but not who the leaver was. A duel played against the rival stays on
@@ -168,6 +170,8 @@ export async function deleteAccount(mongo: MongoClient, db: Db, user: UserDoc): 
 
             if (aloneIds.length) {
                 const inThem = { seriesId: { $in: aloneIds } };
+                // (Finished duels are kept, without the series: see below for what else is cut from them.)
+                await duelsCollection(db).updateMany({ ...inThem, status: 'finished' }, { $set: { seriesId: null } }, opts);
                 await seriesCollection(db).deleteMany({ _id: { $in: aloneIds } }, opts);
                 for (const part of SERIES_PARTS) await db.collection(part).deleteMany(inThem, opts);
             }
@@ -191,18 +195,20 @@ export async function deleteAccount(mongo: MongoClient, db: Db, user: UserDoc): 
                 );
             }
 
-            // Duels: theirs alone (practice, an unanswered challenge) go; one a rival sat in stays for the rival, without them.
+            // Duels: an unfinished one of theirs alone (practice, an unanswered challenge) goes. A finished
+            // one stays without them, and so does one a rival sat in, for the rival.
             const duels = await duelsCollection(db)
                 .find(duelsOf(userId), { session, projection: { players: 1, challengerId: 1, status: 1, reason: 1, match: 1, 'setup.names': 1 } })
                 .toArray();
             for (const duel of duels) {
                 const seat = duel.players.findIndex((p) => p.userId?.equals(userId));
                 const rivalSat = duel.players.some((p) => p.userId && !p.userId.equals(userId));
-                if (!rivalSat) {
+                if (!rivalSat && duel.status !== 'finished') {
                     await duelsCollection(db).deleteOne({ _id: duel._id }, opts);
                     continue;
                 }
                 const set: Record<string, unknown> = { updatedAt: now };
+                if (!rivalSat) set.seriesId = null; // no one's any more: not a series' either
                 if (seat >= 0) {
                     set[`players.${seat}.userId`] = null;
                     set[`players.${seat}.name`] = FORMER_DUELIST;
