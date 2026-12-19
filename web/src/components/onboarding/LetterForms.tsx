@@ -9,6 +9,7 @@ import { useProgression } from "@/context/ProgressionContext";
 import * as auth from "@/lib/auth-client";
 import { describeMove, guestSaves, moveGuestSaves } from "@/lib/guest-saves";
 import StarCuff from "./StarCuff";
+import { uiMoment } from "@/lib/ui-sound";
 import { Field, NoticeLine, StarChip, StrengthMeter, WaxButton, useNameCheck, type Notice } from "./parts";
 
 export type LetterView = "invite" | "signin" | "forgot" | "reset" | "claim";
@@ -120,6 +121,7 @@ export default function LetterForms({ start, landing, reduce, onEnter, onGuest }
             signedIn(result.data);
             setGuestCount(guestSaves().length);
             setAccepted(result.data);
+            setTimeout(() => uiMoment("chips"), 500); // the three chips on the cuff
         });
 
     // Guest saves from before signing up come along unless unticked; any that fail stay offered in Campaign Mode.

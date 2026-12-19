@@ -5,6 +5,7 @@ import CartoucheButton from '@/components/ui/CartoucheButton';
 import { WheelRim, WheelHub } from '@/components/record-match/WheelDecor';
 import { alertRepoError } from '@/context/ProgressionContext';
 import { WheelPrize } from '@/lib/rewards';
+import { uiMoment, uiWheelSpin } from '@/lib/ui-sound';
 
 interface WinnersWheelProps {
     /** The wedges, in order: the series' wheel. */
@@ -18,6 +19,7 @@ interface WinnersWheelProps {
 }
 
 const SPIN_MS = 3600;              // wheel-settle duration
+const SPIN_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 /**
  * WinnersWheel — the "you won, spin for a prize" CONTENT (win path only).
@@ -76,10 +78,14 @@ export default function WinnersWheel({ prizes, spin, onSpinComplete, onClaim }: 
         const turns = 5;
         const target = turns * 360 + (270 - index * SLICE) + jitter;
         setRotation(prev => prev + target);
+        // A click for each divider that passes the left pointer. The first is half a wedge in:
+        // the wheel starts with a wedge's centre there, or wherever the last spin left it.
+        uiWheelSpin(target, SLICE, SPIN_MS, SPIN_EASE, SLICE / 2);
 
         window.setTimeout(() => {
             setSpinning(false);
             setResult(prize);
+            uiMoment("prize");
             onSpinComplete?.(prize);
         }, SPIN_MS);
     };
@@ -95,7 +101,7 @@ export default function WinnersWheel({ prizes, spin, onSpinComplete, onClaim }: 
     // spinning-wheel illusion. A stable GPU layer renders identically throughout.
     const spinStyle: React.CSSProperties = {
         transform: `translateZ(0) rotate(${rotation}deg)`,
-        transition: spinning ? `transform ${SPIN_MS}ms cubic-bezier(0.16, 1, 0.3, 1)` : 'none',
+        transition: spinning ? `transform ${SPIN_MS}ms cubic-bezier(${SPIN_EASE.join(', ')})` : 'none',
         willChange: 'transform',
     };
 

@@ -21,6 +21,7 @@ import { asset } from "@/lib/utils";
 import type { WheelPrize } from "@/lib/rewards";
 import DuelLauncher from "@/components/duel/DuelLauncher";
 import Loader from "@/components/ui/Loader";
+import { uiMoment } from "@/lib/ui-sound";
 import "@/components/record-match/record-match.css";
 
 /** The board's art, handed to its CSS through asset() (which knows the base path). */
@@ -116,6 +117,8 @@ export default function RecordMatchPage() {
             const outcome = await reportMatch(winner === "player");
             if (outcome.status === "pending") return void guide.say(waitingLine(rivalName, seed()));
             cheer(winner === "player");
+            uiMoment(winner === "player" ? "victory" : "defeat");
+            if (winner !== "player") setTimeout(() => uiMoment("deal"), 900); // the pity packs land under the tablet
             setSpinRewardId(outcome.reward.id);
             setStage(winner === "player" ? "wheel" : "defeat");
         } catch (error) {

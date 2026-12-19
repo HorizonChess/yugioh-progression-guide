@@ -5,6 +5,7 @@ import { useNotifications } from "@/context/NotificationsContext";
 import { describeNotification, type AppNotification } from "@/lib/duo-client";
 import { useOpenNotification } from "@/lib/open-notification";
 import { disablePush, enablePush, pushStatus, type PushStatus } from "@/lib/push-client";
+import { uiMoment } from "@/lib/ui-sound";
 
 /** The nav bar's bell: a rival's moves, newest first, each leading to where it's answered. */
 export default function NotificationBell() {
@@ -12,6 +13,12 @@ export default function NotificationBell() {
     const openNotification = useOpenNotification();
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
+    // A new notification arriving is heard (not the ones already waiting when the page loads).
+    const heard = useRef<number | null>(null);
+    useEffect(() => {
+        if (heard.current !== null && unread > heard.current) uiMoment("notify");
+        heard.current = unread;
+    }, [unread]);
 
     // New ones stay marked while the list is open, and count as read once it closes.
     const close = useCallback(() => {

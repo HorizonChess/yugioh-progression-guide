@@ -1,8 +1,9 @@
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { STARTER_DECKS, borrowedDeck, type DuelState } from "@ygo/shared";
 import { alreadyLent } from "@/lib/guide/arena";
 import CartoucheButton from "@/components/ui/CartoucheButton";
 import { faceStyle } from "./duelist-face";
+import { uiMoment } from "@/lib/ui-sound";
 
 /** The motes of gold that rise behind a win: where across, how big, how long the climb, when it starts, how far it sways. */
 const MOTES = Array.from({ length: 18 }, (_, i) => {
@@ -40,6 +41,13 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
         : winner === null ? "A draw: nothing is booked on your series." : "The result is booked on your series.");
     // The deck this win lends, if the arena didn't know it as won already.
     const won = !going && !result.calledOff && winner === "me" && prize && !STARTER_DECKS.includes(prize) && !alreadyLent(prize) ? borrowedDeck(prize) : undefined;
+    // The deck a win lends is heard as its line comes up.
+    const lent = !!won;
+    useEffect(() => {
+        if (!lent) return;
+        const timer = setTimeout(() => uiMoment("unlock"), 2300);
+        return () => clearTimeout(timer);
+    }, [lent]);
     const tone = result.calledOff ? "quiet" : (going ? result.winner : winner) ?? "draw";
     return (
         <div className={`df-result df-result--${tone}`}>

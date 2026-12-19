@@ -340,10 +340,14 @@ export const sfx = {
     },
     win: () => {
         [523.3, 659.3, 784, 1046.5].forEach((f, i) => bell(f, i === 3 ? 2 : 0.5, { ratio: 1.0, index: 1.2, gain: 0.08, delay: i * 0.14, room: 0.5 }));
+        // ...and the chord they were climbing to, held under the result as it unfolds.
+        [261.6, 523.3, 784, 1318.5].forEach((f) => bell(f, 2.4, { ratio: 1.0, index: 0.8, gain: 0.05, delay: 0.62, room: 0.6 }));
         projector(200, 4000, 1.2, { gain: 0.04, delay: 0.42 });
     },
     lose: () => {
         [392, 349.2, 311.1, 261.6].forEach((f, i) => bell(f, i === 3 ? 1.8 : 0.5, { ratio: 1.41, index: 1.5, gain: 0.07, delay: i * 0.24, room: 0.5 }));
+        // ...and a low toll under the last of them.
+        bell(130.8, 2.6, { ratio: 1.41, index: 1.2, gain: 0.07, delay: 0.72, room: 0.6 });
         projector(1800, 120, 1.4, { gain: 0.04, delay: 0.5, q: 5 });
     },
 };
