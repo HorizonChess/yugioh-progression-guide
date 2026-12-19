@@ -11,6 +11,7 @@ import ImageReady from "@/components/layout/ImageReady";
 import CardEraSync from "@/components/layout/CardEraSync";
 import { GameDialogHost } from "@/components/ui/GameDialog";
 import LongPressDetails from "@/components/card/LongPressDetails";
+import UiSound from "@/components/layout/UiSound";
 import PushLanding from "@/components/layout/PushLanding";
 
 
@@ -93,6 +94,7 @@ export default function RootLayout({
           <GameDialogHost />
           {/* A long press on any card (touch screens) opens its details. */}
           <LongPressDetails />
+          <UiSound />
           <PushLanding />
         </NotificationsProvider>
         </ProgressionProvider>

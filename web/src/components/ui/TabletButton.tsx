@@ -6,7 +6,7 @@ import { ReactNode } from "react";
  */
 export default function TabletButton({ children, onClick }: { children: ReactNode; onClick: () => void }) {
     return (
-        <button type="button" className="tablet-btn" onClick={onClick}>
+        <button type="button" className="tablet-btn" data-sound="confirm" onClick={onClick}>
             <span className="tablet-btn__words">{children}</span>
         </button>
     );

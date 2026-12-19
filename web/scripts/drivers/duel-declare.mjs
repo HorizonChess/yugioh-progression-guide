@@ -5,7 +5,7 @@
 //   npm run test-server -w @ygo/api
 //   node web/scripts/drivers/duel-declare.mjs          (PHONE=1 for a phone)
 
-import { BASE, launchBrowser, outPath } from "./_lib.mjs";
+import { BASE, launchBrowser, outPath, pickListed } from "./_lib.mjs";
 import { chainWith, rivalDuel, setCard } from "./_rival.mjs";
 
 const phone = process.env.PHONE === "1";
@@ -58,7 +58,7 @@ try {
         if (await discard.count()) await discard.dispatchEvent("click").catch(() => {});
         else if (await pass.count()) await pass.first().click().catch(() => {});
         else if (await end.count()) await end.click().catch(() => {});
-        else if (await listed.count()) await listed.first().click().catch(() => {});
+        else if (await listed.count()) await pickListed(listed.first());
     }
     await page.screenshot({ path: outPath(`duel-declare-${tag}.png`) });
     check(/declares/.test(banner), `a banner says what the rival declared (${banner})`);

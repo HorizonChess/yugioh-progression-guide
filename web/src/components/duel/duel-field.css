@@ -497,7 +497,8 @@
 .df-result__card--opp { border-color: #8c3a2c; box-shadow: 0 0 60px rgba(160, 50, 40, 0.35); }
 .df-result__card p { margin: 0 0 12px; color: #c9bc9a; font-size: 14px; }
 .df-result__note { font-size: 12px !important; }
-.df-result__card .df-opt { justify-content: center; text-align: center; }
+.df-result__card .df-result__go { display: block; width: min(250px, 78%); margin: 6px auto 8px; }
+.df-result__go .cartouche-btn__label { max-width: 70%; font-size: 14px; white-space: normal; }
 .df-offline, .df-retry { position: absolute; left: 50%; top: 10px; z-index: 70; translate: -50% 0; padding: 6px 14px; border-radius: 16px; background: rgba(60, 14, 10, 0.92); border: 1px solid #e0533c; font-size: 12px; }
 
 /* ---------------------------------------------------------------- questions */
@@ -522,6 +523,13 @@
 .df-listcard { flex: none; width: 88px; padding: 0; border: 0; background: none; color: #e6dcc3; cursor: pointer; scroll-snap-align: start; font-size: 11px; line-height: 1.2; text-align: center; }
 .df-listcard img { display: block; width: 100%; margin-bottom: 4px; border-radius: 4px; box-shadow: 0 2px 6px #000; }
 .df-listcard small { display: block; color: #a99d80; font-size: 10px; }
+/* Tapped on a phone: the card lifts and asks, over its picture, whether to choose it or read it. */
+.df-listcard.is-eyed img { box-shadow: 0 0 0 2px #f5c542, 0 0 14px rgba(245, 197, 66, 0.7); filter: brightness(0.55); }
+.df-listcard.is-eyed.is-picked img { box-shadow: 0 0 0 3px #8dff8d, 0 0 16px #8dff8d; }
+.df-listcard__ask { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 59 / 86; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 5px; animation: df-listcard-ask 0.16s ease-out; }
+.df-listcard__ask .df-pop__btn { width: 100%; min-height: 34px; padding: 0 2px; font-size: 12px; }
+.df-listcard__ask .df-pop__btn--quiet { background: rgba(12, 8, 4, 0.85); color: #f1e7cc; }
+@keyframes df-listcard-ask { from { opacity: 0; transform: scale(0.9); } }
 .df-sheet__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .df-chip { padding: 6px 10px; border-radius: 14px; border: 1px solid #6b543a; background: transparent; color: #e6dcc3; font-size: 13px; cursor: pointer; }
 .df-chip.is-on { background: #d4af37; color: #1a120b; border-color: #f5c542; }
@@ -530,17 +538,27 @@
 .df-opt {
     display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 6px 12px; border-radius: 9px;
     border: 1px solid #b8860b; background: linear-gradient(#3a2c17, #21180c); color: #f0e6d2; font: 15px/1.2 var(--font-heading); text-align: left; cursor: pointer;
+    /* A lacquered slab with a gold edge: lit along the top, a shadow under it, and it sinks when pressed. */
+    position: relative; overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255, 232, 170, 0.28), inset 0 -2px 3px rgba(0, 0, 0, 0.45), inset 0 0 0 2px rgba(0, 0, 0, 0.35), 0 2px 0 #0b0704, 0 4px 8px rgba(0, 0, 0, 0.45);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); transition: transform 0.08s, box-shadow 0.12s, border-color 0.12s, background 0.12s;
 }
+.df-opt::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 42%, rgba(255, 236, 180, 0.22) 50%, transparent 58%); translate: -110% 0; pointer-events: none; }
+.df-opt:hover:not(:disabled)::after { translate: 110% 0; transition: translate 0.5s ease; }
+.df-opt:hover:not(:disabled), .df-opt:focus-visible { border-color: #f5c542; box-shadow: inset 0 1px 0 rgba(255, 232, 170, 0.4), inset 0 -2px 3px rgba(0, 0, 0, 0.45), inset 0 0 0 2px rgba(0, 0, 0, 0.35), 0 2px 0 #0b0704, 0 0 14px rgba(245, 197, 66, 0.35); outline: none; }
+.df-opt:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(0, 0, 0, 0.35), 0 0 0 #0b0704; }
 .df-opt small { max-width: 60%; font-size: 11px; color: #c9bc9a; text-align: right; }
 .df-opt:hover:not(:disabled) { background: linear-gradient(#4a3820, #2a1f10); }
 .df-opt:disabled { opacity: 0.4; cursor: default; }
-.df-opt--quiet { justify-content: center; border-color: #6b543a; background: transparent; color: #c9bc9a; }
+.df-opt--quiet { justify-content: center; border-color: #6b543a; background: rgba(14, 10, 6, 0.55); color: #c9bc9a; box-shadow: inset 0 1px 0 rgba(255, 232, 170, 0.1), 0 1px 0 #0b0704; }
 .df-hint {
     position: absolute; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 20px;
     background: rgba(12, 9, 5, 0.85); border: 1px solid rgba(212, 175, 55, 0.45); font-size: 12px; color: #c9bc9a; white-space: nowrap;
 }
 .df-hint--wait { padding: 8px 14px; }
-.df-hint__btn { padding: 6px 12px; border-radius: 14px; border: 1px solid #b8860b; background: #2d2414; color: #f0e6d2; font: 12px var(--font-techno); cursor: pointer; }
+.df-hint__btn { padding: 6px 12px; border-radius: 14px; border: 1px solid #b8860b; background: linear-gradient(#3a2c17, #21180c); color: #f0e6d2; font: 12px var(--font-techno); cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 232, 170, 0.28), 0 2px 0 #0b0704; transition: transform 0.08s, border-color 0.12s; }
+.df-hint__btn:hover { border-color: #f5c542; }
+.df-hint__btn:active { transform: translateY(2px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6); }
 /* A picked-up card's choices, popped up just over it: a small stack of buttons, nothing across the screen. */
 .df-pop {
     position: absolute; z-index: 45; translate: -50% -100%; transform-origin: 50% 100%;

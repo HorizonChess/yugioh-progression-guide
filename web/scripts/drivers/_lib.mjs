@@ -167,3 +167,13 @@ export async function throughPregame(page) {
     }
     throw new Error("the pregame never finished");
 }
+
+/**
+ * Chooses a card from a list in a duel (a Deck, a Graveyard, a hand shown). On a phone the first
+ * tap asks "Select" or "Details" on the card; a wide screen chooses at once.
+ */
+export async function pickListed(card) {
+    await card.click({ timeout: 5000 }).catch(() => {});
+    const select = card.page().locator(".df-listcard__ask .df-pop__btn").first();
+    if (await select.count()) await select.click({ timeout: 5000 }).catch(() => {});
+}

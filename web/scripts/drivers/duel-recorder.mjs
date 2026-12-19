@@ -6,7 +6,7 @@
 //   npm run test-server -w @ygo/api
 //   node web/scripts/drivers/duel-recorder.mjs        (GAMES=3, PHONE=1 for a phone, SEED=n)
 import { writeFileSync } from "node:fs";
-import { launchBrowser, makeSave, openBotsArena, outPath, practiceAgainstBot, seedStorage, STORE_KEY, throughPregame } from "./_lib.mjs";
+import { launchBrowser, makeSave, openBotsArena, outPath, practiceAgainstBot, seedStorage, STORE_KEY, throughPregame, pickListed } from "./_lib.mjs";
 
 const phone = process.env.PHONE === "1";
 const GAMES = Number(process.env.GAMES ?? 3);
@@ -45,7 +45,7 @@ async function step() {
     // A question in the sheet: cards to choose, then yes/no or the first answer.
     if (await visible(".df-sheet")) {
         const list = page.locator(".df-sheet .df-listcard:not(.is-picked)");
-        if (await list.count()) await click(list.first());
+        if (await list.count()) await pickListed(list.first());
         const opts = page.locator(".df-sheet .df-opt:not([disabled])");
         const n = await opts.count();
         if (n) {

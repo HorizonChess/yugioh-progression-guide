@@ -5,7 +5,7 @@
 //   npm run test-server -w @ygo/api   (WEB_DIST serves the built web on the same port)
 //   node web/scripts/drivers/duel-reveal.mjs          (PHONE=1 for a phone)
 
-import { launchBrowser, makeSave, outPath, seedStorage, STORE_KEY, throughPregame, practiceAgainstBot, openBotsArena } from "./_lib.mjs";
+import { launchBrowser, makeSave, outPath, seedStorage, STORE_KEY, throughPregame, practiceAgainstBot, openBotsArena, pickListed } from "./_lib.mjs";
 
 const phone = process.env.PHONE === "1";
 let failures = 0;
@@ -62,7 +62,7 @@ try {
             if (!(await card.count()) || !canEnd) {
                 if (canEnd) await end.click().catch(() => {});
                 else if (await listed.count()) {
-                    await listed.first().click().catch(() => {});
+                    await pickListed(listed.first());
                     const ok = page.getByRole("button", { name: /^(Confirm|Done|OK)$/ });
                     if (await ok.count()) await ok.first().click().catch(() => {});
                 }
@@ -84,7 +84,7 @@ try {
         }
         const pick = page.locator(".df-sheet__list .df-listcard").first();
         if (await pick.count()) {
-            await pick.click();
+            await pickListed(pick);
             const ok = page.getByRole("button", { name: /^(Confirm|Done|OK)$/ });
             if (await ok.count()) await ok.first().click();
             break;

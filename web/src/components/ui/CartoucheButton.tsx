@@ -36,8 +36,8 @@ export default function CartoucheButton({
         </>
     );
     return href ? (
-        <Link href={href} onClick={onClick} className={cls} style={FACE} aria-label={ariaLabel}>{label}</Link>
+        <Link href={href} onClick={onClick} className={cls} style={FACE} aria-label={ariaLabel} data-sound="confirm">{label}</Link>
     ) : (
-        <button type="button" onClick={onClick} className={cls} style={FACE} aria-label={ariaLabel}>{label}</button>
+        <button type="button" onClick={onClick} className={cls} style={FACE} aria-label={ariaLabel} data-sound="confirm">{label}</button>
     );
 }

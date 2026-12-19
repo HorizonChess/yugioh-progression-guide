@@ -4,7 +4,7 @@
 //   npm run test-server -w @ygo/api   (WEB_DIST serves the built web on the same port)
 //   node web/scripts/drivers/duel-sort.mjs          (PHONE=1 for a phone)
 
-import { launchBrowser, makeSave, outPath, seedStorage, STORE_KEY, throughPregame, practiceAgainstBot, openBotsArena } from "./_lib.mjs";
+import { launchBrowser, makeSave, outPath, seedStorage, STORE_KEY, throughPregame, practiceAgainstBot, openBotsArena, pickListed } from "./_lib.mjs";
 
 const phone = process.env.PHONE === "1";
 let failures = 0;
@@ -54,7 +54,7 @@ try {
                 if (await discard.count()) await discard.click({ force: true }).catch(() => {});
                 else if (await end.count()) await end.click().catch(() => {});
                 else if (await listed.count()) {
-                    await listed.first().click().catch(() => {});
+                    await pickListed(listed.first());
                     const ok = page.getByRole("button", { name: /^(Confirm|Done|OK)$/ });
                     if (await ok.count()) await ok.first().click().catch(() => {});
                 }
@@ -73,7 +73,7 @@ try {
     await sheetCards.nth(2).waitFor({ timeout: 15000 }).catch(() => {});
     if ((await sheetCards.count()) !== 3) await page.screenshot({ path: outPath(`duel-sort-missing-${phone ? "phone" : "desktop"}.png`) });
     check((await sheetCards.count()) === 3, "you're asked to order three cards");
-    for (const i of [2, 1, 0]) await sheetCards.nth(i).click({ timeout: 5000 }).catch(() => {});
+    for (const i of [2, 1, 0]) await pickListed(sheetCards.nth(i));
     const places = await page.locator(".df-listcard__order").allTextContents();
     await page.waitForTimeout(400);
     await page.screenshot({ path: outPath(`duel-sort-${phone ? "phone" : "desktop"}.png`) });

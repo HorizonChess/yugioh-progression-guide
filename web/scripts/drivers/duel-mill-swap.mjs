@@ -8,7 +8,7 @@
 //   node web/scripts/drivers/duel-mill-swap.mjs          (PHONE=1 for a phone; up to 12 minutes: the
 //   rival plays at a human pace, and each card comes when it is drawn)
 
-import { BASE, launchBrowser, outPath } from "./_lib.mjs";
+import { BASE, launchBrowser, outPath, pickListed } from "./_lib.mjs";
 import { activate, rivalDuel } from "./_rival.mjs";
 
 const phone = process.env.PHONE === "1";
@@ -132,7 +132,7 @@ try {
         }
         if (await end.count()) { await end.click().catch(() => {}); continue; }
         if (await pick.count()) {
-            await pick.first().click().catch(() => {});
+            await pickListed(pick.first());
             const ok = page.getByRole("button", { name: /^(Confirm|Done|OK)$/ });
             if (await ok.count()) await ok.first().click().catch(() => {});
         }

@@ -6,7 +6,7 @@
 //   npm run test-server -w @ygo/api
 //   node web/scripts/drivers/duel-reveal-rival.mjs          (PHONE=1 for a phone)
 
-import { BASE, launchBrowser, outPath } from "./_lib.mjs";
+import { BASE, launchBrowser, outPath, pickListed } from "./_lib.mjs";
 import { activate, rivalDuel } from "./_rival.mjs";
 
 const phone = process.env.PHONE === "1";
@@ -93,7 +93,7 @@ try {
             const since = await page.evaluate((n) => window.__reveals.slice(n), before);
             check(since.length === 0, `no reveal banner before it (${JSON.stringify(since)})`);
             await page.screenshot({ path: outPath(`duel-reveal-rival-pick-${tag}.png`) });
-            await pick.first().click();
+            await pickListed(pick.first());
             const ok = page.getByRole("button", { name: /^(Confirm|Done|OK)$/ });
             if (await ok.count()) await ok.first().click();
             confiscated = true;
@@ -106,7 +106,7 @@ try {
         }
         if (await end.count()) { await end.click().catch(() => {}); continue; }
         if (await pick.count()) {
-            await pick.first().click().catch(() => {});
+            await pickListed(pick.first());
             const ok = page.getByRole("button", { name: /^(Confirm|Done|OK)$/ });
             if (await ok.count()) await ok.first().click().catch(() => {});
         }

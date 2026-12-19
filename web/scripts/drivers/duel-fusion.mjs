@@ -4,7 +4,7 @@
 //   npm run test-server -w @ygo/api   (WEB_DIST serves the built web on the same port)
 //   node web/scripts/drivers/duel-fusion.mjs          (PHONE=1 for a phone)
 
-import { launchBrowser, makeSave, outPath, seedStorage, STORE_KEY, openBotsArena, soloDuel } from "./_lib.mjs";
+import { launchBrowser, makeSave, outPath, seedStorage, STORE_KEY, openBotsArena, soloDuel, pickListed } from "./_lib.mjs";
 
 const phone = process.env.PHONE === "1";
 let failures = 0;
@@ -48,7 +48,7 @@ try {
             const zone = page.locator(".df-zone.is-offered").first();
             if (await zone.count()) { await zone.click({ force: true }).catch(() => {}); continue; }
             const pick = page.locator(".df-sheet__list .df-listcard").first(); // the Fusion Monster to summon
-            if (await pick.count()) { await pick.click().catch(() => {}); continue; }
+            if (await pick.count()) { await pickListed(pick); continue; }
             if (!(await page.locator('[role="tab"][aria-label="Main 1"][aria-selected="true"]').count())) { if (await end.count()) await end.click().catch(() => {}); continue; }
             // Main Phase: one material on the field and the other in hand, then Polymerization.
             const manipUp = await onField(MANIP).count(), masakiUp = await onField(MASAKI).count();

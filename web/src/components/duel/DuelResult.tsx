@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { STARTER_DECKS, borrowedDeck, type DuelState } from "@ygo/shared";
 import { alreadyLent } from "@/lib/guide/arena";
+import CartoucheButton from "@/components/ui/CartoucheButton";
 import { faceStyle } from "./duelist-face";
 
 /** The motes of gold that rise behind a win: where across, how big, how long the climb, when it starts, how far it sways. */
@@ -63,10 +64,10 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
                                 <span><small>Deck unlocked</small><b>{won.duelist.name} · {won.label}</b><em>Pick it under Your deck in the Bots Arena.</em></span>
                             </div>
                         )}
-                        {going ? <button type="button" className="df-opt" onClick={() => onNext?.(m.next!)}>To game {m.game + 1}: side decking</button> : (
-                            <button type="button" className="df-opt" onClick={() => onLeave(result.calledOff || winner === null ? null : winner === "me" ? "win" : "loss")}>
+                        {going ? <CartoucheButton className="df-result__go" onClick={() => onNext?.(m.next!)}>To game {m.game + 1}: side decking</CartoucheButton> : (
+                            <CartoucheButton className="df-result__go" next={winner === "me" && !rival.bot} onClick={() => onLeave(result.calledOff || winner === null ? null : winner === "me" ? "win" : "loss")}>
                                 {rival.bot || result.calledOff || winner === null ? "Back to the board" : winner === "me" ? "To your reward" : "To your pity packs"}
-                            </button>
+                            </CartoucheButton>
                         )}
                     </div>
                 </div>

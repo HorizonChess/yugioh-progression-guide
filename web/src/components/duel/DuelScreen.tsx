@@ -161,6 +161,8 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
         else setDetail(code);
     };
 
+    /** The card of a list being chosen from that was tapped on a phone: it asks "Select" or "Details" (for the question `key`). */
+    const [eyed, setEyed] = useState<{ key: string; id: number } | null>(null);
     /** The card you've picked up: it rises, its actions are offered, and where it could go shows. */
     const [queuedTap, setQueuedTap] = useState<{ card: DuelCardView; side: Side; zone: Zone } | null>(null);
     const [held, setHeld] = useState<{ card: DuelCardView; side: Side; zone: Zone; at: { x: number; y: number } } | null>(null);
@@ -494,16 +496,36 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
     // Taking back the move being set up (its zone, position or Tributes), when the question allows it.
     const backOption = (p: { back?: boolean }) => p.back && option("Back", () => duel.back(), { quiet: true });
     // `ordered`: the order they're picked in counts (the first goes on top), so each picked card shows its place.
+    // Cards chosen from a list (a Deck, a Graveyard, a hand shown): each can be read before it's
+    // chosen. A wide screen shows the card you point at in the detail panel, and a tap chooses. A
+    // phone has no pointing: the first tap asks "Select" or "Details" on the card itself.
     const listPick = (list: PromptCard[], selected: number[], onTap: (id: number) => void, ordered?: boolean) => (
         <div className="df-sheet__list">
-            {list.map((c) => (
-                <button key={c.id} type="button" className={`df-listcard ${selected.includes(c.id) ? "is-picked" : ""}`} onClick={() => onTap(c.id)}>
+            {list.map((c) => {
+                const on = selected.includes(c.id);
+                const body = <>
                     <img src={c.code ? cardImage(c.code) : cardImage(0)} alt="" />
-                    {ordered && selected.includes(c.id) && <b className="df-listcard__order">{selected.indexOf(c.id) + 1}</b>}
+                    {ordered && on && <b className="df-listcard__order">{selected.indexOf(c.id) + 1}</b>}
                     <span>{c.code ? name(c.code) : c.where === "hand" ? "A card in their hand" : "Face-down card"}</span>
                     <small>{c.side === "opp" ? `${view.opp.name}'s ` : ""}{c.where === "grave" ? "Graveyard" : c.where === "banished" ? "banished" : c.where === "deck" ? "Deck" : c.where === "extra" ? "Extra Deck" : c.where}</small>
-                </button>
-            ))}
+                </>;
+                if (isPhone && c.code > 0 && eyed?.key === promptKey && eyed.id === c.id) return (
+                    <div key={c.id} className={`df-listcard is-eyed ${on ? "is-picked" : ""}`}>
+                        {body}
+                        <div className="df-listcard__ask">
+                            <button type="button" className="df-pop__btn" onClick={() => (setEyed(null), onTap(c.id))}>{on ? "Unselect" : "Select"}</button>
+                            <button type="button" className="df-pop__btn df-pop__btn--quiet" onClick={() => look(c.code)}>Details</button>
+                        </div>
+                    </div>
+                );
+                return (
+                    <button key={c.id} type="button" className={`df-listcard ${on ? "is-picked" : ""}`}
+                        onMouseEnter={() => !isPhone && c.code > 0 && setDetail(c.code)}
+                        onClick={() => (isPhone && c.code > 0 ? setEyed({ key: promptKey, id: c.id }) : onTap(c.id))}>
+                        {body}
+                    </button>
+                );
+            })}
         </div>
     );
 

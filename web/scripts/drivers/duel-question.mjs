@@ -5,7 +5,7 @@
 //   npm run test-server -w @ygo/api   (WEB_DIST serves the built web on the same port)
 //   node web/scripts/drivers/duel-question.mjs          (PHONE=1 for a phone)
 
-import { launchBrowser, makeSave, outPath, seedStorage, STORE_KEY, throughPregame, practiceAgainstBot, openBotsArena } from "./_lib.mjs";
+import { launchBrowser, makeSave, outPath, seedStorage, STORE_KEY, throughPregame, practiceAgainstBot, openBotsArena, pickListed } from "./_lib.mjs";
 
 const phone = process.env.PHONE === "1";
 const tag = phone ? "phone" : "desktop";
@@ -55,7 +55,7 @@ try {
             else if (await pass.count()) await pass.first().click().catch(() => {});
             else if (await end.count()) await end.click().catch(() => {});
             else if (await listed.count()) {
-                await listed.first().click().catch(() => {});
+                await pickListed(listed.first());
                 const ok = page.getByRole("button", { name: /^(Confirm|Done|OK)/ });
                 if (await ok.count()) await ok.first().click().catch(() => {});
             }

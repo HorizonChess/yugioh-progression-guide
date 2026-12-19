@@ -14,7 +14,7 @@ export default function DeckControls({ deckName, onDeckNameChange, onSave, onLoa
     return (
         <div className="db-ctrls">
             <input value={deckName} onChange={(e) => onDeckNameChange(e.target.value)} placeholder="Deck Name" aria-label="Deck name" />
-            <button onClick={onSave} className="db-btn db-btn--gold">Save Deck</button>
+            <button onClick={onSave} className="db-btn db-btn--gold" data-sound="confirm">Save Deck</button>
             <button onClick={onLoad} className="db-btn">Load Deck</button>
             <button onClick={onClear} className="db-btn">Clear Deck</button>
             <button onClick={onSort} className="db-btn">Sort</button>

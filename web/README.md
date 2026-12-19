@@ -45,6 +45,9 @@ We use CSS variables to define the theme:
 ### Loading
 Wherever a screen waits on something it shows the same mark, [src/components/ui/Loader.tsx](src/components/ui/Loader.tsx): a deck lying on the table being cut over and over (a packet pulled out and swung onto the top in one sweep, the next already leaving as it lands), with what it's waiting for underneath. The motion is worked out frame by frame, each card on a spring, so no two cuts match; the look is in `loading-mark.css`. With reduced motion the deck just lies there. `scripts/drivers/loader.mjs` shoots frames of it on desktop and phone.
 
+### Sound
+Three small synthesisers, no audio files: the pack stage (`components/packs/stage/fx.ts`), the duel (`components/duel/sfx.ts`), and the rest of the app ([src/lib/ui-sound.ts](src/lib/ui-sound.ts)). The last is deliberately quiet: a soft tap for a button, a page turning for a link, a pluck for a choice, a small chime for something confirmed. One listener on the page (`components/layout/UiSound.tsx`) gives every control its sound by what it is; an element overrides it with `data-sound` (`tap`, `page`, `open`, `pick`, `confirm`, `back`, or `none`). The duel field is left to its own sounds. "Sound" in the menu's Options switches all of it off.
+
 ### Dropdowns
 Every dropdown is `Dropdown` ([src/components/ui/Dropdown.tsx](src/components/ui/Dropdown.tsx)), never the browser's `<select>` (its list can't be styled). A field that opens a list in the app's look, drawn over the page so no panel clips it, under the field or above it where there's more room. Options take a `hint` (a deck's size), a `group` heading, an `icon`, and `disabled` for a row that is shown but locked. Keys as a listbox: arrows, Home/End, typing a name, Enter/Space, Escape. `className` dresses the field for where it stands (parchment in the deck builder, lacquer in the arena).
 
@@ -106,6 +109,9 @@ We use a suite of custom scripts to maintain assets and data integrity:
 -   **`generate_buttons.py`**: Composites text onto blank button templates using `PIL`. Applies "engraved" text effects (inner shadow, highlight) for a 3D look.
 -   **`remove_bg.py`**: Removes solid background colors from sprite assets.
 -   **`crop_stats_panel.py`**: Crops images down to their non-transparent content bounds.
+
+### Prop prototypes (`tools/blender/render_props.py`)
+Candidate art for the duel's die and coin and for the medallion of a player with no photo, three alternatives each, built with the altar's kit: `blender -b --factory-startup -P tools/blender/render_props.py` writes PNGs into `tools/blender/out/props` (not committed). None is in the app yet.
 
 ### Rewards altar art (`tools/blender/`, `tools/comfy/`)
 The relics on the rewards altar, the padlock and the altar are Blender renders, built and rendered by a script (no hand-made `.blend` file), then packed for the site:

@@ -155,6 +155,7 @@ export function GameDialogHost() {
                             key={b.label}
                             ref={(el) => { buttons.current[i] = el; }}
                             type="button"
+                            data-sound={b.kind === "quiet" ? "back" : "confirm"}
                             className={`gd__btn ${b.kind === "quiet" ? "gd__btn--quiet" : ""}`}
                             onClick={() => answer(b.value)}
                         >
