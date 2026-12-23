@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import type { FastifyInstance } from 'fastify';
 import { ObjectId } from 'mongodb';
 import type { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -395,6 +396,43 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
             });
         });
         await done;
+    });
+
+    it('shows every window a player has the duel open in what happened, not just the first', async () => {
+        const started = await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [] }, setName: TIMELINE[0], against: 'solo' } });
+        const { duel, token } = started.json();
+        await onServer(duel.id);
+        const open = async () => {
+            const got: Extract<DuelServerMessage, { type: 'state' }>[] = [];
+            const socket = await app.injectWS(`/api/duels/${duel.id}/live?token=${token}`, { socket: { remoteAddress: '127.0.0.1' } } as never);
+            socket.on('message', (raw: Buffer) => {
+                const m = JSON.parse(raw.toString()) as DuelServerMessage;
+                if (m.type === 'state') got.push(m);
+            });
+            await vi.waitFor(() => expect(got.length).toBeGreaterThan(0), { timeout: 10_000 });
+            return { socket, got };
+        };
+        const first = await open(), second = await open();
+        // A few moves from the first window: each window is told of each.
+        for (let i = 0; i < 4; i++) {
+            const { state } = first.got.at(-1)!;
+            const seen = [first.got.length, second.got.length];
+            first.socket.send(JSON.stringify({ type: 'answer', seq: state.seq, answer: humanAnswer(state.prompt!) }));
+            await vi.waitFor(() => expect([first.got.length, second.got.length]).toEqual(seen.map((n) => n + 1)), { timeout: 10_000 });
+            expect(second.got.at(-1)!.frames).toEqual(first.got.at(-1)!.frames);
+        }
+        expect(first.got.slice(1).some((m) => m.frames.length > 0)).toBe(true);
+        first.socket.terminate();
+        second.socket.terminate();
+    });
+
+    it('forgets a window that closed before the server had found its duel', async () => {
+        const started = await app.inject({ method: 'POST', url: '/api/duels/practice', payload: { deck: { main: DECK, extra: [] }, setName: TIMELINE[0], against: 'solo' } });
+        const stored = (await app.duels.find(new ObjectId(started.json().duel.id as string)))!;
+        // Its `close` has come and gone by the time it's connected.
+        const gone = Object.assign(new EventEmitter(), { OPEN: 1, readyState: 3, ping() {}, send() {}, close() {}, terminate() {} });
+        app.duels.connect(stored, 0, gone as never);
+        expect(app.duels.watching(stored, 0)).toBe(0);
     });
 
     it('picks a duel up again after a restart, the answers the server gave by itself included', async () => {
