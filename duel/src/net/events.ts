@@ -175,6 +175,7 @@ export class EventLog {
     /** Every play each player saw, the whole duel long (the memory above keeps only the latest events). */
     readonly plays: [Play[], Play[]] = [[], []];
     private readonly ids = [0, 0];
+    private readonly total = [0, 0];
     /** Per player: each uid's times out of a hidden place (see MemEvent.obj). */
     private readonly epochs: [Map<string, number>, Map<string, number>] = [new Map(), new Map()];
     /** Each card on the field by uid (read off the first player's events: uids are the same for both). */
@@ -210,6 +211,11 @@ export class EventLog {
         return `${uid}#${this.epochs[team].get(uid) ?? 0}`;
     }
 
+    /** How many events `team` has seen so far. */
+    count(team: Team): number {
+        return this.total[team]!;
+    }
+
     /** The last `n` events `team` has seen, oldest first. */
     recent(team: Team, n: number): readonly MemEvent[] {
         return this.lists[team].slice(-n);
@@ -226,6 +232,7 @@ export class EventLog {
             if (e.k === 'move' && HIDDEN_FROM.has(String(e.from))) this.epochs[team].set(e.uid, (this.epochs[team].get(e.uid) ?? 0) + 1);
             const m = toMem(e, turn);
             if (m) {
+                this.total[team]!++;
                 // A Normal or Special Summon, or a Set, comes right after its card's move onto the field.
                 const uid = e.k === 'move' || e.k === 'destroyed' ? e.uid : e.k === 'activate' ? e.uid : e.k === 'attack' || e.k === 'attack-negated' ? e.attacker
                     : (e.k === 'summon' || e.k === 'set') && prev?.k === 'move' && FIELD_ZONES.has(String(prev.to)) && prev.side === e.side ? prev.uid : undefined;

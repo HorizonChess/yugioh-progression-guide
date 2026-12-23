@@ -158,10 +158,38 @@ export interface PlayerMemory {
     turn: number;
     /** The monster that just declared an attack (for picking its target). */
     attacker: Loc | null;
+    /**
+     * Against going round in circles (a greedy net faced with the same question answers the same, for good): the turn
+     * these are of; the open question as it stood; the action last taken from it; the actions that led straight back to
+     * it with nothing done (an attack declared, its Tribute then refused: Panther Warrior), not offered again until
+     * something happens; and how often each card's optional effects were used this turn (two Manticores of Darkness
+     * bring each other back all End Phase long). Replaced, never changed in place: copies of the memory share them.
+     */
+    loop: { turn: number; state: string; last: { key: string; state: string } | null; dead: readonly string[]; uses: Readonly<Record<number, number>> };
 }
-export const newMemory = (): PlayerMemory => ({ idleActions: 0, turn: -1, attacker: null });
+export const newMemory = (): PlayerMemory => ({ idleActions: 0, turn: -1, attacker: null, loop: { turn: -1, state: '', last: null, dead: [], uses: {} } });
 /** After this many actions in one Main Phase turn, only moving on is offered. */
 const IDLE_CAP = 40;
+/** After this many uses of one card name's optional effects in a turn, only declining is offered. */
+const USE_CAP = 10;
+const actionKey = (o: Option) => `${o.kind}:${o.ptr?.code ?? 0}:${o.ptr?.controller}:${o.ptr?.location}:${o.ptr?.sequence}:${o.desc ?? ''}`;
+
+/** Keeps `mem.loop` up with the question now asked (asking twice about the same one changes nothing). */
+function watchLoop(m: OcgMessage, mem: PlayerMemory, view: DuelView, seen: number): void {
+    if (mem.loop.turn !== view.turn) mem.loop = { turn: view.turn, state: '', last: null, dead: [], uses: {} };
+    if (m.type !== M.SELECT_IDLECMD && m.type !== M.SELECT_BATTLECMD) return;
+    const state = `${seen}|${view.me.lp}|${view.opp.lp}|${JSON.stringify(m, (_k, v) => (typeof v === 'bigint' ? v.toString() : v))}`;
+    const { last, dead } = mem.loop;
+    mem.loop = { ...mem.loop, state, last: null, dead: last?.state === state ? [...dead, last.key] : state === mem.loop.state ? dead : [] };
+}
+
+/** The options without those that only go round in circles (PlayerMemory.loop); all of them if nothing else is left. */
+function withoutLoops(m: OcgMessage, options: Option[], mem: PlayerMemory): Option[] {
+    const { dead, uses } = mem.loop;
+    const spent = (o: Option) => (o.kind === 'chain' || o.kind === 'battle_activate' || (o.kind === 'yes' && m.type === M.SELECT_EFFECTYN)) && (uses[o.ptr?.code ?? 0] ?? 0) >= USE_CAP;
+    const left = options.filter((o) => !spent(o) && !dead.includes(actionKey(o)));
+    return left.length ? left : options;
+}
 
 /** How many Tributes a monster can count as. */
 const tributes = (param: number) => Math.max(param & 0xffff, 1);
@@ -569,7 +597,8 @@ export function observe(duel: DuelSession, team: Team, m: OcgMessage, pending: P
     const log = EventLog.of(duel), turn = (duel as unknown as { turn: number }).turn;
     const objects = log ? { key: (uid: string) => log.objKey(team, uid), at: new Map<string, number>() } : undefined;
     boardTokens(view, toks, team, new Set(), (uid) => (log ? log.storyFeatures(uid, turn) : null), objects, log?.handView(team, view.me.hand.flatMap((c) => (c ? [{ uid: c.uid, code: c.code }] : [])), view.opp.hand.length, turn));
-    const options = optionsOf(m, pending, mem, view, duel, team);
+    watchLoop(m, mem, view, log?.count(team) ?? 0);
+    const options = withoutLoops(m, optionsOf(m, pending, mem, view, duel, team), mem);
     // Every option's card gets a token (a card in the Deck being searched, a material under an Xyz).
     const tokenFor = (l: Loc | null): number => {
         if (!l) return -1;
@@ -729,6 +758,11 @@ export function applyChoice(m: OcgMessage, built: Built, i: number, pending: Pen
     const opt = built.options[i]!;
     if (m.type !== M.SELECT_CARD && m.type !== M.SELECT_BATTLECMD) mem.attacker = null;
     if (m.type === M.SELECT_IDLECMD) mem.idleActions++;
+    if (m.type === M.SELECT_IDLECMD || m.type === M.SELECT_BATTLECMD) mem.loop = { ...mem.loop, last: { key: actionKey(opt), state: mem.loop.state } };
+    if (opt.kind === 'chain' || opt.kind === 'battle_activate' || (opt.kind === 'yes' && m.type === M.SELECT_EFFECTYN)) {
+        const code = opt.ptr?.code ?? 0;
+        mem.loop = { ...mem.loop, uses: { ...mem.loop.uses, [code]: (mem.loop.uses[code] ?? 0) + 1 } };
+    }
     if (m.type === M.SELECT_BATTLECMD) mem.attacker = opt.kind === 'attack' ? { ...(opt.ptr as Loc) } : null;
     if (m.type === M.SELECT_CARD && mem.attacker && (opt.kind === 'finish' || (pending?.picked.length ?? 0) + 1 >= m.max)) mem.attacker = null;
     if (opt.answer) return { answer: opt.answer };
