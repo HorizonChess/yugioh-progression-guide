@@ -367,7 +367,10 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         // series) before anyone is told, so their next screen shows it.
         if (finished && duel.match) await closeGame(duel, session.result!.winner, !!session.result!.calledOff);
         else if (finished && duel.kind === 'rival' && !session.result!.calledOff && session.result!.winner !== null) await recordResult(duel, duel.players[session.result!.winner]!, duel.players[1 - session.result!.winner]!);
-        for (const s of sockets.get(id) ?? []) send(s.socket, { type: 'state', frames: session.takeFrames(s.team), state: stateOf(duel, session, s.team), cursor: session.cursor(s.team) });
+        // (Taken once for each player, however many windows they have the duel open in: taking empties them.)
+        const watchers = [...(sockets.get(id) ?? [])];
+        const frames = new Map([...present(id)].map((team) => [team, session.takeFrames(team)]));
+        for (const s of watchers) send(s.socket, { type: 'state', frames: frames.get(s.team) ?? [], state: stateOf(duel, session, s.team), cursor: session.cursor(s.team) });
         if (finished) {
             entry.finished = true;
             entry.touched = Date.now();
@@ -1038,6 +1041,8 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             return !!(await duels().findOne({ 'match.id': duel.match.id, 'match.over': true }, { projection: { _id: 1 } }));
         },
         connect(duel, team, socket, after) {
+            // (Closed while its duel was being looked up: its `close` has been and gone, so it would never be let go of.)
+            if (socket.readyState !== socket.OPEN) return;
             const id = duel._id.toHexString();
             // (The route turns these away before the socket opens; this is for the ones that raced it.)
             if (watching(duel, team) >= DUEL_SOCKETS_PER_PLAYER) return socket.close(WS_TRY_AGAIN_LATER, 'This duel is open in too many windows');
