@@ -585,12 +585,14 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         const connect = () => app.injectWS(`/api/duels/${duel.id}/live?token=${token}`, { socket: { remoteAddress: '127.0.0.1' } } as never);
         const sockets: Awaited<ReturnType<typeof connect>>[] = [];
         for (let i = 0; i < DUEL_SOCKETS_PER_PLAYER; i++) sockets.push(await connect());
+        const stored = (await app.duels.find(new ObjectId(duel.id)))!;
+        const watchers = () => app.duels.watching(stored, 0) + app.duels.watching(stored, 1);
+        // (A socket is open a moment before the server has counted it.)
+        await vi.waitFor(() => expect(watchers()).toBe(DUEL_SOCKETS_PER_PLAYER));
         // One too many is refused before it opens (so the page backs off rather than knocking every second).
         await expect(connect()).rejects.toThrow(/429/);
         // A window closed makes room for another.
         sockets[0]!.terminate();
-        const stored = (await app.duels.find(new ObjectId(duel.id)))!;
-        const watchers = () => app.duels.watching(stored, 0) + app.duels.watching(stored, 1);
         await vi.waitFor(() => expect(watchers()).toBe(DUEL_SOCKETS_PER_PLAYER - 1));
         /** A socket on the duel, once the board has come down it (the server is listening by then). */
         const shown = async () => {
