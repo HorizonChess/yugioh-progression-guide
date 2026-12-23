@@ -1,6 +1,6 @@
 "use client";
 
-import { isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { isValidElement, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { clearDuelPushes } from "@/lib/push-client";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import DuelResult from "./DuelResult";
@@ -18,6 +18,7 @@ import { cardImage, type CardMarks, type Pose } from "./parts";
 import { DUEL_ASKS, DUEL_MATS, setDuelPrefs, useDuelPrefs } from "./duel-prefs";
 import { asset } from "@/lib/utils";
 import { sfx } from "./sfx";
+import { musicOn, musicPlays, onSoundChange, setMusicOn, soundOn } from "@/components/packs/stage/fx";
 import { useDuel, type LocalGame } from "./useDuel";
 import { useSteady } from "./useSteady";
 import { clearRecorder, noteEvent, noteRecorder, recorderLog, recorderOn, recorderText, useDuelRecorder } from "./recorder";
@@ -187,6 +188,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
         return () => clearTimeout(t);
     }, [notice]);
     const prefs = useDuelPrefs();
+    const music = useSyncExternalStore(onSoundChange, musicPlays, () => false);
     // A new question starts with nothing chosen. (A card you picked up stays up, inert, until the
     // next question takes its place, and through choosing its zone or its Tributes.)
     const promptKey = state ? `${state.seq}:${prompt?.kind ?? ""}` : "";
@@ -585,6 +587,8 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
     } else if (duelMenu === "open") {
         question = sheet("Duel menu", <div className="df-sheet__options">
             {option(prefs.sound ? "Sound: on" : "Sound: off", () => setDuelPrefs({ sound: !prefs.sound }), { note: "The duel's sound effects" })}
+            {/* (With all sound off in the menu's Options there's no music to switch.) */}
+            {soundOn() && option(music ? "Music: on" : "Music: off", () => setMusicOn(!musicOn()), { note: "Quiet music in the background" })}
             {/* When to be asked to respond: each tap steps to the next setting. */}
             {(() => {
                 const at = Math.max(0, DUEL_ASKS.findIndex((a) => a.id === prefs.chain));
