@@ -3,19 +3,20 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { musicPlays, onSoundChange } from "@/components/packs/stage/fx";
-import { playMusic, stopMusic, type Mood } from "@/lib/music";
+import { moodFor, playMusic, stopMusic } from "@/lib/music";
 
 /** What counts as the player touching the page. (A finger's pointerdown doesn't, to some browsers; its pointerup does.) */
 const TOUCHES = ["pointerdown", "pointerup", "keydown"] as const;
 
 /**
- * Keeps the background music going from page to page, darker in a duel. It starts at the first
+ * Keeps the background music going from page to page, with tracks of their own for the Bots Arena
+ * and for a duel. It starts at the first
  * touch, stops with "Music" (or all sound) in the menu's Options, and is silent while the tab or
  * the app isn't in view.
  */
 export default function BackgroundMusic() {
     const on = useSyncExternalStore(onSoundChange, musicPlays, () => false);
-    const mood: Mood = usePathname().startsWith("/duel") ? "duel" : "calm";
+    const mood = moodFor(usePathname());
     useEffect(() => {
         if (!on) return;
         let started = false;

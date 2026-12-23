@@ -1,5 +1,5 @@
 // The background music and the sound of cards turning over, listened to in a real browser: nothing
-// plays before the first touch, "Music" and "Sound" in Options silence it, the duel menu
+// plays before the first touch, "Music" and "Sound" in Options silence it, the Bots Arena and a duel have tracks of their own, the duel menu
 // switches it, and in a scripted duel a monster turned face-down by an effect, and one turned up by
 // an attack, are both heard.
 //
@@ -22,6 +22,9 @@ const check = (ok, label) => {
 const LISTEN = () => {
     window.__taps = [];
     window.__sweeps = [];
+    window.__waves = {};
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (t) { const k = `${this.type} ${this.frequency.__from?.toFixed(1)}`; window.__waves[k] = (window.__waves[k] ?? 0) + 1; return start.call(this, t); };
     const connect = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (to, ...rest) {
         if (to instanceof AudioDestinationNode) {
@@ -76,6 +79,16 @@ async function menu() {
     await page.waitForTimeout(3500);
     check((await level()) < 0.0005, "Sound off: the music stops with it");
     check(await music.locator("input").isDisabled(), "and its switch is greyed");
+    await sound.click();
+    // The arena's horns (the only sawtooth outside a duel) sound there, and nowhere before it.
+    const horns = () => page.evaluate(() => Object.keys(window.__waves).filter((k) => k.startsWith("sawtooth")).length);
+    check((await horns()) === 0, "the menu's track has no horns");
+    await page.goto(`${BASE}/bots-arena/`, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(1500);
+    await (phone ? page.touchscreen.tap(5, 300) : page.mouse.click(5, 300));
+    await page.waitForTimeout(6000);
+    const arena = await level();
+    check((await horns()) > 0 && arena > 0.001 && arena < 0.08, `the Bots Arena plays its own (level ${arena.toFixed(4)})`);
 }
 
 /** A duel: the rival summons a monster and turns it face-down; you attack it, and it holds. */
@@ -156,6 +169,9 @@ async function duel() {
         }
         check((await heard(TURN_DOWN)) > 0, "a monster turned face-down by an effect is heard");
         check((await heard(TURN_UP)) > 0, "a face-down monster attacked is heard turning up");
+        // The duel's low pulse: C3, on every half beat.
+        const pulse = await page.evaluate(() => window.__waves["triangle 130.8"] ?? 0);
+        check(pulse > 20, `the duel plays its own track (${pulse} notes of its pulse)`);
         // The duel's own switch for the music.
         await page.getByRole("button", { name: "Duel menu" }).click();
         await page.getByRole("button", { name: /^Music: on/ }).click();
