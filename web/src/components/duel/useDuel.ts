@@ -8,6 +8,7 @@ import { connectLocalDuel } from "@/lib/duel/local-duel";
 import { duelPrefs } from "./duel-prefs";
 import { CARD_BACK } from "./parts";
 import { sfx, unlockSound } from "./sfx";
+import { turnedOver } from "./turned";
 
 /*
  * A live duel on screen. The server sends frames (events, then the field after them); they're
@@ -312,6 +313,11 @@ export function useDuel(duelId: string | null, onEvent?: (e: DuelEvent, view: Du
             setEffects((x) => ({ ...x, dealing }));
             setShown(frame.view);
             shownRef.current = frame.view;
+            if (loud) {
+                const turned = turnedOver(before, frame.view, frame.events);
+                if (turned.up) sfx.turnUp();
+                if (turned.down) sfx.turnDown();
+            }
             // The very first look at a duel: both decks are shuffled before the hands are dealt.
             if (!before && loud) {
                 await nextPaint();

@@ -18,7 +18,38 @@ export function setSoundOn(on: boolean) {
     } catch {
         /* private mode: the choice just isn't remembered */
     }
+    listeners.forEach((l) => l());
 }
+
+const listeners = new Set<() => void>();
+/** Calls `l` whenever the sound or the music is switched; returns how to stop. */
+export function onSoundChange(l: () => void) {
+    listeners.add(l);
+    return () => void listeners.delete(l);
+}
+
+const MUSIC_KEY = "ygo-music";
+
+/** The background music, on its own switch under Sound in the menu's Options (and in the duel's menu). */
+export function musicOn(): boolean {
+    try {
+        return localStorage.getItem(MUSIC_KEY) !== "off";
+    } catch {
+        return true;
+    }
+}
+
+export function setMusicOn(on: boolean) {
+    try {
+        localStorage.setItem(MUSIC_KEY, on ? "on" : "off");
+    } catch {
+        /* private mode: the choice just isn't remembered */
+    }
+    listeners.forEach((l) => l());
+}
+
+/** Whether the music should be heard: its own switch, and Sound, which turns everything off. */
+export const musicPlays = () => soundOn() && musicOn();
 
 const KEYS_KEY = "ygo-guide-keys";
 

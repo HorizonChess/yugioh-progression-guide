@@ -1,0 +1,178 @@
+// The background music and the sound of cards turning over, listened to in a real browser: nothing
+// plays before the first touch, "Music" and "Sound" in Options silence it, the duel menu
+// switches it, and in a scripted duel a monster turned face-down by an effect, and one turned up by
+// an attack, are both heard.
+//
+//   npm run test-server -w @ygo/api
+//   NEXT_PUBLIC_API_URL=http://localhost:4100 npm run dev -w web
+//   node web/scripts/drivers/music.mjs          (PHONE=1 for a phone; ONLY=menu or duel for one half)
+
+import { BASE, launchBrowser, outPath } from "./_lib.mjs";
+import { rivalDuel } from "./_rival.mjs";
+
+const phone = process.env.PHONE === "1", tag = phone ? "phone" : "desktop";
+const viewport = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+let failures = 0;
+const check = (ok, label) => {
+    console.log(`${ok ? "PASS" : "FAIL"}  ${label}`);
+    if (!ok) failures++;
+};
+
+/** Listens in on the page: the level of everything sent to the speakers, and each filter sweep made. */
+const LISTEN = () => {
+    window.__taps = [];
+    window.__sweeps = [];
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (to, ...rest) {
+        if (to instanceof AudioDestinationNode) {
+            const tap = this.context.createAnalyser();
+            tap.fftSize = 32768;
+            connect.call(this, tap);
+            window.__taps.push(tap);
+        }
+        return connect.call(this, to, ...rest);
+    };
+    const set = AudioParam.prototype.setValueAtTime, ramp = AudioParam.prototype.exponentialRampToValueAtTime;
+    AudioParam.prototype.setValueAtTime = function (v, t) { this.__from = v; return set.call(this, v, t); };
+    AudioParam.prototype.exponentialRampToValueAtTime = function (v, t) { window.__sweeps.push(`${this.__from}>${v}`); return ramp.call(this, v, t); };
+    window.__level = () => Math.max(0, ...window.__taps.filter((t) => t.context.state === "running").map((t) => {
+        const d = new Float32Array(t.fftSize);
+        t.getFloatTimeDomainData(d);
+        return Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length);
+    }));
+};
+const TURN_UP = "800>3200", TURN_DOWN = "2600>600";
+
+const mobile = phone ? { isMobile: true, hasTouch: true } : {};
+const browser = await launchBrowser();
+const errors = [];
+
+/** The menu: the first touch, and the switches in Options. */
+async function menu() {
+    const page = await browser.newPage({ viewport, ...mobile });
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(LISTEN);
+    await page.addInitScript(() => localStorage.setItem("ygo-guide", "off"));
+    const level = () => page.evaluate(() => window.__level());
+    await page.goto(`${BASE}/menu/`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(1500);
+    check((await level()) === 0, "silent before the first touch");
+    await (phone ? page.touchscreen.tap(5, 5) : page.mouse.click(5, 5));
+    await page.waitForTimeout(6000);
+    const calm = await level();
+    check(calm > 0.001 && calm < 0.08, `after it, quiet music plays (level ${calm.toFixed(4)})`);
+    await page.getByText("OPTIONS", { exact: true }).first().click({ timeout: 8000 });
+    const option = (note) => page.locator(".menu-option", { hasText: note });
+    const music = option("Quiet music"), sound = option("every other sound");
+    await music.waitFor({ timeout: 8000 });
+    await page.screenshot({ path: outPath(`music-options-${tag}.png`) });
+    await music.click();
+    await page.waitForTimeout(3500);
+    check((await level()) < 0.0005, "Music off: silent");
+    await music.click();
+    await page.waitForTimeout(5000);
+    check((await level()) > 0.001, "Music on again: it plays");
+    await sound.click();
+    await page.waitForTimeout(3500);
+    check((await level()) < 0.0005, "Sound off: the music stops with it");
+    check(await music.locator("input").isDisabled(), "and its switch is greyed");
+}
+
+/** A duel: the rival summons a monster and turns it face-down; you attack it, and it holds. */
+async function duel() {
+    const STEALTH_BIRD = 3510565, GOLEM_SENTRY = 52323207, BOOK_OF_MOON = 14087893;
+    const three = (...ids) => ids.flatMap((id) => [id, id, id]);
+    const WALLS = [15025844, 13039848, 85639257, 80770678];
+    const SMALL = [91152256, 53153481, 17535588, 89091579, 32452818, 9159938, 53375573, 43500484, 40826495];
+    const theirs = [...three(STEALTH_BIRD, GOLEM_SENTRY, BOOK_OF_MOON, ...WALLS), ...three(...SMALL)].slice(0, 40);
+    const mine = three(...SMALL, ...WALLS, 28279543).slice(0, 40);
+    const { you, rival, duelId } = await rivalDuel(browser, { you: mine, rival: theirs, viewport });
+    const page = you.page;
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(LISTEN);
+    const heard = (sweep) => page.evaluate((s) => window.__sweeps.filter((x) => x === s).length, sweep);
+    const summonOrder = [STEALTH_BIRD, GOLEM_SENTRY, ...WALLS];
+    const game = await rival.play(duelId, (p) => {
+        if (p.kind !== "actions") return null;
+        const down = p.actions.find((x) => x.verb === "activate" && [STEALTH_BIRD, GOLEM_SENTRY, BOOK_OF_MOON].includes(x.code));
+        const summon = summonOrder.map((c) => p.actions.find((x) => x.verb === "summon" && x.code === c)).find(Boolean);
+        const pick = summon ?? down;
+        return pick ? { kind: "choice", id: pick.id } : null;
+    }, { delay: 300 });
+    try {
+        // Rock beats the rival's Scissors; you go second, so the rival plays first.
+        await page.goto(`${BASE}/duel/?id=${duelId}`, { waitUntil: "networkidle" });
+        await page.getByRole("button", { name: "Rock", exact: true }).click({ timeout: 20000 });
+        await rival.api("POST", `/api/duels/${duelId}/pregame`, { rps: "scissors" });
+        await page.getByRole("button", { name: "Go second", exact: true }).click({ timeout: 20000 });
+        await page.locator(".df-phases").waitFor({ timeout: 30000 });
+        const btn = (name) => page.getByRole("button", { name, exact: true });
+        const phase = (name) => page.locator(`[role="tab"][aria-label="${name}"]:not([disabled])`);
+        const glowing = page.locator(".df-card.is-glow").first();
+        let summoned = false, idle = 0;
+        const until = Date.now() + 45000;
+        for (let i = 0; Date.now() < until; i++) {
+            if (process.env.DEBUG && i % 12 === 0) await page.screenshot({ path: outPath(`music-debug-${i}.png`) });
+            if ((await heard(TURN_DOWN)) && (await heard(TURN_UP))) break;
+            await page.waitForTimeout(350);
+            const zone = page.locator(".df-zone.is-offered").first();
+            if (await btn("No").count()) { await btn("No").click({ timeout: 1500 }).catch(() => {}); continue; }
+            if (await zone.count()) { await zone.click({ force: true, timeout: 1500 }).catch(() => {}); continue; }
+            if (await page.getByText("Choose the card to discard").count()) { await page.locator(".df-hand__card.is-glow").first().click({ force: true, timeout: 1500 }).catch(() => {}); continue; }
+            if (!(await phase("End").count())) continue; // not your move
+            // (End can be tapped ahead of time while the board catches up: wait for the phase itself.)
+            const now = await page.locator('[role="tab"][aria-selected="true"]').first().getAttribute("aria-label").catch(() => "");
+            if (!["Main 1", "Battle", "Main 2"].includes(now ?? "")) continue;
+            const inBattle = now === "Battle";
+            if (inBattle && (await glowing.count())) {
+                await glowing.click({ force: true, timeout: 1500 }).catch(() => {});
+                await page.waitForTimeout(250);
+                if (await btn("Attack").count()) {
+                    await btn("Attack").first().click({ force: true, timeout: 1500 }).catch(() => {});
+                    await page.waitForTimeout(400);
+                    if (await glowing.count()) await glowing.click({ force: true, timeout: 1500 }).catch(() => {});
+                    await page.waitForTimeout(1200);
+                    continue;
+                }
+            }
+            // Main Phase: summon the first card in hand that can be, then on to battle.
+            if (!inBattle && !summoned) {
+                for (const card of await page.locator(".df-hand__card.is-glow").all()) {
+                    await card.click({ force: true, timeout: 1500 }).catch(() => {});
+                    await page.waitForTimeout(200);
+                    summoned = (await btn("Normal Summon").count()) > 0;
+                    if (summoned) { await btn("Normal Summon").first().click({ force: true, timeout: 1500 }).catch(() => {}); break; }
+                    await page.keyboard.press("Escape");
+                }
+                if (summoned) { idle = 0; continue; }
+            }
+            const battle = phase("Battle");
+            if (summoned && !inBattle && (await battle.count())) { await battle.click({ timeout: 1500 }).catch(() => {}); idle = 0; continue; }
+            // Nothing to do for a moment (the hand lights up a little after the turn begins): end the turn.
+            if (++idle < 4) continue;
+            idle = 0;
+            summoned = false;
+            await phase("End").click({ timeout: 1500 }).catch(() => {});
+        }
+        check((await heard(TURN_DOWN)) > 0, "a monster turned face-down by an effect is heard");
+        check((await heard(TURN_UP)) > 0, "a face-down monster attacked is heard turning up");
+        // The duel's own switch for the music.
+        await page.getByRole("button", { name: "Duel menu" }).click();
+        await page.getByRole("button", { name: /^Music: on/ }).click();
+        check((await page.getByRole("button", { name: /^Music: off/ }).count()) === 1, "the duel menu switches the music off");
+        await page.screenshot({ path: outPath(`music-duel-${tag}.png`) });
+    } finally {
+        await page.screenshot({ path: outPath(`music-duel-end-${tag}.png`) }).catch(() => {});
+        game.close();
+    }
+}
+
+try {
+    const only = process.env.ONLY; // "menu" or "duel": just that half
+    for (const r of await Promise.allSettled([only !== "duel" && menu(), only !== "menu" && duel()])) if (r.status === "rejected") check(false, r.reason?.message ?? String(r.reason));
+    check(errors.length === 0, `no page errors ${errors.join(" | ")}`);
+} finally {
+    await browser.close();
+}
+console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");
+process.exit(failures ? 1 : 0);

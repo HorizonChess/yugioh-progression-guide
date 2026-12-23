@@ -246,6 +246,18 @@ export const sfx = {
         projector(400, 2600, 0.32, { delay: 0.08, gain: 0.05 });
         bell(1568, 0.6, { ratio: 1.0, index: 0.3, gain: 0.03, delay: 0.25 });
     },
+    /** A card on the field turns face-up without being summoned or activated (attacked, or by an effect): a rising flick, then it lands face-up. */
+    turnUp: () => {
+        noise(0.2, { freq: 800, to: 3200, q: 1.1, gain: 0.16, attack: 0.08, room: 0.1 });
+        snap(0.22, 0.2);
+        bell(1318.5, 0.35, { ratio: 2.01, index: 0.5, gain: 0.025, delay: 0.23, room: 0.3 });
+    },
+    /** A card on the field turns face-down (Book of Moon): the same flick falling, and a soft, dull landing. */
+    turnDown: () => {
+        noise(0.2, { freq: 2600, to: 600, q: 1.1, gain: 0.16, attack: 0.05, room: 0.1 });
+        noise(0.05, { filter: "lowpass", freq: 1100, gain: 0.24, delay: 0.21, room: 0.05 });
+        osc(190, 0.14, { type: "triangle", to: 120, gain: 0.16, delay: 0.21, room: 0.05 });
+    },
     /** A card goes down face-down: the projection closes over it, darker. */
     set: () => {
         projector(2400, 260, 0.3, { gain: 0.05, q: 6 });
