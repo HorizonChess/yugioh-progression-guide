@@ -50,7 +50,7 @@ const ART = {
 type Stage = "board" | "wheel" | "defeat";
 
 export default function RecordMatchPage() {
-    const { matchHistory, reportMatch, confirmReport, rejectReport, spin, currentSetIndex, series, savedDecks } = useProgression();
+    const { matchHistory, reportMatch, confirmReport, rejectReport, spin, currentSetIndex, series, savedDecks, rewards } = useProgression();
     const userId = useAuth().user?.id;
     // The rival's match can be played here (duo: accounts on both sides); practice is the Bots Arena's.
     const canDuel = !!series && !series.finished && !!userId && series.mode === "duo";
@@ -61,6 +61,8 @@ export default function RecordMatchPage() {
     const [stage, setStage] = useState<Stage>("board");
     /** On the board: play the duel here (the default), or record one played somewhere else. */
     const [act, setAct] = useState<"play" | "record">("play");
+    /** The set the recorded match was on: it stays on the board once the run has moved to the next one. */
+    const [played, setPlayed] = useState<CardSet | null>(null);
     /** The unspun reward the wheel is for. */
     const [spinRewardId, setSpinRewardId] = useState<string | null>(null);
 
@@ -113,8 +115,10 @@ export default function RecordMatchPage() {
     };
 
     const handleRecordMatch = async (winner: "player" | "opponent") => {
+        setPlayed(sets[currentSetIndex] ?? null);
         try {
             const outcome = await reportMatch(winner === "player");
+            if (outcome.status === "pending") setPlayed(null);
             if (outcome.status === "pending") return void guide.say(waitingLine(rivalName, seed()));
             cheer(winner === "player");
             uiMoment(winner === "player" ? "victory" : "defeat");
@@ -122,6 +126,7 @@ export default function RecordMatchPage() {
             setSpinRewardId(outcome.reward.id);
             setStage(winner === "player" ? "wheel" : "defeat");
         } catch (error) {
+            setPlayed(null);
             alertRepoError(error);
         }
     };
@@ -162,8 +167,11 @@ export default function RecordMatchPage() {
         );
     }
 
-    const currentSet = sets[currentSetIndex];
     const pending = series?.mode === "duo" ? (series.pendingReport ?? answered) : null;
+    // (A wheel opened for a reward from earlier is for the set that reward was won on.)
+    const wonOn = stage === "wheel" ? rewards.find((r) => r.id === spinRewardId)?.wonFromPackName : undefined;
+    const shownName = pending?.setName ?? wonOn;
+    const currentSet = (shownName && sets.find((s) => s.set_name === shownName)) || played || sets[currentSetIndex];
     const rival = series?.members.find((m) => m.id !== userId)?.duelistName ?? "Your rival";
 
     // The acts change on one board: the one leaving fades and sinks, the next rises in.

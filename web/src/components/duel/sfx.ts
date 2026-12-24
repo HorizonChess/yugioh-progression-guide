@@ -1,9 +1,11 @@
 "use client";
 
+import { asset } from "@/lib/utils";
 import { duelPrefs } from "./duel-prefs";
 
 /*
- * The duel's sound, made on the spot with the Web Audio API (no sound files to load or license).
+ * The duel's sound, made on the spot with the Web Audio API, but for a card turning over: that is a
+ * recording of real cards (public/sounds/CREDITS.md).
  * The palette is the duel disk's: holographic projection (resonant filter sweeps over detuned
  * saws, digital glitches, glassy FM shimmer) in a small reverberant room, with physical weight
  * underneath (card slides, thuds) so it doesn't turn into generic beeps. Browsers only start
@@ -22,6 +24,17 @@ let noiseBuffer: AudioBuffer | null = null;
 /** Sounds playing now, and the most at once. */
 let voices = 0;
 const MAX_VOICES = 48;
+/** The recorded sounds, once they've arrived. */
+type Clip = "turn-up" | "turn-down";
+let clips: Partial<Record<Clip, AudioBuffer>> | null = null;
+async function loadClip(a: AudioContext, name: Clip, into: Partial<Record<Clip, AudioBuffer>>) {
+    try {
+        const r = await fetch(asset(`/sounds/${name}.wav`));
+        if (r.ok) into[name] = await a.decodeAudioData(await r.arrayBuffer());
+    } catch {
+        /* offline: that sound is missed */
+    }
+}
 /** A phone (its speaker can't play deep bass, and its CPU is smaller). */
 const phone = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 function audio(): AudioContext | null {
@@ -57,6 +70,10 @@ function audio(): AudioContext | null {
         wet = ctx.createGain();
         wet.gain.value = 0.3;
         wet.connect(room).connect(master);
+    }
+    if (!clips) {
+        clips = {};
+        for (const name of ["turn-up", "turn-down"] as const) void loadClip(ctx, name, clips);
     }
     if (ctx.state === "suspended") void ctx.resume();
     return ctx.state === "running" ? ctx : null;
@@ -160,6 +177,19 @@ function noise(dur: number, o: Noise = {}) {
     src.stop(t + dur + 0.05);
 }
 
+/** A recorded sound, a touch higher or lower each time so a run of them doesn't sound stamped out. */
+function clip(name: Clip, gain: number) {
+    const a = audio(), buffer = clips?.[name];
+    if (!a || !buffer || !hasRoom()) return;
+    const src = a.createBufferSource(), g = a.createGain();
+    src.buffer = buffer;
+    src.playbackRate.value = 0.96 + Math.random() * 0.08;
+    g.gain.value = gain;
+    src.connect(g).connect(dry!);
+    voice([src], [g]);
+    src.start();
+}
+
 /** A glassy FM tone: a carrier shaken by a modulator; inharmonic ratios ring like metal. */
 function bell(freq: number, dur: number, { ratio = 1.4, index = 2.5, gain = 0.08, delay = 0, room = 0.45 } = {}) {
     const a = audio();
@@ -246,18 +276,10 @@ export const sfx = {
         projector(400, 2600, 0.32, { delay: 0.08, gain: 0.05 });
         bell(1568, 0.6, { ratio: 1.0, index: 0.3, gain: 0.03, delay: 0.25 });
     },
-    /** A card on the field turns face-up without being summoned or activated (attacked, or by an effect): a rising flick, then it lands face-up. */
-    turnUp: () => {
-        noise(0.2, { freq: 800, to: 3200, q: 1.1, gain: 0.16, attack: 0.08, room: 0.1 });
-        snap(0.22, 0.2);
-        bell(1318.5, 0.35, { ratio: 2.01, index: 0.5, gain: 0.025, delay: 0.23, room: 0.3 });
-    },
-    /** A card on the field turns face-down (Book of Moon): the same flick falling, and a soft, dull landing. */
-    turnDown: () => {
-        noise(0.2, { freq: 2600, to: 600, q: 1.1, gain: 0.16, attack: 0.05, room: 0.1 });
-        noise(0.05, { filter: "lowpass", freq: 1100, gain: 0.24, delay: 0.21, room: 0.05 });
-        osc(190, 0.14, { type: "triangle", to: 120, gain: 0.16, delay: 0.21, room: 0.05 });
-    },
+    /** A card on the field turns face-up without being summoned or activated (attacked, or by an effect): a card flicked over, landing with a snap. */
+    turnUp: () => clip("turn-up", 0.6),
+    /** A card on the field turns face-down (Book of Moon): a card slid over, landing soft and dull. */
+    turnDown: () => clip("turn-down", 0.6),
     /** A card goes down face-down: the projection closes over it, darker. */
     set: () => {
         projector(2400, 260, 0.3, { gain: 0.05, q: 6 });

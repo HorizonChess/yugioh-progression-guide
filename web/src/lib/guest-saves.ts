@@ -1,4 +1,5 @@
 import { DECK_LIMITS, DEFAULT_PACKS_PER_SET, PrintingSchema, isPacksPerSet, type GuestSaveBody } from "@ygo/shared";
+import { collectionKey, type Collection } from "@/lib/collection";
 import { apiRequest } from "@/lib/repo/remote";
 import { loadPersistedState, persistState, type SaveSlot } from "@/lib/storage";
 
@@ -23,6 +24,16 @@ export function eraseGuestData(): void {
 const clip = (text: string, fallback: string) => text.trim().slice(0, 40).trim() || fallback;
 const index = (n: number) => Math.max(0, Math.floor(n));
 
+/** The save's cards, with those in reward packs it hasn't collected yet. */
+function withOpenings(save: SaveSlot): Collection {
+    const cards = { ...save.collection };
+    for (const c of (save.openings ?? []).flatMap((o) => o.packs.flat())) {
+        const key = collectionKey(c.id, c.setCode, c.rarity);
+        cards[key] = (cards[key] ?? 0) + 1;
+    }
+    return cards;
+}
+
 /** A save as the server takes it; odd values from old versions are evened out first. */
 function toBody(save: SaveSlot): GuestSaveBody {
     return {
@@ -32,7 +43,8 @@ function toBody(save: SaveSlot): GuestSaveBody {
         currentSetIndex: index(save.currentSetIndex),
         ...(save.currentSetName ? { currentSetName: save.currentSetName } : {}),
         packsPerSet: isPacksPerSet(save.settings.packsPerRound) ? save.settings.packsPerRound : DEFAULT_PACKS_PER_SET,
-        collection: Object.fromEntries(Object.entries(save.collection).filter(([key]) => PrintingSchema.safeParse(key).success)),
+        // (Reward packs opened but not collected yet go along as cards.)
+        collection: Object.fromEntries(Object.entries(withOpenings(save)).filter(([key]) => PrintingSchema.safeParse(key).success)),
         matchHistory: save.matchHistory.filter((m) => m.packName).map((m) => ({ won: m.winner === "player", setName: m.packName, at: m.date })),
         rewards: save.rewards
             .filter((r) => r.wonFromPackName)

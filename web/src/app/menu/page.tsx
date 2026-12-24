@@ -16,6 +16,7 @@ import MenuItem, { MenuItemData } from "@/components/menu/MenuItem";
 import MenuSignIn from "@/components/menu/MenuSignIn";
 import MenuOptions from "@/components/menu/MenuOptions";
 import NewRunSetup from "@/components/menu/NewRunSetup";
+import { MenuBack } from "@/components/menu/MenuHead";
 
 type View = "menu" | "runs" | "new" | "signin" | "options";
 
@@ -32,6 +33,21 @@ export default function Menu() {
     const [view, setView] = useState<View>("menu");
     // Whether the new run's setup was opened from the Load Game list (so Back returns there).
     const [fromRuns, setFromRuns] = useState(false);
+    // Each screen is a step in the browser's history, so a phone's own Back leaves it as the button does.
+    const open = (next: View) => {
+        window.history.pushState({ menuView: next }, "");
+        setView(next);
+    };
+    const before: View = view === "new" && fromRuns ? "runs" : "menu";
+    const goBack = () => {
+        if ((window.history.state as { menuView?: View } | null)?.menuView === view) window.history.back();
+        else setView(before); // (Opened without a step of its own: a first run's setup.)
+    };
+    useEffect(() => {
+        const onPop = (e: PopStateEvent) => setView((e.state as { menuView?: View } | null)?.menuView ?? "menu");
+        window.addEventListener("popstate", onPop);
+        return () => window.removeEventListener("popstate", onPop);
+    }, []);
     const { seriesList, activeSeriesId, hasLoaded, loadSeries } = useProgression();
     const { user, loading, signOut } = useAuth();
     const { invites } = useNotifications();
@@ -70,22 +86,22 @@ export default function Menu() {
 
     const play: MenuItemData = last
         ? { label: "CONTINUE", action: () => void carryOn(), description: `${last.name} · Stage ${last.currentSetIndex + 1}${last.currentSetName ? ` · ${last.currentSetName}` : ""}` }
-        : { label: "NEW GAME", action: () => setView("new"), description: user ? "Start your first run" : "Start your first run, as a guest on this device" };
+        : { label: "NEW GAME", action: () => open("new"), description: user ? "Start your first run" : "Start your first run, as a guest on this device" };
     const runs: MenuItemData[] = nothingYet
         ? []
         : [{
               label: "LOAD GAME",
-              action: () => setView("runs"),
+              action: () => open("runs"),
               description: invites.length
                   ? `${invites.length} invite${invites.length === 1 ? "" : "s"} waiting`
                   : `${seriesList.length} run${seriesList.length === 1 ? "" : "s"} · pick one to play`,
           }];
     // With a run to continue, a new one still has its own tablet.
     const fresh: MenuItemData[] = last
-        ? [{ label: "NEW GAME", action: () => { setFromRuns(false); setView("new"); }, description: "Start another run from scratch" }]
+        ? [{ label: "NEW GAME", action: () => { setFromRuns(false); open("new"); }, description: "Start another run from scratch" }]
         : [];
     const account: MenuItemData[] = !user
-        ? [{ label: "SIGN IN", action: () => setView("signin"), description: "Keep your progress in an account", guide: "account" }]
+        ? [{ label: "SIGN IN", action: () => open("signin"), description: "Keep your progress in an account", guide: "account" }]
         : [{ label: "SIGN OUT", action: () => void signOut(), description: `Signed in as ${user.duelistName}`, guide: "account" }];
     const menuItems: MenuItemData[] = !ready
         ? []
@@ -93,7 +109,7 @@ export default function Menu() {
               play,
               ...fresh,
               ...runs,
-              { label: "OPTIONS", action: () => setView("options"), description: "Sound and the guide", guide: "options" },
+              { label: "OPTIONS", action: () => open("options"), description: "Sound and the guide", guide: "options" },
               ...account,
               { label: "BACK TO TITLE", href: "/", description: user ? "Return to the title screen" : "Return to the title screen, to sign up or play as a guest" },
           ];
@@ -123,13 +139,12 @@ export default function Menu() {
                     </div>
                     {view !== "menu" ? (
                         <div className="menu-form animate-in slide-in-from-left-10 fade-in duration-300">
-                            <button onClick={() => setView(view === "new" && fromRuns ? "runs" : "menu")} className="menu-back">
-                                {view === "new" && fromRuns ? "‹ Back to load game" : "‹ Back to the menu"}
-                            </button>
-                            {view === "runs" ? <SaveSlotList onNew={() => { setFromRuns(true); setView("new"); }} />
-                                : view === "new" ? <NewRunSetup onCancel={() => setView(fromRuns ? "runs" : "menu")} />
+                            <MenuBack.Provider value={{ label: before === "runs" ? "Back to load game" : "Back to the menu", go: goBack }}>
+                            {view === "runs" ? <SaveSlotList onNew={() => { setFromRuns(true); open("new"); }} />
+                                : view === "new" ? <NewRunSetup onCancel={goBack} />
                                 : view === "options" ? <MenuOptions />
-                                : <MenuSignIn onDone={() => setView("menu")} />}
+                                : <MenuSignIn onDone={goBack} />}
+                            </MenuBack.Provider>
                         </div>
                     ) : (
                         <div className="menu-items animate-in slide-in-from-left-10 fade-in duration-300">
@@ -151,7 +166,7 @@ export default function Menu() {
 
             <div className="menu-screen__foot">
                 <span>System · Online</span>
-                <span>Version 0.6 Alpha</span>
+                <span>Version 0.9 Beta</span>
                 <nav className="menu-screen__links" aria-label="About this game">
                     <Link href="/privacy">Privacy</Link>
                     <Link href="/terms">Terms</Link>

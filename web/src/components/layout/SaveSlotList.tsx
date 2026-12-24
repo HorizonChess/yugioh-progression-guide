@@ -1,5 +1,6 @@
 "use client";
 
+import MenuHead from "@/components/menu/MenuHead";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
 import { useAuth } from "@/context/AuthContext";
 import { useNotifications } from "@/context/NotificationsContext";
@@ -77,12 +78,11 @@ export default function SaveSlotList({ onNew }: { onNew: () => void }) {
 
     return (
         <div className="slots">
-            <div className="slots__head">
-                <h2>Load Game</h2>
+            <MenuHead action={
                 <button type="button" data-guide="new-game" className="slots__new" onClick={onNew}>
                     + New Game
                 </button>
-            </div>
+            }>Load Game</MenuHead>
 
             {remote && <GuestSavesImport />}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { borrowKey, duelistById, ruleChangeAt, ruleEraFor } from "@ygo/shared";
 import DuelScreen from "@/components/duel/DuelScreen";
@@ -16,6 +16,7 @@ import { gameConfirm } from "@/components/ui/GameDialog";
 import { latestDeck, markDeckUsed } from "@/lib/deck-choice";
 import { ruleLines } from "@/lib/guide/lines";
 import { guide } from "@/lib/guide/store";
+import { cueDuel, isDecider } from "@/lib/music";
 import Loader from "@/components/ui/Loader";
 import Dropdown from "@/components/ui/Dropdown";
 import "@/components/duel/duel-field.css";
@@ -31,7 +32,7 @@ function DuelPageContent() {
     const id = useSearchParams().get("id");
     const router = useRouter();
     const { user } = useAuth();
-    const { refresh, series, savedDecks, matchHistory, loadSeries, activeSeriesId } = useProgression();
+    const { refresh, series, savedDecks, matchHistory, hasLoaded, loadSeries, activeSeriesId } = useProgression();
     const [duel, setDuel] = useState<DuelSummary | null>(null);
     const [error, setError] = useState<string | null>(null);
     /** The server couldn't rebuild this duel: why, to show and report. */
@@ -73,6 +74,22 @@ function DuelPageContent() {
     useEffect(() => {
         if (duel?.seriesId && activeSeriesId !== duel.seriesId) void loadSeries(duel.seriesId);
     }, [duel, activeSeriesId, loadSeries]);
+
+    // The music is that of whoever you face, or a decider's, by the record as it stood when the duel
+    // was opened (this duel's own result changes it); so against the rival it waits for the series.
+    const loaded = !!duel && duel.id === id, against = duel?.players.find((p) => p.bot)?.duelist;
+    const versus = duel?.kind === "rival", known = loaded && (!versus || (hasLoaded && series?.id === duel.seriesId));
+    const cuedFor = useRef<string | null>(null);
+    useEffect(() => {
+        if (!known || cuedFor.current === id) return;
+        cuedFor.current = id;
+        const wins = matchHistory.filter((m) => m.winner === "player").length;
+        cueDuel(against, versus && isDecider(wins, matchHistory.length - wins));
+    }, [known, id, against, versus, matchHistory]);
+    useEffect(() => () => {
+        cuedFor.current = null;
+        cueDuel(null);
+    }, []);
 
     // Yugi on the rules: when this set changed them, or on the very first duel of the series.
     const active = duel?.status === "active";

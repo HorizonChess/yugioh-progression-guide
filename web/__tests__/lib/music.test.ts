@@ -1,35 +1,50 @@
-import { barLength, composeBar, moodFor, TRACKS, type Mood } from "@/lib/music";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { DUELISTS } from "@ygo/shared";
+import { cueDuel, cued, isDecider, placeOf, RIVALS, songsOf, type Place } from "@/lib/music";
 import { musicPlays, onSoundChange, setMusicOn, setSoundOn } from "@/components/packs/stage/fx";
 
-/** A repeatable stand-in for Math.random. */
-const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const file = (name: string) => path.join(__dirname, "../../public/sounds", name);
 
-describe.each<Mood>(["calm", "arena", "duel"])("the %s music", (mood) => {
-    const bars = Array.from({ length: 64 }, (_, n) => composeBar(mood, n, seeded(n + 1)));
+const duelists = DUELISTS.map((d) => d.id);
+const places: Place[] = ["menu", "arena", "duel", "decider", ...duelists.map((id) => `vs:${id}` as const)];
+it("has every song it plays, and none of a boss's", () => {
+    for (const song of places.flatMap(songsOf)) {
+        expect(existsSync(file(`${song}.mp3`))).toBe(true);
+        expect(song).not.toMatch(/^bossfight/);
+    }
+});
+it("only gives songs to duelists there are", () => {
+    expect(duelists).toEqual(expect.arrayContaining(Object.keys(RIVALS)));
+});
 
-    it("stays in its scale, and starts every note within its bar", () => {
-        for (const tone of bars.flat()) {
-            if (tone.kind !== "drum" && tone.kind !== "tick") expect(TRACKS[mood].scale).toContain(tone.midi % 12);
-            expect(tone.at).toBeGreaterThanOrEqual(0);
-            expect(tone.at).toBeLessThan(barLength(mood));
-        }
+describe("in a duel", () => {
+    afterEach(() => cueDuel(null));
+    it("waits to know who it's against, then plays a duelist's own songs, or a duel's against anyone else", () => {
+        expect(cued()).toBeNull();
+        cueDuel("joey");
+        expect(cued()).toBe("vs:joey");
+        cueDuel(undefined);
+        expect(cued()).toBe("duel");
+        cueDuel(undefined, true);
+        expect(cued()).toBe("decider");
     });
-    it("always has a chord, and rests its melody", () => {
-        bars.forEach((bar, n) => {
-            expect(bar.filter((t) => t.kind === "pad")).toHaveLength(4);
-            expect(bar.some((t) => t.kind === "pluck")).toBe(mood !== "arena" && n % 4 !== 3);
-            expect(bar.some((t) => t.kind === "horn")).toBe(mood === "arena" && n % 2 === 0);
-        });
+    it("is a decider when the record is tied or can be tied, but not at the first duel", () => {
+        expect([[1, 0], [0, 1], [1, 1], [3, 2], [4, 4]].map(([w, l]) => isDecider(w!, l!))).toEqual([true, true, true, true, true]);
+        expect([[0, 0], [2, 0], [1, 3]].map(([w, l]) => isDecider(w!, l!))).toEqual([false, false, false]);
     });
-    it("has drums everywhere but in the calm one, and the low pulse only in a duel", () => {
-        expect(bars.flat().some((t) => t.kind === "drum")).toBe(mood !== "calm");
-        expect(bars.flat().some((t) => t.kind === "bass")).toBe(mood === "duel");
+    it("keeps the decider's song for deciders", () => {
+        expect(places.filter((p) => p !== "decider").flatMap(songsOf)).not.toEqual(expect.arrayContaining(songsOf("decider")));
     });
 });
 
+it("has a sound for a card turning each way", () => {
+    expect(["turn-up.wav", "turn-down.wav"].map(file).every((f) => existsSync(f))).toBe(true);
+});
+
 it("gives the Bots Arena and a duel tracks of their own", () => {
-    expect(["/bots-arena/", "/bots-arena", "/duel/", "/duel"].map(moodFor)).toEqual(["arena", "arena", "duel", "duel"]);
-    expect(["/", "/menu/", "/timeline/", "/deck-builder/"].map(moodFor)).toEqual(["calm", "calm", "calm", "calm"]);
+    expect(["/bots-arena/", "/bots-arena", "/duel/", "/duel"].map(placeOf)).toEqual(["arena", "arena", "duel", "duel"]);
+    expect(["/", "/menu/", "/timeline/", "/deck-builder/"].map(placeOf)).toEqual(["menu", "menu", "menu", "menu"]);
 });
 
 describe("the music's switch", () => {

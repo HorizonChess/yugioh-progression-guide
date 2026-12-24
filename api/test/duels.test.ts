@@ -1090,4 +1090,139 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         const botTeam = game2!.seats.indexOf(botSeat);
         expect(game2!.setup.decks[botTeam].main.filter((c: number) => c === MST)).toHaveLength(3);
     });
+
+    /** Two players in a duo series, each with a deck, and this set's packs saved by those in `saved`. */
+    async function rivals(saved = [0, 1]) {
+        const yami = await player('Yami'), kaiba = await player('Kaiba');
+        const id = (await yami.call('POST', '/api/series', { name: 'Battle City', mode: 'duo', startSetIndex: 0, packsPerSet: 12 })).json().series.id as string;
+        const { code } = (await yami.call('POST', `/api/series/${id}/invites`)).json();
+        await kaiba.call('POST', '/api/invites/accept', { code });
+        const ids = [await withDeck(yami, id), await withDeck(kaiba, id)];
+        const save = (i: number) => packSessions(app.db).insertOne({ _id: new ObjectId(), seriesId: new ObjectId(id), userId: ids[i], setIndex: 0, setName: TIMELINE[0]!, source: 'set', packs: [], flipped: [], stage: 'saved', active: true, createdAt: new Date() } as never);
+        for (const i of saved) await save(i);
+        const challenge = () => yami.call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'rival' });
+        const accept = (duelId: string) => kaiba.call('POST', `/api/duels/${duelId}/accept`, { deckId: 'main' });
+        const series = async () => (await seriesCollection(app.db).findOne({ _id: new ObjectId(id) }))!;
+        return { yami, kaiba, id, save, challenge, accept, series };
+    }
+
+    it("starts no rival duel that couldn't be recorded: both players' packs saved, and no result waiting", async () => {
+        const { yami, kaiba, id, save, challenge, accept, series } = await rivals([]);
+        expect((await challenge()).json().error).toMatch(/Save this set's packs/);
+        await save(0);
+        expect((await challenge()).json().error).toMatch(/rival hasn't saved/);
+        await save(1);
+        const duelId = (await challenge()).json().duel.id;
+        // A result typed in while the challenge waits: it's answered before the duel can start.
+        const { report } = (await kaiba.call('POST', `/api/series/${id}/matches`, { result: 'loss' })).json();
+        expect((await accept(duelId)).json().error).toMatch(/waiting for confirmation/);
+        await yami.call('POST', `/api/series/${id}/matches/${report.id}/reject`);
+        expect((await accept(duelId)).statusCode).toBe(200);
+        // And none can be typed in during the match.
+        expect((await kaiba.call('POST', `/api/series/${id}/matches`, { result: 'loss' })).json().error).toMatch(/still on/);
+        await yami.call('POST', `/api/duels/${duelId}/concede?match=1`);
+        await app.settleBackground();
+        expect((await series()).matchHistory).toHaveLength(1);
+    });
+
+    it('records a played match over a typed-in result still waiting (one from before they were kept apart)', async () => {
+        const { yami, kaiba, id, challenge, accept, series } = await rivals();
+        const duelId = (await challenge()).json().duel.id;
+        await accept(duelId);
+        const [y, k] = (await series()).memberIds;
+        await app.db.collection('matchReports').insertOne({ seriesId: new ObjectId(id), setIndex: 0, setName: TIMELINE[0], reporterId: y, winnerId: y, loserId: k, status: 'pending', createdAt: new Date() });
+        await yami.call('POST', `/api/duels/${duelId}/concede?match=1`);
+        await app.settleBackground();
+        const after = await series();
+        expect(after.currentSetName).toBe(TIMELINE[1]);
+        // Kaiba won what was played, whatever was typed.
+        expect(after.matchHistory).toHaveLength(1);
+        expect(after.matchHistory[0]!.winnerId!.equals(k!)).toBe(true);
+        expect((await kaiba.call('GET', `/api/series/${id}`)).json().series.pendingReport ?? null).toBeNull();
+    });
+
+    it('takes a challenge away once the series has moved past its set', async () => {
+        const { yami, kaiba, id, challenge, accept } = await rivals();
+        const old = (await challenge()).json().duel.id;
+        const { report } = (await yami.call('POST', `/api/series/${id}/matches`, { result: 'win' })).json();
+        await kaiba.call('POST', `/api/series/${id}/matches/${report.id}/confirm`);
+        expect((await accept(old)).statusCode).toBe(409);
+        expect((await kaiba.call('GET', `/api/series/${id}/duels/open`)).json().duels).toEqual([]);
+        expect((await lookAt(old, { cookie: yami.cookie })).duel.status).toBe('cancelled');
+        // It's out of a new challenge's way (which only waits for the new set's packs).
+        expect((await challenge()).json().error).toMatch(/Save this set's packs/);
+    });
+
+    it('keeps a request to call the duel off when a move is taken back', async () => {
+        const { yami, kaiba, challenge, accept } = await rivals();
+        const duelId = (await challenge()).json().duel.id;
+        await accept(duelId);
+        await ready(duelId, [{ cookie: yami.cookie }, { cookie: kaiba.cookie }]);
+        const socks: { send(m: string): void; terminate(): void }[] = [];
+        const done = await new Promise<{ seen: string | undefined; after: string | undefined }>((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('the move was never taken back')), 20_000);
+            const queue: [number, DuelState][] = [];
+            let asked = false, backBy = -1;
+            const handle = (who: number, state: DuelState) => {
+                const p = state.prompt, rival = 1 - who;
+                if (backBy >= 0) {
+                    if (who !== backBy) return;
+                    clearTimeout(timer);
+                    return resolve({ seen: 'asking', after: state.callOff });
+                }
+                if (!p) return;
+                if (p.kind === 'place' && p.back) {
+                    if (!asked) {
+                        asked = true;
+                        socks[rival]!.send(JSON.stringify({ type: 'call-off', agree: true }));
+                    } else if (state.callOff === 'asking') {
+                        backBy = who;
+                        socks[who]!.send(JSON.stringify({ type: 'back', seq: state.seq }));
+                    }
+                    return;
+                }
+                if (!asked) socks[who]!.send(JSON.stringify({ type: 'answer', seq: state.seq, answer: humanAnswer(p) }));
+            };
+            void (async () => {
+                for (const [who, p] of [yami, kaiba].entries()) {
+                    const sock = await app.injectWS(`/api/duels/${duelId}/live`, { headers: { cookie: p.cookie }, socket: { remoteAddress: '127.0.0.1' } } as never);
+                    socks[who] = sock as never;
+                    sock.on('message', (raw: Buffer) => {
+                        const { state } = JSON.parse(raw.toString()) as DuelServerMessage;
+                        if (socks.length < 2) queue.push([who, state]);
+                        else handle(who, state);
+                    });
+                }
+                for (const [who, state] of queue.splice(0)) handle(who, state);
+            })().catch(reject);
+        });
+        for (const s of socks) s.terminate();
+        expect(done).toEqual({ seen: 'asking', after: 'asking' });
+    });
+
+    it("ends a deleted run's open duels, and makes room for new practice when runs deleted before left some", async () => {
+        const yami = await player('Yami');
+        const run = async () => {
+            const id = (await yami.call('POST', '/api/series', { name: 'Run', mode: 'solo', startSetIndex: 0, packsPerSet: 12 })).json().series.id as string;
+            await withDeck(yami, id);
+            return id;
+        };
+        const practice = (id: string) => yami.call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'bot' });
+        const first = await run();
+        const duelId = new ObjectId((await practice(first)).json().duel.id as string);
+        await yami.call('POST', `/api/duels/${duelId.toHexString()}/concede?match=1`);
+        const open = new ObjectId((await practice(first)).json().duel.id as string);
+        expect((await app.inject({ method: 'DELETE', url: `/api/series/${first}`, headers: { cookie: yami.cookie } })).statusCode).toBeLessThan(300);
+        const duels = app.db.collection('duels');
+        expect((await duels.findOne({ _id: open }))!.status).toBe('cancelled');
+        // The finished one is still on the record.
+        expect((await duels.findOne({ _id: duelId }))!.status).toBe('finished');
+
+        // Ten left open by runs deleted before this.
+        const { _id, ...left } = (await duels.findOne({ _id: open }))!;
+        await duels.insertMany(Array.from({ length: 10 }, () => ({ ...left, seriesId: new ObjectId(), status: 'pregame' })));
+        const second = await run();
+        expect((await practice(second)).statusCode).toBe(201);
+        expect(await duels.countDocuments({ status: 'pregame' })).toBe(1);
+    });
 });

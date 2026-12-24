@@ -179,6 +179,26 @@ This feels correct as well, because the super and ultra ratios mirrored the core
 - Secret 1:31
 
 
+### All-Foil Packs
+Hidden Arsenal, Number Hunters, Dragons of Legend, The Secret Forces, World Superstars, Destiny Soldiers, Fusion Enforcers, Pendulum Evolution, Duelist Saga, Battles of Legend and other sets that print no commons.
+These have 5 cards per pack, every one a foil: 4 of the set's lower rarity and 1 of its higher (Konami calls it "4+1").
+- Hidden Arsenal and most others: 4 Supers and 1 Secret
+- Dragons of Legend: Unleashed and Battles of Legend: Light's Revenge: 4 Ultras and 1 Secret
+- Pendulum Evolution: 4 Supers and 1 Ultra
+- Duelist Saga: 5 Ultras
+
+Two entries on the timeline are tins, sold whole. We open them as 5 cards in the proportions of the tin:
+- Premium Collection Tin: 3 Supers and 2 Secrets
+- Zexal Collection Tin: 3 Supers, 1 Ultra and 1 Ultimate
+
+
+### Gold Series
+The real packs held 25 cards: 22 commons and 3 Gold Rares (in Haunted Mine, 2 Gold Rares and 1 Ghost/Gold Rare).
+We open them as 9 cards like a core set, which keeps the same share of gold:
+- 8 commons
+- 1 Gold Rare (in Haunted Mine, a third of these are the Ghost/Gold Rare)
+
+
 ### Premium Gold Packs
 Premium gold packs have 5 cards per pack, and have different buckets for the gold rare. You are guaranteed to get one gold rare from a certain number range of cards, a couple from another, and then the gold secrets.
 

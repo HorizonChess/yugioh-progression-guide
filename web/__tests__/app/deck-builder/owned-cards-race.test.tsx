@@ -92,3 +92,36 @@ it('starts a new deck when there is no draft', async () => {
     await act(async () => {});
     expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toEqual({ name: 'New Deck', mainDeck: [], extraDeck: [], sideDeck: [] });
 });
+
+it("keeps the draft when its cards can't be loaded, and brings it back once they can", async () => {
+    const draft = JSON.stringify({ name: 'My Deck', mainDeck: DECK, extraDeck: [], sideDeck: [] });
+    localStorage.setItem(DRAFT_KEY, draft);
+    let online = false;
+    // As the real one: a failed fetch gives nothing, or throws when asked to be strict.
+    jest.mocked(fetchCardsByIds).mockImplementation((ids: number[], { strict = false } = {}) =>
+        online ? Promise.resolve(ids.map(card) as never) : strict ? Promise.reject(new Error('offline')) : Promise.resolve([]));
+    // No dialog host here, so the page asks through window.confirm: "Try again", twice, back online for the second.
+    const confirm = jest.spyOn(window, 'confirm').mockImplementationOnce(() => true).mockImplementationOnce(() => {
+        expect(localStorage.getItem(DRAFT_KEY)).toBe(draft);
+        online = true;
+        return true;
+    });
+    render(<DeckBuilderPage />);
+    expect(await screen.findByDisplayValue('My Deck')).toBeInTheDocument();
+    await act(async () => {});
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)!)).toEqual(JSON.parse(draft));
+    confirm.mockRestore();
+});
+
+it("leaves the draft as it was when you don't try again", async () => {
+    const draft = JSON.stringify({ name: 'My Deck', mainDeck: DECK, extraDeck: [], sideDeck: [] });
+    localStorage.setItem(DRAFT_KEY, draft);
+    jest.mocked(fetchCardsByIds).mockImplementation((_ids: number[], { strict = false } = {}) => (strict ? Promise.reject(new Error('offline')) : Promise.resolve([])));
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<DeckBuilderPage />);
+    await act(async () => {});
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(DRAFT_KEY)).toBe(draft);
+    confirm.mockRestore();
+});

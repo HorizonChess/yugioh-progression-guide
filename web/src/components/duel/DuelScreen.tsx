@@ -14,6 +14,7 @@ import RpsShowdown from "./RpsShowdown";
 
 import { DesktopBoard, PhoneBoard } from "./Boards";
 import { NameDeclare } from "./NameDeclare";
+import FieldScene, { fieldCode } from "./FieldScene";
 import { cardImage, type CardMarks, type Pose } from "./parts";
 import { DUEL_ASKS, DUEL_MATS, setDuelPrefs, useDuelPrefs } from "./duel-prefs";
 import { asset } from "@/lib/utils";
@@ -588,7 +589,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
         question = sheet("Duel menu", <div className="df-sheet__options">
             {option(prefs.sound ? "Sound: on" : "Sound: off", () => setDuelPrefs({ sound: !prefs.sound }), { note: "The duel's sound effects" })}
             {/* (With all sound off in the menu's Options there's no music to switch.) */}
-            {soundOn() && option(music ? "Music: on" : "Music: off", () => setMusicOn(!musicOn()), { note: "Quiet music in the background" })}
+            {soundOn() && option(music ? "Music: on" : "Music: off", () => setMusicOn(!musicOn()), { note: "Music in the background" })}
             {/* When to be asked to respond: each tap steps to the next setting. */}
             {(() => {
                 const at = Math.max(0, DUEL_ASKS.findIndex((a) => a.id === prefs.chain));
@@ -858,6 +859,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
         <div
             className={`df-arena ${duel.answered ? "is-sent" : ""}`}
             data-mat={prefs.mat}
+            data-scene={fieldCode(view.me.field) || fieldCode(view.opp.field) ? "on" : undefined}
             style={MAT_ART}
             // A tap anywhere else puts a picked-up card back down.
             onClick={(e) => {
@@ -869,6 +871,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
                 }
             }}
         >
+            <FieldScene mine={fieldCode(view.me.field)} theirs={fieldCode(view.opp.field)} />
             <span className="df-experimental" title="Dueling in the app is still being built">Experimental</span>
             <LayoutGroup>
                 {isPhone ? <PhoneBoard {...props} /> : <DesktopBoard {...props} detail={detailPanel} log={logPanel} />}
@@ -937,7 +940,7 @@ function describe(e: DuelEvent, view: DuelView, name: (code: number) => string):
             const a = e.attacker ? cards.get(e.attacker) : undefined;
             return `${a?.code ? `${name(a.code)}'s` : "The"} attack was negated`;
         }
-        case "destroyed": return `${name(e.code)} was destroyed`;
+        case "destroyed": return `${name(e.code)} was ${e.how === "tribute" ? "Tributed" : e.how === "material" ? "used as material" : e.how === "sent" ? "sent to the Graveyard" : "destroyed"}`;
         case "move":
             if (e.to === "hand" && e.from !== "deck") return `${e.code ? name(e.code) : "A card"} went back to ${e.side === "me" ? "your" : "their"} hand`;
             if (e.to === "hand") return e.code ? `${name(e.code)} was added to ${e.side === "me" ? "your" : "their"} hand` : null;

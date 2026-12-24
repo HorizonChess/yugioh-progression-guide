@@ -5,10 +5,11 @@
 //
 //   npm run test-server -w @ygo/api
 //   NEXT_PUBLIC_API_URL=http://localhost:4100 npm run dev -w web
-//   node web/scripts/drivers/music.mjs          (PHONE=1 for a phone; ONLY=menu or duel for one half)
+//   node web/scripts/drivers/music.mjs          (PHONE=1 for a phone; ONLY=menu, duel, rivals or decider for one part)
 
+import { readFileSync } from "node:fs";
 import { BASE, launchBrowser, outPath } from "./_lib.mjs";
-import { rivalDuel } from "./_rival.mjs";
+import { API, rivalDuel } from "./_rival.mjs";
 
 const phone = process.env.PHONE === "1", tag = phone ? "phone" : "desktop";
 const viewport = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 };
@@ -18,13 +19,15 @@ const check = (ok, label) => {
     if (!ok) failures++;
 };
 
-/** Listens in on the page: the level of everything sent to the speakers, and each filter sweep made. */
+/** Listens in on the page: the level of everything sent to the speakers, and each recording started (told by its length). */
 const LISTEN = () => {
     window.__taps = [];
-    window.__sweeps = [];
-    window.__waves = {};
-    const start = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function (t) { const k = `${this.type} ${this.frequency.__from?.toFixed(1)}`; window.__waves[k] = (window.__waves[k] ?? 0) + 1; return start.call(this, t); };
+    window.__clips = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a) { window.__clips.push(this.buffer.duration); return start.apply(this, a); };
+    window.__songs = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { window.__players = [this]; return play.call(this).then((r) => { window.__songs.push(this.src); return r; }); };
     const connect = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (to, ...rest) {
         if (to instanceof AudioDestinationNode) {
@@ -35,16 +38,15 @@ const LISTEN = () => {
         }
         return connect.call(this, to, ...rest);
     };
-    const set = AudioParam.prototype.setValueAtTime, ramp = AudioParam.prototype.exponentialRampToValueAtTime;
-    AudioParam.prototype.setValueAtTime = function (v, t) { this.__from = v; return set.call(this, v, t); };
-    AudioParam.prototype.exponentialRampToValueAtTime = function (v, t) { window.__sweeps.push(`${this.__from}>${v}`); return ramp.call(this, v, t); };
     window.__level = () => Math.max(0, ...window.__taps.filter((t) => t.context.state === "running").map((t) => {
         const d = new Float32Array(t.fftSize);
         t.getFloatTimeDomainData(d);
         return Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length);
     }));
 };
-const TURN_UP = "800>3200", TURN_DOWN = "2600>600";
+/** The card sounds, told by their lengths in seconds. */
+const TURN_UP = 0.24, TURN_DOWN = 0.3;
+const songsOn = (page, folder) => page.evaluate((f) => window.__songs.filter((s) => s.includes(`/sounds/${f}/`)), folder);
 
 const mobile = phone ? { isMobile: true, hasTouch: true } : {};
 const browser = await launchBrowser();
@@ -63,10 +65,15 @@ async function menu() {
     await (phone ? page.touchscreen.tap(5, 5) : page.mouse.click(5, 5));
     await page.waitForTimeout(6000);
     const calm = await level();
-    check(calm > 0.001 && calm < 0.08, `after it, quiet music plays (level ${calm.toFixed(4)})`);
+    check((await songsOn(page, "menu")).length > 0 && calm > 0.001 && calm < 0.12, `after it, the menu's track plays (level ${calm.toFixed(4)})`);
+    // At a song's end the next one follows, by itself.
+    const before = new Set(await songsOn(page, "menu"));
+    await page.evaluate(() => { const [p] = window.__players; p.currentTime = p.duration - 0.6; });
+    await page.waitForTimeout(3500);
+    check((await songsOn(page, "menu")).some((s) => !before.has(s)) && (await level()) > 0.001, "at its end another song follows");
     await page.getByText("OPTIONS", { exact: true }).first().click({ timeout: 8000 });
     const option = (note) => page.locator(".menu-option", { hasText: note });
-    const music = option("Quiet music"), sound = option("every other sound");
+    const music = option("Music in the background"), sound = option("every other sound");
     await music.waitFor({ timeout: 8000 });
     await page.screenshot({ path: outPath(`music-options-${tag}.png`) });
     await music.click();
@@ -80,15 +87,13 @@ async function menu() {
     check((await level()) < 0.0005, "Sound off: the music stops with it");
     check(await music.locator("input").isDisabled(), "and its switch is greyed");
     await sound.click();
-    // The arena's horns (the only sawtooth outside a duel) sound there, and nowhere before it.
-    const horns = () => page.evaluate(() => Object.keys(window.__waves).filter((k) => k.startsWith("sawtooth")).length);
-    check((await horns()) === 0, "the menu's track has no horns");
+    check((await songsOn(page, "arena")).length === 0, "the menu does not play the arena's track");
     await page.goto(`${BASE}/bots-arena/`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(1500);
     await (phone ? page.touchscreen.tap(5, 300) : page.mouse.click(5, 300));
     await page.waitForTimeout(6000);
     const arena = await level();
-    check((await horns()) > 0 && arena > 0.001 && arena < 0.08, `the Bots Arena plays its own (level ${arena.toFixed(4)})`);
+    check((await songsOn(page, "arena")).length > 0 && arena > 0.001 && arena < 0.12, `the Bots Arena plays its own (level ${arena.toFixed(4)})`);
 }
 
 /** A duel: the rival summons a monster and turns it face-down; you attack it, and it holds. */
@@ -103,7 +108,7 @@ async function duel() {
     const page = you.page;
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(LISTEN);
-    const heard = (sweep) => page.evaluate((s) => window.__sweeps.filter((x) => x === s).length, sweep);
+    const heard = (length) => page.evaluate((l) => window.__clips.filter((x) => Math.abs(x - l) < 0.012).length, length);
     const summonOrder = [STEALTH_BIRD, GOLEM_SENTRY, ...WALLS];
     const game = await rival.play(duelId, (p) => {
         if (p.kind !== "actions") return null;
@@ -169,9 +174,7 @@ async function duel() {
         }
         check((await heard(TURN_DOWN)) > 0, "a monster turned face-down by an effect is heard");
         check((await heard(TURN_UP)) > 0, "a face-down monster attacked is heard turning up");
-        // The duel's low pulse: C3, on every half beat.
-        const pulse = await page.evaluate(() => window.__waves["triangle 130.8"] ?? 0);
-        check(pulse > 20, `the duel plays its own track (${pulse} notes of its pulse)`);
+        check((await songsOn(page, "duel")).length > 0, "the duel plays its own track");
         // The duel's own switch for the music.
         await page.getByRole("button", { name: "Duel menu" }).click();
         await page.getByRole("button", { name: /^Music: on/ }).click();
@@ -183,9 +186,60 @@ async function duel() {
     }
 }
 
+/** Guest duels against duelists of the Bots Arena: each plays a song of their own (as listed in src/lib/music.ts). */
+async function rivals() {
+    const listed = readFileSync(new URL("../../src/lib/music.ts", import.meta.url), "utf8");
+    const small = [91152256, 53153481, 17535588, 89091579, 32452818, 9159938, 53375573, 43500484, 40826495, 15025844, 13039848, 85639257, 80770678, 28279543].flatMap((id) => [id, id, id]).slice(0, 40);
+    await Promise.all(["joey", "yami_bakura", "ishizu"].map(async (id) => {
+        const songs = listed.match(new RegExp(`\\b${id}: \\[([^\\]]+)\\]`))[1].match(/[\w-]+\/[\w-]+/g);
+        const context = await browser.newContext({ viewport, ...mobile });
+        const page = await context.newPage();
+        page.on("pageerror", (e) => errors.push(e.message));
+        await page.addInitScript(LISTEN);
+        const res = await context.request.post(`${API}/api/duels/practice`, { headers: { Origin: BASE }, data: { deck: { main: small, extra: [] }, setName: "Metal Raiders", against: "bot", duelist: { id } } });
+        const body = await res.json();
+        if (!res.ok()) return check(false, `a duel with ${id}: ${res.status()} ${JSON.stringify(body)}`);
+        await page.addInitScript(([duel, token]) => localStorage.setItem("guestDuelTokens", JSON.stringify({ [duel]: { token, at: Date.now() } })), [body.duel.id, body.token]);
+        await page.goto(`${BASE}/duel/?id=${body.duel.id}`, { waitUntil: "domcontentloaded" });
+        await page.waitForTimeout(3000);
+        await (phone ? page.touchscreen.tap(5, 300) : page.mouse.click(5, 300));
+        await page.waitForTimeout(5000);
+        const heard = await page.evaluate(() => window.__songs.map((s) => s.split("/sounds/")[1].replace(".mp3", "")));
+        check(heard.length > 0 && heard.every((s) => songs.includes(s)), `${id} brings their own (${heard.join(", ") || "nothing heard"})`);
+        await context.close();
+    }));
+}
+
+/** A duel with the rival has a song of its own when the record is tied or this one can tie it. (The record is written into the server's answers.) */
+async function decider() {
+    const small = [91152256, 53153481, 17535588, 89091579, 32452818, 9159938, 53375573, 43500484, 40826495, 15025844, 13039848, 85639257, 80770678, 28279543].flatMap((id) => [id, id, id]).slice(0, 40);
+    const { you, duelId } = await rivalDuel(browser, { you: small, rival: small, viewport });
+    const me = (await you.api("GET", "/api/auth/me")).user.id;
+    await Promise.all([[0, 0, false], [1, 0, true], [2, 0, false], [1, 2, true], [2, 2, true]].map(async ([wins, losses, wanted]) => {
+        const page = await you.context.newPage();
+        page.on("pageerror", (e) => errors.push(e.message));
+        await page.addInitScript(LISTEN);
+        const history = [...Array(wins).fill(me), ...Array(losses).fill("0".repeat(24))].map((winnerId, i) => ({ setName: `Set ${i}`, winnerId, at: new Date(i).toISOString() }));
+        let written = 0;
+        await page.route(/\/api\/series(\/[0-9a-f]{24})?(\?.*)?$/, async (route) => {
+            if (route.request().method() !== "GET") return route.continue();
+            const res = await route.fetch();
+            const body = JSON.parse(await res.text(), (k, v) => (k === "matchHistory" ? (written++, history) : v));
+            await route.fulfill({ response: res, json: body });
+        });
+        await page.goto(`${BASE}/duel/?id=${duelId}`, { waitUntil: "domcontentloaded" });
+        await page.waitForTimeout(5000);
+        await (phone ? page.touchscreen.tap(5, 300) : page.mouse.click(5, 300));
+        await page.waitForTimeout(5000);
+        const heard = await page.evaluate(() => window.__songs.map((s) => s.split("/sounds/")[1]));
+        check(written > 0 && heard.length === 1 && (heard[0] === "duel/the-last-stand.mp3") === wanted && heard[0].startsWith("duel/"), `at ${wins}-${losses} ${wanted ? "the decider's song" : "a duel's usual songs"} (${heard.join(", ") || "nothing heard"})`);
+        await page.close();
+    }));
+}
+
 try {
-    const only = process.env.ONLY; // "menu" or "duel": just that half
-    for (const r of await Promise.allSettled([only !== "duel" && menu(), only !== "menu" && duel()])) if (r.status === "rejected") check(false, r.reason?.message ?? String(r.reason));
+    const only = process.env.ONLY; // "menu", "duel", "rivals" or "decider": just that part
+    for (const r of await Promise.allSettled([(!only || only === "menu") && menu(), (!only || only === "duel") && duel(), (!only || only === "rivals") && rivals(), (!only || only === "decider") && decider()])) if (r.status === "rejected") check(false, r.reason?.message ?? String(r.reason));
     check(errors.length === 0, `no page errors ${errors.join(" | ")}`);
 } finally {
     await browser.close();

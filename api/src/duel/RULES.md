@@ -217,6 +217,9 @@ easier or harder. The bot never side-decks.
   Reversal Quiz), else "Choose one"; every such question shows the card that asks.
 - **Life Points set outright** (Reversal Quiz swapping them) are an event: the new total rises
   from the counter and the log says what it was.
+- **Leaving the field for the Graveyard**: the log says how. Only a card that was destroyed "was
+  destroyed"; a Tribute "was Tributed", a material "was used as material", anything else "was sent
+  to the Graveyard". Its break on the board is the same for all.
 - **Decks turned over** (Convulsion of Nature): each Deck's top card is in the view for both
   players, and can be read like any face-up card.
 - **A hand shuffled** closes up and fans out again, and the log says so.

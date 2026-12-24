@@ -1,0 +1,58 @@
+/* The battlefield a Field Spell sets (FieldScene.tsx): behind the table, whose mats turn to glass over it. */
+.fs { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.fs-scene { position: absolute; inset: 0; animation: fs-open 1.5s cubic-bezier(0.22, 0.8, 0.3, 1) both; }
+/* It opens out from its Field Zone: yours low on the left, the rival's high on the right (on a phone, in their bars). */
+.fs-scene--me { --from: 30% 68%; }
+.fs-scene--opp { --from: 70% 32%; }
+.df-arena:has(.df--phone) .fs-scene--me { --from: 50% 80%; }
+.df-arena:has(.df--phone) .fs-scene--opp { --from: 50% 14%; }
+@keyframes fs-open {
+    from { clip-path: circle(0% at var(--from)); filter: brightness(2.4) saturate(0.6); }
+    55% { filter: brightness(1.35); }
+    to { clip-path: circle(150% at var(--from)); filter: none; }
+}
+/* Each with their own: they meet between the two fields. */
+.fs-scene--opp.is-half { mask-image: linear-gradient(#000 44%, transparent 56%); }
+.fs-scene--me.is-half { mask-image: linear-gradient(transparent 44%, #000 56%); }
+.fs-scene svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fs-far { position: absolute; inset: -6%; filter: blur(22px) saturate(1.25) brightness(0.55); }
+.fs-near {
+    position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(100%, 118vh); height: 100%;
+    filter: saturate(1.15) contrast(1.05) brightness(0.86);
+    mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+    animation: fs-drift 46s ease-in-out infinite alternate;
+}
+.is-half .fs-near { height: 58%; }
+.fs-scene--opp.is-half .fs-near { top: 0; translate: -50% 0; }
+.fs-scene--me.is-half .fs-near { top: auto; bottom: 0; translate: -50% 0; }
+.df-arena:has(.df--phone) .fs-near { width: 100%; mask-image: none; }
+@keyframes fs-drift { from { transform: scale(1.03); } to { transform: scale(1.12) translateY(-1.4%); } }
+/* The air over it: a colour of its own, darkening to the edges so the cards stay what you look at. */
+.fs-air { position: absolute; inset: 0; background: radial-gradient(75% 65% at 50% 50%, transparent 40%, rgba(3, 2, 8, 0.62)), linear-gradient(var(--air, transparent), var(--air, transparent)); }
+[data-kind="dark"] .fs-air { --air: rgba(38, 8, 70, 0.26); }
+[data-kind="sea"] .fs-air { --air: rgba(0, 60, 120, 0.16); }
+[data-kind="fire"] .fs-air { --air: rgba(130, 30, 0, 0.14); }
+[data-kind="desert"] .fs-air { --air: rgba(120, 70, 10, 0.12); }
+/* Something moves in it: light over water, drifting fog, a glow that breathes. */
+.fs-air::after { content: ""; position: absolute; inset: -20%; opacity: 0.5; mix-blend-mode: screen; animation: fs-breathe 9s ease-in-out infinite alternate; background: radial-gradient(38% 30% at 50% 50%, rgba(255, 236, 190, 0.22), transparent 70%); }
+[data-kind="sea"] .fs-air::after { background: repeating-radial-gradient(ellipse 60% 14% at 40% 30%, transparent 0 26px, rgba(170, 225, 255, 0.16) 30px 32px, transparent 40px 62px); animation: fs-wave 11s ease-in-out infinite alternate; }
+[data-kind="dark"] .fs-air::after, [data-kind="tomb"] .fs-air::after { background: radial-gradient(34% 22% at 30% 62%, rgba(150, 90, 230, 0.34), transparent 70%), radial-gradient(40% 24% at 70% 38%, rgba(110, 60, 200, 0.3), transparent 70%); animation: fs-fog 17s ease-in-out infinite alternate; }
+[data-kind="tomb"] .fs-air::after { filter: hue-rotate(130deg) saturate(0.6); }
+[data-kind="fire"] .fs-air::after { background: radial-gradient(60% 40% at 50% 75%, rgba(255, 110, 20, 0.4), transparent 70%); animation-duration: 2.6s; }
+@keyframes fs-breathe { from { opacity: 0.3; } to { opacity: 0.75; } }
+@keyframes fs-wave { from { transform: translate(-2%, -1%) scale(1); } to { transform: translate(3%, 2%) scale(1.08); } }
+@keyframes fs-fog { from { transform: translateX(-7%); } to { transform: translateX(7%); } }
+
+/* The table over a scene: smoked glass, with every zone dark enough to read. */
+.df-arena[data-scene]::before { opacity: 0; }
+.df-arena[data-scene]::after { opacity: 0.04; }
+.df-arena[data-scene][data-mat] .df-mat { background: rgba(8, 6, 14, 0.3); transition: background 0.8s; }
+.df-arena[data-scene][data-mat] .df-mat--me { background-image: linear-gradient(0deg, rgba(40, 90, 210, 0.22), transparent 45%); }
+.df-arena[data-scene][data-mat] .df-mat--opp { background-image: linear-gradient(180deg, rgba(210, 50, 36, 0.2), transparent 45%); }
+.df-arena[data-scene][data-mat] .df-zone:not(.is-offered):not(.is-preview):not(.is-chosen)::before { background: rgba(6, 4, 12, 0.36); }
+/* What's written straight on the scene stands out from it, however bright. */
+.df-arena[data-scene] :is(.df-lp, .df-turn) { text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.7); }
+
+@media (prefers-reduced-motion: reduce) {
+    .fs-scene, .fs-near, .fs-air::after { animation: none; }
+}

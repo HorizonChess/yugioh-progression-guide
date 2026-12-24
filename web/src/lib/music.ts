@@ -1,215 +1,184 @@
 "use client";
 
+import { asset } from "@/lib/utils";
+
 /*
- * The background music, composed as it plays (no audio files, like every other sound here). It
- * never loops, so there is no seam to notice, and it's kept well under the sounds. Three tracks,
- * each with a scale, a pace and instruments of its own:
- *   calm: most of the app. Hijaz on D, the "Egyptian" colour the game's look asks for: long chords
- *         and a few harp notes.
- *   arena: the Bots Arena. A minor, a slow march: horns calling over drums, before the fight.
- *   duel: a duel. C harmonic minor, the quickest: a restless low pulse and a nervous line over it.
- *
- * `composeBar` decides the notes and knows nothing of audio; `playMusic` schedules them a little
- * ahead of time. Whether it plays at all is up to components/layout/BackgroundMusic.tsx.
+ * The background music: recorded songs (all CC0: public/sounds/CREDITS.md). Each place has a few,
+ * which play in turn from a different one each visit, and coming back to a place picks its song up
+ * where it was left. In a duel, the duelists of the Bots Arena bring songs of their own, and one
+ * that can tie the record with your rival, or break a tie, has its own too: the duel's page tells
+ * which with `cueDuel`. Whether any music plays at all is up to
+ * components/layout/BackgroundMusic.tsx. (public/sounds/bossfight and shop wait for their features.)
  */
 
-export type Mood = "calm" | "arena" | "duel";
-export interface Tone {
-    kind: "pad" | "pluck" | "horn" | "bass" | "drum" | "tick";
-    /** Seconds from the start of the bar. */
-    at: number;
-    dur: number;
-    /** Pitch, as a MIDI note (60 is middle C). */
-    midi: number;
-    vol: number;
-}
+export type Place = "menu" | "arena" | "duel" | "decider" | `vs:${string}`;
 
-interface Track {
-    /** Seconds per beat. */
-    beat: number;
-    /** The notes it may use, as pitch classes (0 is C). */
-    scale: number[];
-    /** One chord a bar, root first. Nothing low enough to distort on a phone's speaker. */
-    chords: number[][];
-    pad: number;
-    /** The plucked line: the chance of a note on each half beat, and how long it rings. */
-    line?: { chance: number; dur: number };
-    /** The beats the drum and the tick fall on. */
-    drums: number[];
-    ticks: number[];
-    /** The lowpass over it all: lower is darker. */
-    tone: number;
-}
-const D = [50, 57, 62, 66], GM = [50, 55, 62, 70], EB = [51, 58, 63, 67], CM = [48, 55, 63, 67];
-const AM = [45, 57, 60, 64], F = [53, 57, 60, 65], G = [55, 59, 62, 67], DM = [50, 57, 62, 65], EM = [52, 59, 64, 67];
-const AB = [56, 60, 63, 68], FM = [53, 56, 60, 65];
-export const TRACKS: Record<Mood, Track> = {
-    calm: { beat: 1, scale: [2, 3, 6, 7, 9, 10, 0], chords: [D, GM, EB, D, CM, GM, EB, D], pad: 0.05, line: { chance: 0.3, dur: 2.6 }, drums: [], ticks: [], tone: 1900 },
-    arena: { beat: 0.66, scale: [9, 11, 0, 2, 4, 5, 7], chords: [AM, AM, F, G, AM, DM, EM, AM], pad: 0.035, drums: [0, 2, 4, 6, 6.5, 7], ticks: [1, 3, 5], tone: 1700 },
-    duel: { beat: 0.46, scale: [0, 2, 3, 5, 7, 8, 11], chords: [CM, CM, AB, G, CM, FM, G, CM], pad: 0.03, line: { chance: 0.34, dur: 1 }, drums: [0, 3, 4, 7], ticks: [1, 2.5, 5, 6, 6.5], tone: 1500 },
+const PLACES = {
+    menu: ["menu/eastern-synth", "menu/funked-up", "menu/eastern-arctic-dubstep", "menu/midnight-cruiser"],
+    arena: ["arena/let-the-games-begin", "arena/action-track", "arena/the-rush"],
+    /** A duel with a rival, and with a duelist who has no songs of their own. */
+    duel: ["duel/the-groove", "duel/chase", "duel/tribal", "duel/simple-action-beat", "duel/final-hour", "duel/the-9th-circle", "duel/desert-chase"],
+    /** A duel with a rival when the record is tied, or can be tied by it. */
+    decider: ["duel/the-last-stand"],
 };
-export const BEATS = 8;
-/** How long one bar lasts, in seconds. */
-export const barLength = (mood: Mood) => TRACKS[mood].beat * BEATS;
-
-/** The track for a page. */
-export const moodFor = (path: string): Mood => (/^\/duel(\/|$)/.test(path) ? "duel" : /^\/bots-arena(\/|$)/.test(path) ? "arena" : "calm");
-
-/** The horns' calls: which note of the chord, on which beat, for how many. Each is answered by a bar of rest. */
-const CALLS = [
-    [[1, 0, 1.5], [1, 1.5, 0.5], [2, 2, 2], [3, 4, 4]],
-    [[3, 0, 1.5], [2, 1.5, 0.5], [3, 2, 2], [2, 4, 4]],
-    [[1, 0, 1], [2, 1, 1], [3, 2, 5]],
-] as const;
-
-/** The notes of the `n`th bar. The same `random` gives the same bar. */
-export function composeBar(mood: Mood, n: number, random: () => number = Math.random): Tone[] {
-    const track = TRACKS[mood], { beat } = track, length = barLength(mood);
-    const chord = track.chords[n % track.chords.length]!;
-    // The chord swells in and outlasts its bar a little, so one melts into the next.
-    const tones: Tone[] = chord.map((midi) => ({ kind: "pad", at: 0, dur: length * 1.3, midi, vol: track.pad }));
-    // The line: it starts on a note of the chord and wanders by steps, resting often and for every fourth bar.
-    if (track.line && n % 4 !== 3) {
-        // (From A3 to D5.)
-        const line = Array.from({ length: 18 }, (_, i) => 57 + i).filter((m) => track.scale.includes(m % 12));
-        const home = line.map((_, i) => i).filter((i) => chord.some((c) => c % 12 === line[i]! % 12));
-        let at = home[Math.floor(random() * home.length)]!;
-        for (let half = 0; half < BEATS * 2; half++) {
-            if (half > 0 && random() > track.line.chance) continue;
-            tones.push({ kind: "pluck", at: half * 0.5 * beat, dur: track.line.dur, midi: line[at]!, vol: 0.07 + random() * 0.04 });
-            const step = (random() < 0.5 ? -1 : 1) * (random() < 0.8 ? 1 : 2);
-            at = Math.min(line.length - 1, Math.max(0, at + step));
-        }
-    }
-    if (mood === "arena" && n % 2 === 0) {
-        for (const [note, at, beats] of CALLS[Math.floor(random() * CALLS.length)]!) tones.push({ kind: "horn", at: at * beat, dur: beats * beat * 1.05, midi: chord[note]!, vol: 0.045 });
-    }
-    if (mood === "duel") {
-        // The pulse: the chord's root on every half beat, leaning on the third and leaping an octave at the bar's end.
-        for (let half = 0; half < BEATS * 2; half++) tones.push({ kind: "bass", at: half * 0.5 * beat, dur: 0.2, midi: chord[0]! + (half >= 14 ? 12 : 0), vol: half % 3 === 0 ? 0.13 : 0.07 });
-    }
-    for (const b of track.drums) tones.push({ kind: "drum", at: b * beat, dur: 0.4, midi: 45, vol: b === 0 ? 0.2 : 0.12 });
-    for (const b of track.ticks) tones.push({ kind: "tick", at: b * beat, dur: 0.05, midi: 80, vol: 0.03 + random() * 0.015 });
-    return tones;
+/** The songs of the duelists in the Bots Arena, by their id in shared/src/duel/duelists.ts. */
+export const RIVALS: Record<string, string[]> = {
+    joey: ["duel/the-groove", "duel/simple-action-beat"],
+    tristan: ["duel/simple-action-beat", "duel/chase"],
+    mokuba: ["duel/chase", "duel/the-groove"],
+    rex: ["duel/tribal", "duel/desert-chase"],
+    weevil: ["duel/tribal", "duel/chase"],
+    duke: ["duel/the-groove", "duel/final-hour"],
+    keith: ["duel/simple-action-beat", "duel/final-hour"],
+    mai: ["duel/final-hour", "duel/the-groove"],
+    bakura: ["duel/the-9th-circle", "duel/tribal"],
+    yami_bakura: ["duel/the-9th-circle", "duel/chase"],
+    yami_marik: ["duel/the-9th-circle", "duel/desert-chase"],
+    marik: ["duel/desert-chase", "duel/the-9th-circle"],
+    ishizu: ["duel/desert-chase", "duel/tribal"],
+    kaiba: ["duel/final-hour", "duel/chase"],
+    yami_yugi: ["duel/desert-chase", "duel/final-hour"],
+};
+export function songsOf(place: Place): string[] {
+    if (place.startsWith("vs:")) return RIVALS[place.slice(3)] ?? PLACES.duel;
+    return PLACES[place as keyof typeof PLACES];
 }
 
-let ctx: AudioContext | null = null;
-let noise: AudioBuffer | null = null;
-let stopPlaying: (() => void) | null = null;
-let sleeping: ReturnType<typeof setTimeout> | undefined;
+/** What the duel on screen has told: whose music it is (null: not known yet). */
+let cue: Place | null = null;
+const listeners = new Set<() => void>();
+export function onCue(l: () => void) {
+    listeners.add(l);
+    return () => void listeners.delete(l);
+}
+/**
+ * The duel is against this duelist of the Bots Arena, or anyone else (undefined), and may be a
+ * `decider` (see `isDecider`); null once it's left.
+ */
+export function cueDuel(against: string | undefined | null, decider = false) {
+    const next: Place | null = against === null ? null : decider ? "decider" : against && RIVALS[against] ? `vs:${against}` : "duel";
+    if (next === cue) return;
+    cue = next;
+    listeners.forEach((l) => l());
+}
+/** The place in the duel on screen, or null while who it's against isn't known (better a moment's quiet than the wrong song). */
+export const cued = () => cue;
+/** The record with a rival hangs on this duel: it's tied, or this one can tie it. (Never the first, with no record yet.) */
+export const isDecider = (wins: number, losses: number) => wins + losses > 0 && Math.abs(wins - losses) <= 1;
+/** The place a page is. */
+export const placeOf = (path: string): "menu" | "arena" | "duel" => (/^\/duel(\/|$)/.test(path) ? "duel" : /^\/bots-arena(\/|$)/.test(path) ? "arena" : "menu");
 
-/** One note, let go of when it ends. */
-function sound(c: AudioContext, t: number, tone: Tone, to: AudioNode) {
-    const g = c.createGain(), freq = 440 * 2 ** ((tone.midi - 69) / 12), end = t + tone.dur;
-    const sources: AudioScheduledSourceNode[] = [], nodes: AudioNode[] = [g];
-    const osc = (type: OscillatorType, f: number, detune = 0) => {
-        const o = c.createOscillator();
-        o.type = type;
-        o.frequency.setValueAtTime(f, t);
-        o.detune.value = detune;
-        o.connect(g);
-        sources.push(o);
-        return o;
-    };
-    g.gain.setValueAtTime(0.0001, t);
-    if (tone.kind === "pad") {
-        osc("triangle", freq, -5);
-        osc("triangle", freq, 6);
-        g.gain.linearRampToValueAtTime(tone.vol, t + tone.dur * 0.35);
-        g.gain.linearRampToValueAtTime(0.0001, end);
-    } else if (tone.kind === "horn") {
-        osc("sawtooth", freq, -4);
-        osc("sawtooth", freq, 5);
-        g.gain.linearRampToValueAtTime(tone.vol, t + 0.09);
-        g.gain.setValueAtTime(tone.vol, t + tone.dur * 0.6);
-        g.gain.linearRampToValueAtTime(0.0001, end);
-    } else {
-        g.gain.exponentialRampToValueAtTime(tone.vol, t + 0.008);
-        g.gain.exponentialRampToValueAtTime(0.0001, end);
-        if (tone.kind === "pluck" || tone.kind === "bass") {
-            osc("triangle", freq);
-        } else if (tone.kind === "drum") {
-            osc("sine", freq * 1.5).frequency.exponentialRampToValueAtTime(freq, t + 0.12);
-        } else {
-            const s = c.createBufferSource(), f = c.createBiquadFilter();
-            s.buffer = noise;
-            f.type = "bandpass";
-            f.frequency.value = 2400;
-            s.connect(f).connect(g);
-            sources.push(s);
-            nodes.push(f);
-        }
-    }
-    g.connect(to);
-    for (const s of sources) {
-        s.start(t);
-        s.stop(end + 0.05);
-    }
-    sources[0]!.onended = () => [...sources, ...nodes].forEach((n) => n.disconnect());
+/** Under the sounds, which are the ones that tell you something. */
+const VOLUME = 0.22;
+/** How long the music takes to fade away, in seconds. */
+const FADE = 0.45;
+
+/** Which of its songs each place is at. */
+const turns = new Map<Place, number>();
+function songOf(place: Place): string {
+    const songs = songsOf(place);
+    if (!turns.has(place)) turns.set(place, Math.floor(Math.random() * songs.length));
+    return songs[turns.get(place)!]!;
+}
+/** How far into each song we are. (By song: going to a place that plays the one that's on carries it on.) */
+const heard = new Map<string, number>();
+
+/**
+ * One player, kept for good and streamed from (a song decoded whole would take up to 100 MB). A phone
+ * lets a player go on to another song by itself only once a touch has started it.
+ */
+let player: { ctx: AudioContext; el: HTMLAudioElement; bus: GainNode } | null = null;
+let playing: Place | null = null;
+let asked: { place: Place; answer: Promise<boolean> } | null = null;
+let resting: ReturnType<typeof setTimeout> | undefined;
+
+function getPlayer() {
+    if (player) return player;
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return null;
+    // "playback": a larger buffer, so a busy page doesn't make it crackle.
+    const ctx = new Ctx({ latencyHint: "playback" }), el = new Audio(), bus = ctx.createGain();
+    // (Through the audio graph, since an iPhone ignores a player's own volume.)
+    ctx.createMediaElementSource(el).connect(bus).connect(ctx.destination);
+    bus.gain.value = 0;
+    el.addEventListener("ended", () => {
+        if (!playing) return;
+        heard.delete(songOf(playing));
+        turns.set(playing, (turns.get(playing)! + 1) % songsOf(playing).length);
+        put(el, playing);
+        el.play().catch(() => (playing = null));
+    });
+    return (player = { ctx, el, bus });
+}
+
+/** Puts the place's song on, where it was left. */
+function put(el: HTMLAudioElement, place: Place) {
+    const song = songOf(place), at = heard.get(song);
+    el.src = asset(`/sounds/${song}.mp3`);
+    if (at) el.currentTime = at;
 }
 
 /**
- * Plays `mood` from now on, crossfading from what was playing. Call it from a touch or a key press
- * the first time (browsers allow no sound before one, and may leave this waiting until there is one);
- * says whether this call is the one now playing.
+ * Plays `place`'s music from now on, fading out what was playing. Call it from a touch or a key press
+ * the first time (browsers allow no sound before one); says whether it is now playing.
  */
-export async function playMusic(mood: Mood): Promise<boolean> {
-    stopMusic();
-    const mine = (stopPlaying = () => undefined);
+export function playMusic(place: Place): Promise<boolean> {
+    if (asked?.place === place) return asked.answer;
+    const mine: { place: Place; answer: Promise<boolean> } = { place, answer: Promise.resolve(false) };
+    asked = mine;
+    mine.answer = begin(place, () => asked === mine).then((ok) => {
+        // One that couldn't start is tried afresh next time.
+        if (!ok && asked === mine) asked = null;
+        return ok;
+    });
+    return mine.answer;
+}
+
+async function begin(place: Place, wanted: () => boolean): Promise<boolean> {
     try {
-        clearTimeout(sleeping);
-        if (!ctx) {
-            const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-            if (!Ctx) return false;
-            // "playback": a larger buffer, so a busy page doesn't make it crackle.
-            ctx = new Ctx({ latencyHint: "playback" });
-            noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.1), ctx.sampleRate);
-            const d = noise.getChannelData(0);
-            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const p = getPlayer();
+        if (!p) return false;
+        clearTimeout(resting);
+        if (!p.el.paused) {
+            leave();
+            await new Promise((r) => setTimeout(r, FADE * 1000));
+            if (!wanted()) return false;
         }
-        if (ctx.state !== "running") await ctx.resume();
+        put(p.el, place);
+        // (Both asked for before waiting on either: a phone only listens during the touch itself.)
+        const awake = p.ctx.resume();
+        await p.el.play();
+        await awake;
+        if (!wanted()) return false;
+        playing = place;
+        const now = p.ctx.currentTime;
+        p.bus.gain.cancelScheduledValues(now);
+        p.bus.gain.setValueAtTime(0, now);
+        p.bus.gain.linearRampToValueAtTime(VOLUME, now + 1.2);
+        return true;
     } catch {
         return false;
     }
-    // (Stopped, or asked for another mood, while the audio was waking.)
-    if (stopPlaying !== mine) return false;
-    const c = ctx, now = c.currentTime;
-    const bus = c.createGain(), soft = c.createBiquadFilter(), echo = c.createDelay(1), back = c.createGain();
-    bus.gain.setValueAtTime(0, now);
-    bus.gain.linearRampToValueAtTime(0.4, now + 3);
-    soft.type = "lowpass";
-    soft.frequency.value = TRACKS[mood].tone;
-    echo.delayTime.value = 0.45;
-    back.gain.value = 0.35;
-    soft.connect(bus).connect(c.destination);
-    soft.connect(echo).connect(back).connect(echo);
-    back.connect(bus);
-
-    let bar = 0, next = now + 0.1;
-    const schedule = () => {
-        while (next < c.currentTime + 2) {
-            for (const tone of composeBar(mood, bar)) sound(c, next + tone.at, tone, soft);
-            next += barLength(mood);
-            bar++;
-        }
-    };
-    schedule();
-    const timer = setInterval(schedule, 500);
-    stopPlaying = () => {
-        clearInterval(timer);
-        const t = c.currentTime;
-        bus.gain.cancelScheduledValues(t);
-        bus.gain.setTargetAtTime(0, t, 0.35);
-        setTimeout(() => [bus, soft, echo, back].forEach((n) => n.disconnect()), 2500);
-    };
-    return true;
 }
 
-/** Fades the music out; the audio sleeps once it has. */
+/** Fades out what's playing, remembering where it was. */
+function leave() {
+    if (!player || !playing) return;
+    heard.set(songOf(playing), player.el.currentTime);
+    playing = null;
+    const { ctx, bus } = player, now = ctx.currentTime, level = bus.gain.value;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setValueAtTime(level, now);
+    bus.gain.linearRampToValueAtTime(0, now + FADE);
+}
+
+/** Fades the music out; the player rests once it has. */
 export function stopMusic() {
-    if (!stopPlaying) return;
-    stopPlaying();
-    stopPlaying = null;
-    clearTimeout(sleeping);
-    sleeping = setTimeout(() => void ctx?.suspend(), 2600);
+    asked = null;
+    leave();
+    clearTimeout(resting);
+    resting = setTimeout(() => {
+        player?.el.pause();
+        void player?.ctx.suspend();
+    }, FADE * 1000 + 50);
 }

@@ -102,14 +102,14 @@ export async function signUp(browser, name, viewport = { width: 1440, height: 90
  * collection), and a challenge from `you` that the rival has accepted. Rock-paper-scissors is
  * left to the test. `names`: the two duelist names (else made up); `challenge: false` stops before
  * the challenge (no duel yet); `contextOptions`: extra Playwright context options (a sharper
- * `deviceScaleFactor` for pictures).
+ * `deviceScaleFactor` for pictures). `startSetIndex`: the set to play at (its date sets the rules).
  */
-export async function rivalDuel(browser, { you: yourDeck, rival: theirDeck, viewport, names, challenge = true, contextOptions }) {
+export async function rivalDuel(browser, { you: yourDeck, rival: theirDeck, viewport, names, challenge = true, contextOptions, startSetIndex = 1 }) {
     const suffix = Date.now().toString(36).slice(-5);
     const you = await signUp(browser, names?.[0] ?? `Yugi${suffix}`, viewport, contextOptions);
     const rival = await signUp(browser, names?.[1] ?? `Kaiba${suffix}`, viewport, contextOptions);
     // A series that skips the first set: each player may import their collection once.
-    const seriesId = (await you.api("POST", "/api/series", { name: "Scripted", mode: "duo", startSetIndex: 1, packsPerSet: 12 })).series.id;
+    const seriesId = (await you.api("POST", "/api/series", { name: "Scripted", mode: "duo", startSetIndex, packsPerSet: 12 })).series.id;
     const { code } = await you.api("POST", `/api/series/${seriesId}/invites`);
     await rival.api("POST", "/api/invites/accept", { code });
     for (const [p, main] of [[you, yourDeck], [rival, theirDeck]]) {
