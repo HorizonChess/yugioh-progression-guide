@@ -24,6 +24,9 @@ const LISTEN = () => {
     window.__clips = [];
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...a) { window.__clips.push(this.buffer.duration); return start.apply(this, a); };
+    window.__songs = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { window.__players = [this]; return play.call(this).then((r) => { window.__songs.push(this.src); return r; }); };
     const connect = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (to, ...rest) {
         if (to instanceof AudioDestinationNode) {
@@ -40,9 +43,9 @@ const LISTEN = () => {
         return Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length);
     }));
 };
-/** Lengths in seconds: the tracks as in src/lib/music.ts (and half a second of lead), the card sounds as built. */
-const MENU = 86.75, ARENA = 123.93, DUEL = 92.55, TURN_UP = 0.24, TURN_DOWN = 0.3;
-const heardOn = (page, length) => page.evaluate((l) => window.__clips.filter((x) => Math.abs(x - l) < (l > 1 ? 0.15 : 0.012)).length, length);
+/** The card sounds, told by their lengths in seconds. */
+const TURN_UP = 0.24, TURN_DOWN = 0.3;
+const songsOn = (page, folder) => page.evaluate((f) => window.__songs.filter((s) => s.includes(`/sounds/${f}/`)), folder);
 
 const mobile = phone ? { isMobile: true, hasTouch: true } : {};
 const browser = await launchBrowser();
@@ -61,7 +64,12 @@ async function menu() {
     await (phone ? page.touchscreen.tap(5, 5) : page.mouse.click(5, 5));
     await page.waitForTimeout(6000);
     const calm = await level();
-    check((await heardOn(page, MENU)) > 0 && calm > 0.001 && calm < 0.12, `after it, the menu's track plays (level ${calm.toFixed(4)})`);
+    check((await songsOn(page, "menu")).length > 0 && calm > 0.001 && calm < 0.12, `after it, the menu's track plays (level ${calm.toFixed(4)})`);
+    // At a song's end the next one follows, by itself.
+    const before = new Set(await songsOn(page, "menu"));
+    await page.evaluate(() => { const [p] = window.__players; p.currentTime = p.duration - 0.6; });
+    await page.waitForTimeout(3500);
+    check((await songsOn(page, "menu")).some((s) => !before.has(s)) && (await level()) > 0.001, "at its end another song follows");
     await page.getByText("OPTIONS", { exact: true }).first().click({ timeout: 8000 });
     const option = (note) => page.locator(".menu-option", { hasText: note });
     const music = option("Music in the background"), sound = option("every other sound");
@@ -78,13 +86,13 @@ async function menu() {
     check((await level()) < 0.0005, "Sound off: the music stops with it");
     check(await music.locator("input").isDisabled(), "and its switch is greyed");
     await sound.click();
-    check((await heardOn(page, ARENA)) === 0, "the menu does not play the arena's track");
+    check((await songsOn(page, "arena")).length === 0, "the menu does not play the arena's track");
     await page.goto(`${BASE}/bots-arena/`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(1500);
     await (phone ? page.touchscreen.tap(5, 300) : page.mouse.click(5, 300));
     await page.waitForTimeout(6000);
     const arena = await level();
-    check((await heardOn(page, ARENA)) > 0 && arena > 0.001 && arena < 0.12, `the Bots Arena plays its own (level ${arena.toFixed(4)})`);
+    check((await songsOn(page, "arena")).length > 0 && arena > 0.001 && arena < 0.12, `the Bots Arena plays its own (level ${arena.toFixed(4)})`);
 }
 
 /** A duel: the rival summons a monster and turns it face-down; you attack it, and it holds. */
@@ -99,7 +107,7 @@ async function duel() {
     const page = you.page;
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(LISTEN);
-    const heard = (length) => heardOn(page, length);
+    const heard = (length) => page.evaluate((l) => window.__clips.filter((x) => Math.abs(x - l) < 0.012).length, length);
     const summonOrder = [STEALTH_BIRD, GOLEM_SENTRY, ...WALLS];
     const game = await rival.play(duelId, (p) => {
         if (p.kind !== "actions") return null;
@@ -165,7 +173,7 @@ async function duel() {
         }
         check((await heard(TURN_DOWN)) > 0, "a monster turned face-down by an effect is heard");
         check((await heard(TURN_UP)) > 0, "a face-down monster attacked is heard turning up");
-        check((await heard(DUEL)) > 0, "the duel plays its own track");
+        check((await songsOn(page, "bossfight")).length > 0, "the duel plays its own track");
         // The duel's own switch for the music.
         await page.getByRole("button", { name: "Duel menu" }).click();
         await page.getByRole("button", { name: /^Music: on/ }).click();

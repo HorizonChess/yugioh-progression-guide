@@ -1,13 +1,12 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
-import { FILES, LEAD, LOOPS, moodFor, type Mood } from "@/lib/music";
+import { moodFor, SONGS } from "@/lib/music";
 import { musicPlays, onSoundChange, setMusicOn, setSoundOn } from "@/components/packs/stage/fx";
 
 const file = (name: string) => path.join(__dirname, "../../public/sounds", name);
 
-it.each(Object.keys(LOOPS) as Mood[])("the %s track is there, and as long as its loop needs", (mood) => {
-    // (128 kbit/s: 16,000 bytes a second.)
-    expect(statSync(file(FILES[mood])).size / 16000).toBeGreaterThanOrEqual(LOOPS[mood] + LEAD * 2);
+it("has every song it plays", () => {
+    for (const song of Object.values(SONGS).flat()) expect(existsSync(file(`${song}.mp3`))).toBe(true);
 });
 it("has a sound for a card turning each way", () => {
     expect(["turn-up.wav", "turn-down.wav"].map(file).every((f) => existsSync(f))).toBe(true);

@@ -3,98 +3,133 @@
 import { asset } from "@/lib/utils";
 
 /*
- * The background music: a recorded track each for most of the app, the Bots Arena and a duel (all
- * CC0: public/sounds/CREDITS.md), loaded when first wanted and looped without a gap. Whether it
- * plays at all is up to components/layout/BackgroundMusic.tsx.
+ * The background music: recorded songs (all CC0: public/sounds/CREDITS.md) for most of the app, for
+ * the Bots Arena and for a duel. A place's songs play in turn, starting from a different one each
+ * visit, and coming back to a place picks its song up where it was left. Whether any plays at all is
+ * up to components/layout/BackgroundMusic.tsx.
  */
 
 export type Mood = "menu" | "arena" | "duel";
 
-/**
- * How long each track is before it comes round again, in seconds. Its file carries LEAD more at both
- * ends (the track's end before its start, its start after its end), so the music is the same either
- * side of the seam, and an MP3 decoder's silence at the front isn't heard. scripts/sounds/build.py
- * makes the files and prints these.
- */
-export const LOOPS: Record<Mood, number> = { menu: 86.25, arena: 123.4286, duel: 92.0548 };
-/** Each track's file in public/sounds. (The arena and the duel borrow the boss fights' until theirs are chosen.) */
-export const FILES: Record<Mood, string> = { menu: "menu.mp3", arena: "bossfight/boss-battle.mp3", duel: "bossfight/battle-theme-a.mp3" };
-export const LEAD = 0.25;
+/** Each place's songs, in public/sounds. (A duel borrows a boss fight's until its own are chosen.) */
+export const SONGS: Record<Mood, string[]> = {
+    menu: ["menu/eastern-synth", "menu/funked-up", "menu/eastern-arctic-dubstep", "menu/midnight-cruiser"],
+    arena: ["arena/let-the-games-begin", "arena/action-track", "arena/the-rush"],
+    duel: ["bossfight/battle-theme-a"],
+};
 /** Under the sounds, which are the ones that tell you something. */
 const VOLUME = 0.22;
+/** How long the music takes to fade away, in seconds. */
+const FADE = 0.45;
 
-/** The track for a page. */
+/** The music for a page. */
 export const moodFor = (path: string): Mood => (/^\/duel(\/|$)/.test(path) ? "duel" : /^\/bots-arena(\/|$)/.test(path) ? "arena" : "menu");
 
-let ctx: AudioContext | null = null;
-let stopPlaying: (() => void) | null = null;
-let sleeping: ReturnType<typeof setTimeout> | undefined;
-/** The last track asked for. (Only one is kept: decoded, each is some 40 MB.) */
-let loaded: { mood: Mood; buffer: Promise<AudioBuffer> } | null = null;
-
-function load(c: AudioContext, mood: Mood): Promise<AudioBuffer> {
-    if (loaded?.mood === mood) return loaded.buffer;
-    const buffer = fetch(asset(`/sounds/${FILES[mood]}`)).then(async (r) => {
-        if (!r.ok) throw new Error(`music: ${r.status}`);
-        return c.decodeAudioData(await r.arrayBuffer());
-    });
-    const mine = (loaded = { mood, buffer });
-    // One that didn't arrive is asked for again next time.
-    buffer.catch(() => {
-        if (loaded === mine) loaded = null;
-    });
-    return buffer;
+/** Where each place's music is: which song, and how far into it. */
+const spots = new Map<Mood, { song: number; at: number }>();
+function spotOf(mood: Mood) {
+    let spot = spots.get(mood);
+    if (!spot) spots.set(mood, (spot = { song: Math.floor(Math.random() * SONGS[mood].length), at: 0 }));
+    return spot;
 }
 
 /**
- * Plays `mood` from now on, crossfading from what was playing. Call it from a touch or a key press
- * the first time (browsers allow no sound before one, and may leave this waiting until there is one);
- * says whether this call is the one now playing.
+ * One player, kept for good and streamed from (a song decoded whole would take up to 100 MB). A phone
+ * lets a player go on to another song by itself only once a touch has started it.
  */
-export async function playMusic(mood: Mood): Promise<boolean> {
-    stopMusic();
-    const mine = (stopPlaying = () => undefined);
-    let buffer: AudioBuffer;
+let player: { ctx: AudioContext; el: HTMLAudioElement; bus: GainNode } | null = null;
+let playing: Mood | null = null;
+let asked: { mood: Mood; answer: Promise<boolean> } | null = null;
+let resting: ReturnType<typeof setTimeout> | undefined;
+
+function getPlayer() {
+    if (player) return player;
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return null;
+    // "playback": a larger buffer, so a busy page doesn't make it crackle.
+    const ctx = new Ctx({ latencyHint: "playback" }), el = new Audio(), bus = ctx.createGain();
+    // (Through the audio graph, since an iPhone ignores a player's own volume.)
+    ctx.createMediaElementSource(el).connect(bus).connect(ctx.destination);
+    bus.gain.value = 0;
+    el.addEventListener("ended", () => {
+        if (!playing) return;
+        const spot = spotOf(playing);
+        spot.song = (spot.song + 1) % SONGS[playing].length;
+        spot.at = 0;
+        put(el, playing);
+        el.play().catch(() => (playing = null));
+    });
+    return (player = { ctx, el, bus });
+}
+
+/** Puts the place's song on, where it was left. */
+function put(el: HTMLAudioElement, mood: Mood) {
+    const { song, at } = spotOf(mood);
+    el.src = asset(`/sounds/${SONGS[mood][song]}.mp3`);
+    if (at) el.currentTime = at;
+}
+
+/**
+ * Plays `mood`'s music from now on, fading out what was playing. Call it from a touch or a key press
+ * the first time (browsers allow no sound before one); says whether it is now playing.
+ */
+export function playMusic(mood: Mood): Promise<boolean> {
+    if (asked?.mood === mood) return asked.answer;
+    const mine: { mood: Mood; answer: Promise<boolean> } = { mood, answer: Promise.resolve(false) };
+    asked = mine;
+    mine.answer = begin(mood, () => asked === mine).then((ok) => {
+        // One that couldn't start is tried afresh next time.
+        if (!ok && asked === mine) asked = null;
+        return ok;
+    });
+    return mine.answer;
+}
+
+async function begin(mood: Mood, wanted: () => boolean): Promise<boolean> {
     try {
-        clearTimeout(sleeping);
-        if (!ctx) {
-            const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-            if (!Ctx) return false;
-            // "playback": a larger buffer, so a busy page doesn't make it crackle.
-            ctx = new Ctx({ latencyHint: "playback" });
+        const p = getPlayer();
+        if (!p) return false;
+        clearTimeout(resting);
+        if (!p.el.paused) {
+            leave();
+            await new Promise((r) => setTimeout(r, FADE * 1000));
+            if (!wanted()) return false;
         }
-        if (ctx.state !== "running") await ctx.resume();
-        if (stopPlaying !== mine) return false;
-        buffer = await load(ctx, mood);
+        put(p.el, mood);
+        // (Both asked for before waiting on either: a phone only listens during the touch itself.)
+        const awake = p.ctx.resume();
+        await p.el.play();
+        await awake;
+        if (!wanted()) return false;
+        playing = mood;
+        const now = p.ctx.currentTime;
+        p.bus.gain.cancelScheduledValues(now);
+        p.bus.gain.setValueAtTime(0, now);
+        p.bus.gain.linearRampToValueAtTime(VOLUME, now + 1.2);
+        return true;
     } catch {
         return false;
     }
-    // (Stopped, or asked for another mood, while the audio was waking or the track loading.)
-    if (stopPlaying !== mine) return false;
-    const c = ctx, now = c.currentTime, bus = c.createGain(), track = c.createBufferSource();
-    track.buffer = buffer;
-    track.loop = true;
-    track.loopStart = LEAD;
-    track.loopEnd = LEAD + LOOPS[mood];
-    bus.gain.setValueAtTime(0, now);
-    bus.gain.linearRampToValueAtTime(VOLUME, now + 1.2);
-    track.connect(bus).connect(c.destination);
-    track.start(now, LEAD);
-    stopPlaying = () => {
-        const t = c.currentTime;
-        bus.gain.cancelScheduledValues(t);
-        bus.gain.setTargetAtTime(0, t, 0.35);
-        track.stop(t + 2.4);
-        track.onended = () => [track, bus].forEach((n) => n.disconnect());
-    };
-    return true;
 }
 
-/** Fades the music out; the audio sleeps once it has. */
+/** Fades out what's playing, remembering where it was. */
+function leave() {
+    if (!player || !playing) return;
+    spotOf(playing).at = player.el.currentTime;
+    playing = null;
+    const { ctx, bus } = player, now = ctx.currentTime, level = bus.gain.value;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setValueAtTime(level, now);
+    bus.gain.linearRampToValueAtTime(0, now + FADE);
+}
+
+/** Fades the music out; the player rests once it has. */
 export function stopMusic() {
-    if (!stopPlaying) return;
-    stopPlaying();
-    stopPlaying = null;
-    clearTimeout(sleeping);
-    sleeping = setTimeout(() => void ctx?.suspend(), 2600);
+    asked = null;
+    leave();
+    clearTimeout(resting);
+    resting = setTimeout(() => {
+        player?.el.pause();
+        void player?.ctx.suspend();
+    }, FADE * 1000 + 50);
 }

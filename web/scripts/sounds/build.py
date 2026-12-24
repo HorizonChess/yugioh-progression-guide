@@ -2,8 +2,10 @@
 
 Run with Blender, which brings an audio encoder:
   blender -b --factory-startup --python-exit-code 1 -P web/scripts/sounds/build.py -- <downloads> <music out> <flips out>
-<downloads> holds menu.ogg, arena.wav, duel.mp3 and Kenney's pack unzipped in cards/.
+<downloads> holds the boss fights' arena.wav and duel.mp3, the songs in picks/ under the
+names they have here, and Kenney's pack unzipped in cards/. A last argument, a word, builds only the songs.
 """
+import glob
 import os
 import sys
 import wave
@@ -13,18 +15,18 @@ import numpy as np
 
 src, music_out, flips_out = sys.argv[sys.argv.index("--") + 1:][:3]
 RATE = 44100
-# Each track carries this much of its own end before its start, and of its start after its end, so
+# A boss track loops: it carries this much of its own end before its start, and of its start after its end, so
 # the seam is the same music on both sides however much silence an MP3 decoder leaves at the front.
-# Keep in step with LEAD in src/lib/music.ts.
+# Loop it from LEAD to LEAD + the length printed.
 LEAD = 0.25
 LEVEL = 0.18  # every track's average level
 
 
 def read(path):
     s = aud.Sound(path)
-    d = s.data().astype(np.float32)
-    assert s.specs[0] == RATE, path
-    return d
+    if s.specs[0] != RATE:
+        s = s.resample(RATE, 2)
+    return s.data().astype(np.float32)
 
 
 def track(name, path, length=None):
@@ -40,6 +42,22 @@ def track(name, path, length=None):
     out = np.concatenate([d[-pad:], d, d[:pad]]).astype(np.float32)
     aud.Sound.buffer(out, RATE).write(f"{music_out}/{name}.mp3", RATE, 2, aud.FORMAT_S16, aud.CONTAINER_MP3, aud.CODEC_MP3, 128000, 4096)
     print(name, "loop length", len(d) / RATE)
+
+
+def song(name):
+    """One of several that play in turn: whole, the silence at its ends cut, fading out if it stops dead."""
+    d = read(glob.glob(f"{src}/picks/{os.path.basename(name)}.*")[0])
+    if d.shape[1] == 1:
+        d = np.repeat(d, 2, 1)
+    heard = np.nonzero(np.abs(d).max(1) > 0.004)[0]
+    d = d[heard[0]:heard[-1] + 1].copy()
+    level = np.sqrt((d ** 2).mean())
+    if np.sqrt((d[-RATE // 2:] ** 2).mean()) > level * 0.25:
+        n = round(2.5 * RATE)
+        d[-n:] *= np.linspace(1, 0, n)[:, None] ** 1.5
+    d = np.clip(d * (LEVEL / level), -0.98, 0.98).astype(np.float32)
+    aud.Sound.buffer(d, RATE).write(f"{music_out}/{name}.mp3", RATE, 2, aud.FORMAT_S16, aud.CONTAINER_MP3, aud.CODEC_MP3, 128000, 4096)
+    print("SONG", name, round(len(d) / RATE, 1), flush=True)
 
 
 def clip(name, start, end, gain=1.0):
@@ -68,9 +86,14 @@ def write(name, *parts):
     print(name, "%.2fs" % (n / RATE))
 
 
-for d in (f"{music_out}/bossfight", flips_out):
-    os.makedirs(d, exist_ok=True)
-track("menu", f"{src}/menu.ogg")
+for d in ("menu", "arena", "shop", "bossfight"):
+    os.makedirs(f"{music_out}/{d}", exist_ok=True)
+os.makedirs(flips_out, exist_ok=True)
+for name in ("menu/eastern-synth", "menu/eastern-arctic-dubstep", "menu/funked-up", "menu/midnight-cruiser",
+             "arena/let-the-games-begin", "arena/action-track", "arena/the-rush", "shop/medieval-battle"):
+    song(name)
+if len(sys.argv[sys.argv.index("--") + 1:]) > 3:
+    sys.exit()
 track("bossfight/boss-battle", f"{src}/arena.wav")
 # 146 beats a minute: the last hit falls on the first beat of the 29th pair of bars.
 track("bossfight/battle-theme-a", f"{src}/duel.mp3", 28 * 8 * 60 / 146)

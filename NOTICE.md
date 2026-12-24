@@ -21,8 +21,7 @@ page.
 - **Duel engine**: the EDOPro core ([edo9300/ygopro-core](https://github.com/edo9300/ygopro-core)),
   used through the `ocgcore-wasm` package.
 - **Card data**: the [YGOPRODeck API](https://ygoprodeck.com/api-guide/).
-- **Music and card sounds**: recordings by Spring Spring, SubspaceAudio (Juhani Junkala),
-  cynicmusic and Kenney, all CC0; see [web/public/sounds/CREDITS.md](web/public/sounds/CREDITS.md).
+- **Music and card sounds**: recordings by several authors, all CC0; see [web/public/sounds/CREDITS.md](web/public/sounds/CREDITS.md).
 - Other libraries are listed in each workspace's `package.json`, each under its own licence.
 
 ## What the licence does not cover
