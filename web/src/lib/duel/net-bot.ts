@@ -19,14 +19,14 @@ import { OnnxPolicy } from "@ygo/duel/net/policy";
 export const NET_BOT = "now-00240";
 
 /**
- * How each level plays the same net: hard always makes the move it rates best; the others sample at a temperature,
- * but only among moves rated at least `floor` times as likely as the best one, so they misjudge, they don't blunder.
- * Against the hand-made bot of the same level (400 paired deals each, update 160 of the same run): normal 59.4% ± 1.3, easy 58.5% ± 1.3.
+ * How each level plays the same net. All make the move they rate best; the easier ones overlook some of their Spells and
+ * Traps for a turn (duel/src/net/overlook.ts, `misses`: how likely), so they miss chances but don't make silly moves on purpose.
+ * Hard also looks ahead, where there's a graphics chip for it.
  */
-export const NET_LEVELS: Record<BotLevel, { temperature: number; floor: number }> = {
-    easy: { temperature: 4, floor: 0.05 },
-    normal: { temperature: 2, floor: 0.1 },
-    hard: { temperature: 0, floor: 0 },
+export const NET_LEVELS: Record<BotLevel, { misses: number }> = {
+    easy: { misses: 0.6 },
+    normal: { misses: 0.25 },
+    hard: { misses: 0 },
 };
 
 /** Whether the net plays this level (not the lab's own: the hand-made bot's `plain` and `expert`). */
@@ -85,9 +85,9 @@ export function speedUp(dir: string, policy: OnnxPolicy, sample: () => Obs | nul
  */
 export async function netBot(dir: string, rows: Record<string, CardRow>, level: BotLevel, leave: () => boolean): Promise<NetBot | LookAhead | null> {
     const policy = await loadPolicy(dir, rows);
-    const { temperature, floor } = NET_LEVELS[level];
+    const { misses } = NET_LEVELS[level];
     if (!policy) return null;
-    const plain = new NetBot(policy, policy.table, temperature, undefined, floor);
+    const plain = new NetBot(policy, policy.table, 0, undefined, 0, misses);
     return level === "hard" ? new LookAhead(plain, policy, policy.table, undefined, leave) : plain;
 }
 

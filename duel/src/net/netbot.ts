@@ -3,8 +3,9 @@ import { heuristicAnswer } from '../bot';
 import type { DuelSession, Team } from '../session';
 import type { FeatureTable } from './data';
 import { applyChoice, netAnswers, newMemory, observe, type Pending, type PlayerMemory } from './obs';
+import { overlook } from './overlook';
 import { sample, type Policy } from './policy';
-import { rng } from './data';
+import { cardRows, rng } from './data';
 
 /*
  * A trained snapshot as a duel opponent: answers one engine question at a time (a multi-card pick is
@@ -20,9 +21,13 @@ export class NetBot {
     private memory = new WeakMap<DuelSession, [PlayerMemory, PlayerMemory]>();
     private keyed = new Map<string, [PlayerMemory, PlayerMemory]>();
     private readonly rand: () => number;
+    /** Which cards it overlooks when (overlook.ts). */
+    private readonly salt: number;
 
-    constructor(private readonly policy: Policy, private readonly table: FeatureTable, private readonly temperature = 0, seed?: number, private readonly floor = 0) {
+    constructor(private readonly policy: Policy, private readonly table: FeatureTable, private readonly temperature = 0, seed?: number, private readonly floor = 0,
+        /** How likely it overlooks a Spell or Trap in a turn. */ private readonly misses = 0) {
         this.rand = rng(seed);
+        this.salt = Math.floor(this.rand() * 2 ** 31);
     }
 
     /** What each player did this turn in this duel (by the duel, or by `key`). */
@@ -47,7 +52,8 @@ export class NetBot {
             let index = 0;
             if (built.options.length > 1) {
                 const [ev] = await this.policy.evaluate([built.obs]);
-                index = sample(ev!.logits, this.rand, this.temperature, this.floor).index;
+                const seen = overlook(ev!.logits, built.options, this.misses, this.salt + team, (duel as unknown as { turn: number }).turn, (code) => cardRows()[String(code)]?.type ?? 0);
+                index = sample(seen, this.rand, this.temperature, this.floor).index;
             }
             const r = applyChoice(m, built, index, pending, mem[team]);
             if ('answer' in r) return r.answer;
