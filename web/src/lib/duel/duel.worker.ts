@@ -166,6 +166,7 @@ async function prepare(bot: LookAhead, dir: string) {
         if (net !== bot || !(await speedUp(dir, bot.policy as OnnxPolicy, () => bot.sample))) return;
         await fetchScripts(guessCards().map((c) => `c${c}.lua`));
         bot.ready = true;
+        console.info("The trained bot looks ahead from here.");
     } catch (e) {
         console.warn("The look-ahead's cards didn't load; the trained bot plays without it.", e);
     }
