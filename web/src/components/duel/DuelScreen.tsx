@@ -14,6 +14,7 @@ import RpsShowdown from "./RpsShowdown";
 
 import { DesktopBoard, PhoneBoard } from "./Boards";
 import { NameDeclare } from "./NameDeclare";
+import FieldScene, { fieldCode, useFieldMusic } from "./FieldScene";
 import { cardImage, type CardMarks, type Pose } from "./parts";
 import { DUEL_ASKS, DUEL_MATS, setDuelPrefs, useDuelPrefs } from "./duel-prefs";
 import { asset } from "@/lib/utils";
@@ -141,6 +142,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
     const [holdOpening] = useState(() => typeof window !== "undefined" && !!duelId && !sessionStorage.getItem(rpsSeenKey(duelId)));
     const duel = useDuel(duelId, onEvent, local, holdOpening);
     const { state, view, prompt, effects } = duel;
+    useFieldMusic(view);
     const cards = useCards([...codesOf(view, prompt), ...shown]);
     // Tokens aren't in the card catalog: their names come with them, and are kept once seen (a
     // destroyed token leaves the field for good, but the log still names it).
@@ -858,6 +860,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
         <div
             className={`df-arena ${duel.answered ? "is-sent" : ""}`}
             data-mat={prefs.mat}
+            data-scene={fieldCode(view.me.field) || fieldCode(view.opp.field) ? "on" : undefined}
             style={MAT_ART}
             // A tap anywhere else puts a picked-up card back down.
             onClick={(e) => {
@@ -869,6 +872,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
                 }
             }}
         >
+            <FieldScene mine={fieldCode(view.me.field)} theirs={fieldCode(view.opp.field)} />
             <span className="df-experimental" title="Dueling in the app is still being built">Experimental</span>
             <LayoutGroup>
                 {isPhone ? <PhoneBoard {...props} /> : <DesktopBoard {...props} detail={detailPanel} log={logPanel} />}

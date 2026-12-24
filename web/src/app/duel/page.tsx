@@ -16,6 +16,7 @@ import { gameConfirm } from "@/components/ui/GameDialog";
 import { latestDeck, markDeckUsed } from "@/lib/deck-choice";
 import { ruleLines } from "@/lib/guide/lines";
 import { guide } from "@/lib/guide/store";
+import { cueRival } from "@/lib/music";
 import Loader from "@/components/ui/Loader";
 import Dropdown from "@/components/ui/Dropdown";
 import "@/components/duel/duel-field.css";
@@ -73,6 +74,13 @@ function DuelPageContent() {
     useEffect(() => {
         if (duel?.seriesId && activeSeriesId !== duel.seriesId) void loadSeries(duel.seriesId);
     }, [duel, activeSeriesId, loadSeries]);
+
+    // The music is the duelist's you face, from the moment they're known.
+    const loaded = !!duel && duel.id === id, against = duel?.players.find((p) => p.bot)?.duelist;
+    useEffect(() => {
+        if (loaded) cueRival(against);
+    }, [loaded, against]);
+    useEffect(() => () => cueRival(null), []);
 
     // Yugi on the rules: when this set changed them, or on the very first duel of the series.
     const active = duel?.status === "active";

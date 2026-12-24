@@ -5,10 +5,11 @@
 //
 //   npm run test-server -w @ygo/api
 //   NEXT_PUBLIC_API_URL=http://localhost:4100 npm run dev -w web
-//   node web/scripts/drivers/music.mjs          (PHONE=1 for a phone; ONLY=menu or duel for one half)
+//   node web/scripts/drivers/music.mjs          (PHONE=1 for a phone; ONLY=menu, duel or rivals for one part)
 
+import { readFileSync } from "node:fs";
 import { BASE, launchBrowser, outPath } from "./_lib.mjs";
-import { rivalDuel } from "./_rival.mjs";
+import { API, rivalDuel } from "./_rival.mjs";
 
 const phone = process.env.PHONE === "1", tag = phone ? "phone" : "desktop";
 const viewport = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 };
@@ -173,7 +174,7 @@ async function duel() {
         }
         check((await heard(TURN_DOWN)) > 0, "a monster turned face-down by an effect is heard");
         check((await heard(TURN_UP)) > 0, "a face-down monster attacked is heard turning up");
-        check((await songsOn(page, "bossfight")).length > 0, "the duel plays its own track");
+        check((await songsOn(page, "duel")).length > 0, "the duel plays its own track");
         // The duel's own switch for the music.
         await page.getByRole("button", { name: "Duel menu" }).click();
         await page.getByRole("button", { name: /^Music: on/ }).click();
@@ -185,9 +186,33 @@ async function duel() {
     }
 }
 
+/** Guest duels against duelists of the Bots Arena: each plays a song of their own (as listed in src/lib/music.ts). */
+async function rivals() {
+    const listed = readFileSync(new URL("../../src/lib/music.ts", import.meta.url), "utf8");
+    const small = [91152256, 53153481, 17535588, 89091579, 32452818, 9159938, 53375573, 43500484, 40826495, 15025844, 13039848, 85639257, 80770678, 28279543].flatMap((id) => [id, id, id]).slice(0, 40);
+    await Promise.all(["joey", "yami_bakura", "ishizu"].map(async (id) => {
+        const songs = listed.match(new RegExp(`\\b${id}: \\[([^\\]]+)\\]`))[1].match(/[\w-]+\/[\w-]+/g);
+        const context = await browser.newContext({ viewport, ...mobile });
+        const page = await context.newPage();
+        page.on("pageerror", (e) => errors.push(e.message));
+        await page.addInitScript(LISTEN);
+        const res = await context.request.post(`${API}/api/duels/practice`, { headers: { Origin: BASE }, data: { deck: { main: small, extra: [] }, setName: "Metal Raiders", against: "bot", duelist: { id } } });
+        const body = await res.json();
+        if (!res.ok()) return check(false, `a duel with ${id}: ${res.status()} ${JSON.stringify(body)}`);
+        await page.addInitScript(([duel, token]) => localStorage.setItem("guestDuelTokens", JSON.stringify({ [duel]: { token, at: Date.now() } })), [body.duel.id, body.token]);
+        await page.goto(`${BASE}/duel/?id=${body.duel.id}`, { waitUntil: "domcontentloaded" });
+        await page.waitForTimeout(3000);
+        await (phone ? page.touchscreen.tap(5, 300) : page.mouse.click(5, 300));
+        await page.waitForTimeout(5000);
+        const heard = await page.evaluate(() => window.__songs.map((s) => s.split("/sounds/")[1].replace(".mp3", "")));
+        check(heard.length > 0 && heard.every((s) => songs.includes(s)), `${id} brings their own (${heard.join(", ") || "nothing heard"})`);
+        await context.close();
+    }));
+}
+
 try {
-    const only = process.env.ONLY; // "menu" or "duel": just that half
-    for (const r of await Promise.allSettled([only !== "duel" && menu(), only !== "menu" && duel()])) if (r.status === "rejected") check(false, r.reason?.message ?? String(r.reason));
+    const only = process.env.ONLY; // "menu", "duel" or "rivals": just that part
+    for (const r of await Promise.allSettled([(!only || only === "menu") && menu(), (!only || only === "duel") && duel(), (!only || only === "rivals") && rivals()])) if (r.status === "rejected") check(false, r.reason?.message ?? String(r.reason));
     check(errors.length === 0, `no page errors ${errors.join(" | ")}`);
 } finally {
     await browser.close();
