@@ -20,7 +20,7 @@ const cardsOf = (set: typeof LOB) =>
 jest.mock("@/lib/api", () => ({
     fetchRawSets: jest.fn(async () => [LOB, MRD]),
     fetchCardsInSet: jest.fn(async (name: string) => cardsOf(name === MRD.set_name ? MRD : LOB)),
-    fetchCardsByIds: jest.fn(async () => []),
+    fetchCardsByIds: jest.fn(async (ids: number[]) => cardsOf(LOB).filter((c) => ids.includes(c.id))),
     fetchSetDateMap: jest.fn(async () => new Map()),
     fetchTournamentSets: jest.fn(async () => []),
 }));
@@ -56,5 +56,28 @@ describe("LocalRepo (guest play)", () => {
         expect((await repo.openPacks(id, { quantity: 2 })).packs).toHaveLength(2);
         expect((await repo.openPacks(id, { quantity: 1 })).packs).toHaveLength(1);
         await expect(repo.openPacks(id, { setIndex: 1 })).rejects.toThrow(/isn't open/);
+    });
+
+    it("keeps opened reward packs through a reload until they're collected, and collects them once", async () => {
+        const before = new LocalRepo();
+        const id = await before.createSeries({ name: "Guest", startSetIndex: 0, packsPerSet: 12 });
+        const loss = await before.reportMatch(id, false);
+        const opened = (await before.claimReward(id, loss.status === "applied" ? loss.reward.id : ""))!;
+        await before.flip(id, opened.id, [0, 1]);
+
+        // A new repo is a reloaded page: nothing is left in memory.
+        const after = new LocalRepo();
+        const back = (await after.activeOpening(id, "reward"))!;
+        const cards = (o: typeof opened) => o.packs.map((p) => p.map((c) => [c.id, c.pulled_set_code, c.pulled_rarity]));
+        expect(cards(back)).toEqual(cards(opened));
+        expect(back).toMatchObject({ id: opened.id, source: "pity", flipped: [0, 1] });
+        expect(await after.activeOpening(id, "set")).toBeNull();
+
+        await after.saveOpening(id, back.id);
+        // The first tab still has them open: they don't count twice.
+        await before.saveOpening(id, opened.id);
+        const { me } = await after.loadSeries(id);
+        expect(Object.values(me.collection).reduce((a, b) => a + b, 0)).toBe(27);
+        expect(await after.activeOpening(id, "reward")).toBeNull();
     });
 });
