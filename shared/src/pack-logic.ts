@@ -52,6 +52,8 @@ enum PackType {
     Duelist,     // Duelist Packs: 5 cards (3 commons, 1 rare, 1 foil slot)
     Reprint,     // Dark Beginning/Revelation: 12 cards; Retro Pack: 9 cards
     PremiumGold, // 5 cards (2 Gold Secrets, 3 Gold Rares with card range rules)
+    GoldSeries,  // 9 cards (8 commons, 1 Gold Rare)
+    AllFoil,     // Hidden Arsenal and the like, with no Commons: 5 cards (usually 4 Supers, 1 Secret)
     Other        // Fallback for unknown pack types
 }
 
@@ -165,7 +167,7 @@ function shuffled<T>(items: readonly T[]): T[] {
 }
 
 function generatePackOfType(setCards: Card[], setInfo: CardSet): PulledCard[] {
-    const packType = determinePackType(setInfo);
+    const packType = determinePackType(setCards, setInfo);
 
     if (packType === PackType.Core) {
         return generateCorePack(setCards, setInfo);
@@ -177,6 +179,10 @@ function generatePackOfType(setCards: Card[], setInfo: CardSet): PulledCard[] {
         return generateReprintPack(setCards, setInfo);
     } else if (packType === PackType.PremiumGold) {
         return generatePremiumGoldPack(setCards, setInfo);
+    } else if (packType === PackType.GoldSeries) {
+        return generateGoldSeriesPack(setCards, setInfo);
+    } else if (packType === PackType.AllFoil) {
+        return generateAllFoilPack(setCards, setInfo);
     } else {
         // Fallback to simple logic for unknown types
         return generateSimplePack(setCards, setInfo);
@@ -185,7 +191,7 @@ function generatePackOfType(setCards: Card[], setInfo: CardSet): PulledCard[] {
 
 // --- Pack Type Determination ---
 
-function determinePackType(set: CardSet): PackType {
+function determinePackType(setCards: Card[], set: CardSet): PackType {
     const name = set.set_name.toLowerCase();
     // const code = set.set_code.toUpperCase(); // Unused
 
@@ -201,6 +207,13 @@ function determinePackType(set: CardSet): PackType {
     if (name.includes('premium gold')) {
         return PackType.PremiumGold;
     }
+    if (name.includes('gold series')) {
+        return PackType.GoldSeries;
+    }
+    // A set that prints no Commons can't fill a core pack: its packs are all foil.
+    if (setCards.length > 0 && !setCards.some(c => isRarity(c, 'Common', set.set_code) || isRarity(c, 'Short Print', set.set_code))) {
+        return PackType.AllFoil;
+    }
 
     // Default to Core for main sets
     return PackType.Core;
@@ -213,7 +226,8 @@ function generateCorePack(setCards: Card[], setInfo: CardSet): PulledCard[] {
     const era = determineCoreEra(setInfo);
     const config = getCoreEraConfig(era);
 
-    return generatePackFromConfig(setCards, setInfo, config);
+    // From Breakers of Shadow the ninth card is always a foil: a Super when the roll gives nothing rarer.
+    return generatePackFromConfig(setCards, setInfo, config, config.foilIsGuaranteed ? 'Super Rare' : 'Common');
 }
 
 function determineCoreEra(set: CardSet): Era {
@@ -223,12 +237,12 @@ function determineCoreEra(set: CardSet): Era {
     const isBefore = (d: string) => date < d;
     // const isAfterOrEq = (d: string) => date >= d; // Unused
 
-    // Dates of boundary sets (approximate TCG release dates)
+    // Release dates of the boundary sets, as the card data has them (a later date leaves the set itself in the era before)
     const SOD_DATE = '2004-10-01';
     const STON_DATE = '2007-02-28';
     const TAEV_DATE = '2007-08-15';
-    const TSHD_DATE = '2010-05-11';
-    const BOSH_DATE = '2016-01-15';
+    const TSHD_DATE = '2010-05-07';
+    const BOSH_DATE = '2016-01-14';
     const RIRA_DATE = '2019-07-26';
     const ETCO_DATE = '2020-06-05'; // NA Date
 
@@ -646,6 +660,47 @@ function generatePremiumGoldPack(setCards: Card[], setInfo: CardSet): PulledCard
     return pack;
 }
 
+
+// --- Gold Series Logic ---
+// See: pack_opening_rules.md "Gold Series" section
+
+function generateGoldSeriesPack(setCards: Card[], setInfo: CardSet): PulledCard[] {
+    const setPrefix = setInfo.set_code;
+    const at = (rarity: string) => setCards.filter(c => isRarity(c, rarity, setPrefix));
+    const commons = at('Common'), golds = at('Gold Rare'), ghosts = at('Ghost/Gold Rare');
+    const pack: PulledCard[] = [];
+    for (let i = 0; i < 8 && commons.length > 0; i++) pack.push(toPulledCard(pickCommon(commons), 'Common', setPrefix));
+    // Haunted Mine's three gold cards were two Gold Rares and a Ghost/Gold Rare: a third of them.
+    if (ghosts.length > 0 && (golds.length === 0 || activeRng() < 1 / 3)) pack.push(toPulledCard(pickRandom(ghosts), 'Ghost/Gold Rare', setPrefix));
+    else if (golds.length > 0) pack.push(toPulledCard(pickRandom(golds), 'Gold Rare', setPrefix));
+    return pack;
+}
+
+// --- All-Foil Logic ---
+// See: pack_opening_rules.md "All-Foil Packs" section
+
+/** Sets without Commons whose five cards aren't four of their lower rarity and one of their higher. */
+const ALL_FOIL_SPLITS: Record<string, readonly (readonly [rarity: string, count: number])[]> = {
+    // Tins, sold whole: five cards in the tin's own proportions (8 Supers to 6 Secrets; 7 Supers, 4 Ultras, 3 Ultimates).
+    'Premium Collection Tin': [['Super Rare', 3], ['Secret Rare', 2]],
+    'Zexal Collection Tin': [['Super Rare', 3], ['Ultra Rare', 1], ['Ultimate Rare', 1]],
+};
+const ALL_FOIL_CARDS = 5;
+/** Rarest last. */
+const ALL_FOIL_ORDER = ['Rare', 'Super Rare', 'Ultra Rare', 'Ultimate Rare', 'Secret Rare', 'Prismatic Secret Rare'];
+
+function generateAllFoilPack(setCards: Card[], setInfo: CardSet): PulledCard[] {
+    const setPrefix = setInfo.set_code;
+    const printed = [...new Set(setCards.flatMap(c => (c.card_sets ?? []).filter(s => s.set_name === setInfo.set_name).map(s => s.set_rarity)))]
+        // (A rarity not listed counts as the rarest.)
+        .sort((a, b) => (ALL_FOIL_ORDER.indexOf(a) + 1 || 99) - (ALL_FOIL_ORDER.indexOf(b) + 1 || 99));
+    if (printed.length === 0) return [];
+    const split = ALL_FOIL_SPLITS[setInfo.set_name] ?? [[printed[0]!, ALL_FOIL_CARDS - 1], [printed.at(-1)!, 1]] as const;
+    return split.flatMap(([rarity, count]) => {
+        const pool = setCards.filter(c => isRarity(c, rarity, setPrefix));
+        return pool.length > 0 ? Array.from({ length: count }, () => toPulledCard(pickRandom(pool), rarity, setPrefix)) : [];
+    });
+}
 
 // --- Generic Generator ---
 // Builds packs based on configuration, handling guaranteed slots and foil rolls

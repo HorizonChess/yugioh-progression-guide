@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardSet, PulledCard, fetchAllSets, fetchCardsInSet } from "@/lib/api";
-import { RewardEntry, getPrize, wildcardRarityFloor, isRarityAtOrBelow } from "@/lib/rewards";
+import { wildcardGrant } from "@ygo/shared";
+import { RewardEntry, getPrize, wildcardRarityFloor } from "@/lib/rewards";
 import { useProgression } from "@/context/ProgressionContext";
 import { ownedCountsById } from "@/lib/collection";
 import CardGallery, { type GalleryItem } from "@/components/card/CardGallery";
@@ -18,11 +19,6 @@ function printIn(c: Card, set: CardSet | null) {
     const prefix = set.set_code.split("-")[0];
     return c.card_sets?.find((p) => p.set_name === set.set_name) ?? c.card_sets?.find((p) => p.set_code.split("-")[0] === prefix);
 }
-/** Its rarity in this set (short prints count as Common). */
-function rarityIn(c: Card, set: CardSet | null) {
-    const r = printIn(c, set)?.set_rarity || "Common";
-    return r === "Short Print" || r === "Super Short Print" || r === "SP" ? "Common" : r;
-}
 
 interface WildcardModalProps {
     entry: RewardEntry;
@@ -34,8 +30,8 @@ interface WildcardModalProps {
 /**
  * The Wildcard reward claim. Shows the card list of the pack the reward was won
  * from (`sets[wonFromSetIndex]`) under its rarity bands, with only the rarities at
- * or below the wildcard's ceiling shown and pickable (`wildcardRarityFloor` +
- * `isRarityAtOrBelow`). Picking a card opens its close-up
+ * or below the wildcard's ceiling shown and pickable, at the rarity it grants
+ * (`wildcardGrant`, the same rule the server uses). Picking a card opens its close-up
  * to confirm (a wildcard is a one-shot pick: a stray tap shouldn't burn it), then
  * grants it as a PulledCard of its rarity in this set.
  *
@@ -81,7 +77,6 @@ export default function WildcardModal({ entry, onChoose, onClose }: WildcardModa
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [entry.id]);
 
-    const rarityOf = (c: Card) => rarityIn(c, set);
     // The set's cards the wildcard covers.
     const items = useMemo<GalleryItem[]>(() => {
         if (!set) return [];
@@ -91,19 +86,19 @@ export default function WildcardModal({ entry, onChoose, onClose }: WildcardModa
                 const n = owned.get(c.id) ?? 0;
                 const print = printIn(c, set);
                 if (!print) return null;
-                const rarity = rarityIn(c, set);
+                // Only what the wildcard covers: rarer cards aren't shown.
+                const rarity = wildcardGrant(c, set, entry.prizeId)?.rarity;
+                if (!rarity) return null;
                 const card = { card: c, image: c.card_images[0]?.image_url ?? "", tier: tierOf(rarity), rarity, code: print.set_code, owned: n, ownedNote: n ? `You own ×${n}` : "Not owned yet" };
-                return { key: String(c.id), card, count: 0, dim: !isRarityAtOrBelow(rarity, ceiling) };
+                return { key: String(c.id), card, count: 0 };
             })
-            // Only what the wildcard covers, as before: rarer cards aren't shown.
-            .filter((i): i is GalleryItem => i !== null && !i.dim)
+            .filter((i): i is GalleryItem => i !== null)
             .sort((a, b) => a.card.code.localeCompare(b.card.code, undefined, { numeric: true }));
-    }, [cards, set, collection, ceiling]);
+    }, [cards, set, collection, entry.prizeId]);
 
     const confirmChoice = () => {
         if (!pending || !set) return;
-        const card = pending.card.card;
-        onChoose({ ...card, pulled_rarity: rarityOf(card), pulled_set_code: set.set_code });
+        onChoose({ ...pending.card.card, pulled_rarity: pending.card.rarity, pulled_set_code: set.set_code });
     };
 
     return (
