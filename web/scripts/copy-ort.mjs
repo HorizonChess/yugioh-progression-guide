@@ -9,5 +9,6 @@ const require = createRequire(import.meta.url);
 const dist = join(dirname(require.resolve("onnxruntime-web/wasm")), ".");
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "bot", "ort");
 mkdirSync(out, { recursive: true });
-for (const f of ["ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs"]) copyFileSync(join(dist, f), join(out, f));
+// (The jsep pair runs the net on the graphics chip, for the bot's look-ahead; only fetched where there is one.)
+for (const f of ["ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.jsep.wasm", "ort-wasm-simd-threaded.jsep.mjs"]) copyFileSync(join(dist, f), join(out, f));
 console.log("ONNX Runtime copied to public/bot/ort");

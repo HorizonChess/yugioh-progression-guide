@@ -6,8 +6,8 @@ import type { FeatureTable } from './data';
 import { EventLog } from './events';
 import { Forks } from './forks';
 import type { NetBot } from './netbot';
-import { applyChoice, netAnswers, newMemory, observe, type Pending, type PlayerMemory } from './obs';
-import type { Policy } from './policy';
+import { applyChoice, netAnswers, newMemory, observe, type Obs, type Pending, type PlayerMemory } from './obs';
+import type { Evaluated, Policy } from './policy';
 
 /*
  * The trained bot's look-ahead, on the player's device. At its main-phase, battle and chain decisions, its few likeliest
@@ -31,10 +31,10 @@ export interface LookAheadOptions {
     zStop: number;
     /** Milliseconds a decision may take. */
     budget: number;
-    /** Who plays the copies on: the net (about 25 of its answers a copy), or the hand-made bot's plain play (the net only judges where it ends). */
+    /** Who plays the copies on: the nets (about 25 answers a copy), or the hand-made bot's plain play (measured: worse against the hand-made bot). */
     by: 'net' | 'plain';
 }
-export const LOOK_AHEAD: LookAheadOptions = { k: 3, minOdds: 0.03, round: 2, guesses: 8, z: 1, zStop: 2.5, budget: 2500, by: 'net' };
+export const LOOK_AHEAD: LookAheadOptions = { k: 4, minOdds: 0.03, round: 4, guesses: 8, z: 1, zStop: 2.5, budget: 2500, by: 'net' };
 
 const SEARCHED = new Set<number>([M.SELECT_IDLECMD, M.SELECT_BATTLECMD, M.SELECT_CHAIN]);
 /** Decisions a copy plays on at most before it's scored. */
@@ -56,17 +56,25 @@ const turnOf = (d: DuelSession) => (d as unknown as { turn: number }).turn;
 export class LookAhead {
     /** Whether to look ahead at all now (a browser first fetches the scripts of the cards it may guess); if not, the net alone plays. */
     ready = true;
+    /** A position met while it wasn't ready, to try the graphics chip on. */
+    sample: Obs | null = null;
     readonly stats = { asked: 0, searched: 0, changed: 0, guesses: 0, ms: 0, late: 0 };
     private readonly forks = new Forks();
     private readonly rand: () => number;
 
-    /** `leave`: asked now and then while it thinks; true makes it answer at once with what it has (the player left the game). */
-    constructor(private readonly plain: NetBot, private readonly policy: Policy, private readonly table: FeatureTable, readonly opts: LookAheadOptions = LOOK_AHEAD, private readonly leave: () => boolean = () => false, seed?: number) {
+    /**
+     * `mover`: a smaller, faster net that plays the copies on, if there is one; `policy` chooses the moves tried and judges where the copies end.
+     * `leave`: asked now and then while it thinks; true makes it answer at once with what it has (the player left the game).
+     */
+    constructor(private readonly plain: NetBot, readonly policy: Policy, private readonly table: FeatureTable, readonly opts: LookAheadOptions = LOOK_AHEAD, private readonly leave: () => boolean = () => false, seed?: number, private readonly mover: Policy = policy) {
         this.rand = rng(seed ?? Math.floor(Math.random() * 2 ** 31));
     }
 
     async answer(m: OcgMessage, duel: DuelSession, team: Team, key?: string): Promise<OcgResponse> {
-        if (!this.ready || !SEARCHED.has(m.type)) return this.plain.answer(m, duel, team, key);
+        if (!this.ready || !SEARCHED.has(m.type)) {
+            if (!this.ready && SEARCHED.has(m.type)) this.sample ??= observe(duel, team, m, null, this.plain.memoryOf(duel, key)[team], this.table).obs;
+            return this.plain.answer(m, duel, team, key);
+        }
         const mem = this.plain.memoryOf(duel, key)[team];
         const root = observe(duel, team, m, null, mem, this.table);
         if (root.options.length <= 1) return this.plain.answer(m, duel, team, key);
@@ -87,7 +95,12 @@ export class LookAhead {
                 return { mean, se: Math.sqrt((d.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, n - 1) + 0.02) / n) };
             };
             for (let done = 0; done < guesses && rivals.length; done += round) {
-                const t0 = performance.now(), scores = await this.tryMoves(duel, team, m, root, mem, [own, ...rivals], round, end);
+                const t0 = performance.now(), scores = await this.tryMoves(duel, team, m, root, mem, [own, ...rivals], round, end).catch((e: unknown) => {
+                    // (The graphics chip was taken away, or memory ran out: the net plays on alone.)
+                    console.warn('The bot stops looking ahead.', e);
+                    this.ready = false;
+                    return null;
+                });
                 if (!scores) {
                     this.stats.late++;
                     break;
@@ -163,13 +176,22 @@ export class LookAhead {
                         this.play(c, heuristicAnswer(w.m, c.duel, w.team));
                         continue;
                     }
-                    const built = observe(c.duel, w.team, w.m, c.pending, c.mem[w.team], this.table);
-                    if (built.options.length) asks.push({ c, w, leaf, built });
-                    else c.failed = true;
+                    try {
+                        const built = observe(c.duel, w.team, w.m, c.pending, c.mem[w.team], this.table);
+                        if (built.options.length) asks.push({ c, w, leaf, built });
+                        else c.failed = true;
+                    } catch {
+                        c.failed = true;
+                    }
                 }
                 if (!live) break;
                 if (!asks.length) continue;
-                const evs = await this.policy.evaluate(asks.map((a) => a.built.obs));
+                // (Each net its own questions, together; the answers back in the asks' order.)
+                const evs = new Array<Evaluated>(asks.length);
+                for (const judge of [true, false]) {
+                    const mine = [...asks.keys()].filter((i) => asks[i]!.leaf === judge);
+                    (await (judge ? this.policy : this.mover).evaluate(mine.map((i) => asks[i]!.built.obs))).forEach((e, j) => (evs[mine[j]!] = e));
+                }
                 asks.forEach(({ c, w, leaf, built }, i) => {
                     if (leaf) {
                         c.value = w.team === team ? evs[i]!.value : -evs[i]!.value;

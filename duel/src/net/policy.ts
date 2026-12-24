@@ -44,6 +44,11 @@ export class OnnxPolicy implements Policy {
     private readonly cardDim: number;
     private readonly globDim: number;
     /**
+     * The same net on the graphics chip, for many positions at once (look-ahead): about ten times faster there, slower for one alone.
+     * With its own runtime module, whose tensors it takes. Set once it's ready.
+     */
+    many: { ort: OrtLike; session: SessionLike; from: number } | null = null;
+    /**
      * `tokDim`/`cardDim`/`globDim`: the token, card-feature and state widths the net was built for, when the session's
      * metadata doesn't say (the web build's may not): the current ones by default.
      */
@@ -59,7 +64,7 @@ export class OnnxPolicy implements Policy {
 
     async evaluate(batch: Obs[]): Promise<Evaluated[]> {
         if (!batch.length) return [];
-        const T = this.ort.Tensor;
+        const many = this.many && batch.length >= this.many.from ? this.many : null, session = many ? many.session : this.session, T = (many ? many.ort : this.ort).Tensor;
         // Shapes rounded up to a few sizes (padding is masked out), as in training.
         const up = (x: number, m: number) => Math.ceil(x / m) * m;
         const b = batch.length;
@@ -117,9 +122,9 @@ export class OnnxPolicy implements Policy {
             opt_ptr: new T('int64', optPtr, [b, n]),
             opt_mask: new T('float32', optMask, [b, n]),
             ctx_ptr: new T('int64', ctxPtr, [b]),
-            ...(this.session.inputNames.includes('card_ids') ? { card_ids: new T('int64', cardIds, [cards]) } : {}),
+            ...(session.inputNames.includes('card_ids') ? { card_ids: new T('int64', cardIds, [cards]) } : {}),
         };
-        const out = await this.session.run(feeds);
+        const out = await session.run(feeds);
         const logits = out.logits!.data as Float32Array;
         const value = out.value!.data as Float32Array;
         return batch.map((o, i) => ({ logits: logits.slice(i * n, i * n + o.nOpt), value: value[i]! }));

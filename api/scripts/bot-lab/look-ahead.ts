@@ -2,6 +2,7 @@
 // without it on the same deals, both run as in the browser (ONNX Runtime's WebAssembly, one thread). Each deal is played both
 // ways round. Prints each bot's score, the difference on the same deals, and how long the look-ahead thought.
 //   ENGINE_DATA=... npx tsx scripts/bot-lab/look-ahead.ts --budget 2500 --minutes 10 --workers 6 [--rival plain] [--first 0] [--out file.jsonl]
+// --mover small.onnx: a small net (ygo-selfplay learner/student.py) plays the copies on.
 // --rival plain: the look-ahead against the trained bot without it, instead of both against the hard bot.
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -19,7 +20,7 @@ import { DUEL_RULES, DuelSession, type Team } from '@ygo/duel/session';
 import { findDataDir, loadEngine } from '../../src/duel/engine';
 
 const { values: args } = parseArgs({ options: { net: { type: 'string', default: 'now-00240' }, budget: { type: 'string', default: '2500' }, minutes: { type: 'string', default: '10' }, workers: { type: 'string', default: '6' },
-    first: { type: 'string', default: '0' }, k: { type: 'string' }, by: { type: 'string', default: 'net' }, round: { type: 'string' }, guesses: { type: 'string' }, rival: { type: 'string', default: 'hard' }, out: { type: 'string', default: 'look-ahead.jsonl' }, worker: { type: 'string' } } });
+    first: { type: 'string', default: '0' }, k: { type: 'string' }, by: { type: 'string', default: 'net' }, mover: { type: 'string' }, round: { type: 'string' }, guesses: { type: 'string' }, rival: { type: 'string', default: 'hard' }, out: { type: 'string', default: 'look-ahead.jsonl' }, worker: { type: 'string' } } });
 const out = path.resolve(args.out), until = Date.now() + 60_000 * Number(args.minutes);
 interface Row { deal: number; seat: Team; bot: 'look' | 'plain'; score: number; turns: number; times: number[]; changed: number; searched: number; late: number }
 
@@ -34,12 +35,13 @@ if (args.worker !== undefined) {
     setNetCardRows(JSON.parse(readFileSync(path.join(findDataDir(), 'cards.json'), 'utf-8')));
     useNetData(data);
     const session = await ort.InferenceSession.create(new Uint8Array(readFileSync(path.join(dir, `${args.net}.onnx`))), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+    const small = args.mover ? new OnnxPolicy('small', ort, await ort.InferenceSession.create(new Uint8Array(readFileSync(args.mover)), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }), data.table) : undefined;
     const policy = new OnnxPolicy(args.net, ort, session, data.table), plain = new NetBot(policy, data.table);
     const opts = { ...LOOK_AHEAD, budget: Number(args.budget), by: args.by as 'net' | 'plain', ...(args.k ? { k: Number(args.k) } : {}), ...(args.round ? { round: Number(args.round) } : {}), ...(args.guesses ? { guesses: Number(args.guesses) } : {}) };
     const decks = DUELISTS.flatMap((d) => d.eras.flatMap((e) => [`${d.id}:${e.id}`, ...(e.competitive ? [`${d.id}:${e.id}+`] : [])]).map((key) => duelistDeck(d, key.split(':')[1]!).deck));
 
     const play = async (deal: number, seat: Team, bot: 'look' | 'plain') => {
-        const look = new LookAhead(plain, policy, data.table, opts, undefined, deal * 2 + seat);
+        const look = new LookAhead(plain, policy, data.table, opts, undefined, deal * 2 + seat, small);
         let next: OcgResponse | null = null;
         const duel = new DuelSession(engine, { seed: [String(90_000 + deal), '11400714819323198485', String(deal * 7 + 3), '2685821657736338717'], mode: 'MR3', decks: [decks[(deal * 7 + 3) % decks.length], decks[(deal * 11 + 8) % decks.length]], names: ['a', 'b'], bots: [true, true], botLevel: 'hard', rules: DUEL_RULES } as never,
             { pauseForBot: true, unwatched: true, answerer: (m: OcgMessage, d: DuelSession, t: Team) => { const a = next; next = null; return a ?? botAnswer(m, d, t); } });

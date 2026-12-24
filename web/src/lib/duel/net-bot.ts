@@ -4,6 +4,7 @@ import type { CardRow } from "@ygo/duel/engine";
 import { loadNetData, setNetCardRows, useNetData } from "@ygo/duel/net/data";
 import { LookAhead } from "@ygo/duel/net/look-ahead";
 import { NetBot } from "@ygo/duel/net/netbot";
+import type { Obs } from "@ygo/duel/net/obs";
 import { OnnxPolicy } from "@ygo/duel/net/policy";
 
 /*
@@ -32,6 +33,51 @@ export const NET_LEVELS: Record<BotLevel, { temperature: number; floor: number }
 export const netPlays = (level: string): level is BotLevel => level in NET_LEVELS;
 
 let loading: Promise<OnnxPolicy | null> | null = null;
+let model: ArrayBuffer | null = null;
+
+/** Positions a look-ahead asks about at once (4 moves at 4 guesses), and the most milliseconds they may take: about 25 rounds make a decision. */
+const TOGETHER = 16, TOGETHER_MS = 80;
+let gpu: Promise<boolean> | null = null;
+
+/**
+ * Puts the net on the graphics chip too, for the look-ahead's many positions at once: 0.8 ms each on a desktop's, where the processor takes
+ * 9, with the same answers. False where there's none or it's too slow: the net then plays without looking ahead, as before.
+ */
+export function speedUp(dir: string, policy: OnnxPolicy, sample: () => Obs | null): Promise<boolean> {
+    gpu ??= (async () => {
+        try {
+            const adapter = await (navigator as { gpu?: { requestAdapter(o: object): Promise<{ isFallbackAdapter?: boolean; info?: { isFallbackAdapter?: boolean } } | null> } }).gpu?.requestAdapter({ powerPreference: "high-performance" });
+            const obs = sample();
+            if (!adapter || adapter.isFallbackAdapter || adapter.info?.isFallbackAdapter || !model || !obs) return false;
+            const fast = await import("onnxruntime-web/webgpu");
+            fast.env.wasm.wasmPaths = `${dir}/ort/`;
+            fast.env.wasm.numThreads = 1;
+            const session = await fast.InferenceSession.create(new Uint8Array(model), { executionProviders: ["webgpu"], graphOptimizationLevel: "all" });
+            const trial = new OnnxPolicy(NET_BOT, fast as never, session as never, policy.table), batch = new Array<Obs>(TOGETHER).fill(obs), ms: number[] = [];
+            // (The first rounds prepare the chip's programs.)
+            for (let i = 0; i < 6; i++) {
+                const t0 = performance.now(), [got] = await trial.evaluate(batch);
+                ms.push(performance.now() - t0);
+                if (i) continue;
+                const [right] = await policy.evaluate([obs]);
+                if (!(Math.abs(got!.value - right!.value) < 0.01)) throw new Error(`the graphics chip answers ${got!.value}, not ${right!.value}`);
+            }
+            const typical = ms.slice(3).sort((a, b) => a - b)[1]!;
+            if (typical > TOGETHER_MS) {
+                await session.release();
+                return false;
+            }
+            policy.many = { ort: fast as never, session: session as never, from: 4 };
+            return true;
+        } catch (e) {
+            console.warn("The trained bot plays without looking ahead.", e);
+            return false;
+        } finally {
+            model = null;
+        }
+    })();
+    return gpu;
+}
 
 /**
  * The net bot at `level`, its net loaded once per worker; null if it can't be (then the hand-made bot plays). `dir`: where public/bot is served.
@@ -52,10 +98,11 @@ function loadPolicy(dir: string, rows: Record<string, CardRow>): Promise<OnnxPol
             ort.env.wasm.wasmPaths = `${dir}/ort/`;
             // One thread: more would need the page to be cross-origin isolated, and the engine shares the CPU.
             ort.env.wasm.numThreads = 1;
-            const [model, data] = await Promise.all([fetchBytes(`${dir}/${NET_BOT}.onnx`), fetchBytes(`${dir}/${NET_BOT}.bin`)]);
+            const [bytes, data] = await Promise.all([fetchBytes(`${dir}/${NET_BOT}.onnx`), fetchBytes(`${dir}/${NET_BOT}.bin`)]);
             const net = loadNetData(data);
             useNetData(net);
-            const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+            const session = await ort.InferenceSession.create(new Uint8Array(bytes), { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+            model = bytes;
             return new OnnxPolicy(NET_BOT, ort as never, session as never, net.table);
         } catch (e) {
             console.warn("The trained bot didn't load; the hand-made one plays.", e);

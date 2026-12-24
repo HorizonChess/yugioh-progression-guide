@@ -8,8 +8,9 @@ import { botTuning } from "@ygo/duel/bot";
 import { EventLog } from "@ygo/duel/net/events";
 import { guessCards } from "@ygo/duel/bot-belief";
 import { LookAhead } from "@ygo/duel/net/look-ahead";
+import type { OnnxPolicy } from "@ygo/duel/net/policy";
 import type { NetBot } from "@ygo/duel/net/netbot";
-import { netBot, netPlays } from "./net-bot";
+import { netBot, netPlays, speedUp } from "./net-bot";
 
 /** On the device the bot thinks beside the game's sound and animation: each decision at most this long (ms)... */
 botTuning.budgetMs = 300;
@@ -155,11 +156,14 @@ async function play(step: () => void) {
 
 /**
  * Gets the look-ahead ready: the scripts of the cards it may imagine in the player's hand (about 600 small files, kept by the
- * browser for good), fetched while the game goes on. Until they're here, or if they don't come, the net plays without it.
+ * browser for good), fetched while the game goes on, and the net on the graphics chip, tried on the bot's first question. Until
+ * then, or where either fails, the net plays without it.
  */
-async function prepare(bot: LookAhead) {
+async function prepare(bot: LookAhead, dir: string) {
     bot.ready = false;
     try {
+        while (!bot.sample && net === bot) await new Promise((r) => setTimeout(r, 200));
+        if (net !== bot || !(await speedUp(dir, bot.policy as OnnxPolicy, () => bot.sample))) return;
         await fetchScripts(guessCards().map((c) => `c${c}.lua`));
         bot.ready = true;
     } catch (e) {
@@ -213,7 +217,7 @@ async function handle(m: ToWorker) {
             const e = await loadEngine(m.base, m.device.engine);
             const level = setup.botLevel ?? "normal";
             net = !setup.solo && setup.bots.some(Boolean) && netPlays(level) ? await netBot(m.botDir, engineRows, level, () => inbox > 0) : null;
-            if (net instanceof LookAhead) void prepare(net);
+            if (net instanceof LookAhead) void prepare(net, m.botDir);
             for (const [code, base] of Object.entries(m.device.learned)) e.learnAs(Number(code), base);
             const codes = [...setup.decks.flatMap((d) => [...d.main, ...d.extra]), ...Object.values(m.device.learned)];
             await fetchScripts(codes.map((c) => `c${c}.lua`));
