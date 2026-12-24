@@ -192,7 +192,11 @@ const cardCache = new Map<number, Card>();
 /** Ids per request: well under both our server's limit (400) and YGOPRODeck's URL length limit. */
 const ID_BATCH = 200;
 
-export async function fetchCardsByIds(ids: number[]): Promise<Card[]> {
+/**
+ * The cards with these ids. A batch that can't be fetched is left out, unless `strict`: then it throws,
+ * for callers that would lose cards by taking "couldn't load" for "no such card".
+ */
+export async function fetchCardsByIds(ids: number[], { strict = false } = {}): Promise<Card[]> {
     if (ids.length === 0) return [];
 
     // Deduplicate IDs
@@ -212,6 +216,7 @@ export async function fetchCardsByIds(ids: number[]): Promise<Card[]> {
             fetchedCards.forEach(card => cardCache.set(card.id, card));
         } catch (error) {
             console.error('Error fetching cards by IDs:', error);
+            if (strict) throw error;
         }
     }));
 

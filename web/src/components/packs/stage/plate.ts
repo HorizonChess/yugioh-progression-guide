@@ -21,7 +21,7 @@ export const TIER_LABEL: Record<Tier, string> = { Common: "Common", Rare: "Rare"
 export function tierOf(rarity: string): Tier {
     const r = rarity.toLowerCase();
     if (r.includes("secret") || r.includes("ghost") || r.includes("starlight") || r.includes("platinum")) return "Secret";
-    if (r.includes("ultra") || r.includes("ultimate")) return "Ultra";
+    if (r.includes("ultra") || r.includes("ultimate") || r.includes("gold")) return "Ultra";
     if (r.includes("super")) return "Super";
     if (r === "rare") return "Rare";
     return "Common";

@@ -15,13 +15,14 @@ export interface Grant {
 
 const SHORT_PRINTS = new Set(['Short Print', 'Super Short Print', 'SP']);
 
-/** A wildcard grants a card from the won set, at or below its rarity. */
+/** A wildcard grants a card from the won set, at or below its rarity: the rarest such printing, when it has several. */
 export function wildcardGrant(card: Card, set: CardSet, prizeId: PrizeId): Grant | null {
     const ceiling = wildcardRarityFloor(prizeId);
-    const rarity = (card.card_sets ?? [])
+    const [rarity] = (card.card_sets ?? [])
         .filter((p) => p.set_name === set.set_name)
         .map((p) => (SHORT_PRINTS.has(p.set_rarity) ? 'Common' : p.set_rarity))
-        .find((r) => isRarityAtOrBelow(r, ceiling));
+        .filter((r) => isRarityAtOrBelow(r, ceiling))
+        .sort((a, b) => (isRarityAtOrBelow(a, b) ? 1 : -1));
     return rarity ? { setCode: set.set_code, rarity } : null;
 }
 
@@ -35,8 +36,7 @@ export function starlightGrant(card: Card, anchorDate: string, setDates: Readonl
     return best ? { setCode: best.code, rarity: 'Starlight Rare' } : null;
 }
 
-/** Tournament packs come from the latest tournament set released before the won set. */
+/** Tournament packs come from the latest tournament set released before the won set (for the sets before any, the first one). */
 export function tournamentSetFor(pool: readonly CardSet[], anchorDate: string): CardSet | undefined {
-    const before = pool.filter((s) => s.tcg_date < anchorDate);
-    return (before.length ? before : pool).at(-1);
+    return pool.filter((s) => s.tcg_date < anchorDate).at(-1) ?? pool[0];
 }

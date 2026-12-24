@@ -29,7 +29,7 @@ export async function ensureMatchIndexes(db: Db): Promise<void> {
 export type ReportProblem = 'finished' | 'not-saved' | 'rival-not-saved' | 'conflict' | 'no-rival' | 'pending';
 
 /** The set being played, or why `userId` can't report a match on it yet. */
-async function playableSet(db: Db, series: SeriesDoc, userId: ObjectId, timeline: readonly CardSet[]): Promise<{ setIndex: number; set: CardSet } | ReportProblem> {
+export async function playableSet(db: Db, series: SeriesDoc, userId: ObjectId, timeline: readonly CardSet[]): Promise<{ setIndex: number; set: CardSet } | ReportProblem> {
     const setIndex = resolveSetIndex(timeline, series.currentSetName, series.currentSetIndex);
     const set = timeline[setIndex];
     if (!set) return 'finished';
@@ -130,6 +130,11 @@ export async function reportDuoMatch(
 
 export function findPendingReport(db: Db, seriesId: ObjectId) {
     return matchReports(db).findOne({ seriesId, status: 'pending' });
+}
+
+/** Closes the open report, if any: the match was played on the server, and that result counts. */
+export function dropPendingReport(db: Db, seriesId: ObjectId) {
+    return matchReports(db).findOneAndUpdate({ seriesId, status: 'pending' }, { $set: { status: 'rejected', resolvedAt: new Date() } });
 }
 
 export function publicReport(report: MatchReportDoc) {

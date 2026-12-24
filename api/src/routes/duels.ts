@@ -52,6 +52,9 @@ const PROBLEMS: Record<DuelProblem, [number, string]> = {
     'not-now': [409, 'That can\'t be done right now'],
     'bad-side': [409, 'That isn\'t your registered deck with cards swapped: each part must keep its size'],
     'too-many': [409, 'Too many practice duels are open or were started lately: finish or leave one, or try again later'],
+    'not-saved': [409, "Save this set's packs before dueling your rival"],
+    'rival-not-saved': [409, "Your rival hasn't saved this set's packs yet"],
+    'report-pending': [409, 'A result is waiting for confirmation: answer it before dueling'],
     'too-long': [413, 'This duel has grown too long to keep'],
 };
 /**
@@ -195,6 +198,7 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
 
     app.get('/series/:seriesId/duels/open', { preHandler: [requireAuth, requireSeriesMember] }, async (request) => {
         const userId = request.user!._id, seriesId = request.series!._id;
+        await app.duels.closeStale(seriesId);
         const open = await duelsCollection(app.db)
             .find({ seriesId, status: { $in: ['waiting', 'pregame', 'active'] }, $or: [{ kind: 'rival' }, { challengerId: userId }] })
             .sort({ createdAt: -1 })

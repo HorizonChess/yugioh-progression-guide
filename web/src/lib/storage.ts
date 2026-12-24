@@ -23,6 +23,15 @@ export interface SavedDeck {
     createdAt: number;
 }
 
+/** A reward's packs, opened but not collected yet: kept with the save, so a reload comes back to them. */
+export interface PendingOpening {
+    id: string;
+    source: 'pity' | 'tournament';
+    setName: string;
+    packs: { id: number; setCode: string; rarity: string }[][];
+    flipped: number[];
+}
+
 /** The core data for a single run. */
 export interface SaveSlot {
     id: string;
@@ -47,6 +56,8 @@ export interface SaveSlot {
     bannedCardIds: number[];
     /** Card ids marked in the opener to look at later (cleared once looked at). */
     marks?: number[];
+    /** Reward packs opened but not collected yet, oldest first. */
+    openings?: PendingOpening[];
 
     settings: {
         startSetIndex: number;
@@ -106,6 +117,14 @@ function isRewardEntry(v: unknown): v is RewardEntry {
     );
 }
 
+function toOpening(v: unknown): PendingOpening | null {
+    if (!isRecord(v) || !isString(v.id) || (v.source !== 'pity' && v.source !== 'tournament') || !isString(v.setName)) return null;
+    const packs = list(v.packs).map((pack) =>
+        list(pack).flatMap((c) => (isRecord(c) && isNumber(c.id) && isString(c.setCode) && isString(c.rarity) ? [{ id: canonicalCardId(c.id), setCode: c.setCode, rarity: c.rarity }] : [])),
+    );
+    return packs.some((p) => p.length) ? { id: v.id, source: v.source, setName: v.setName, packs, flipped: numbers(v.flipped) } : null;
+}
+
 function toSavedDeck(v: unknown): SavedDeck | null {
     if (!isRecord(v) || !isString(v.id)) return null;
     return {
@@ -135,6 +154,9 @@ function toSaveSlot(v: unknown): SaveSlot | null {
         rewards: list(v.rewards).filter(isRewardEntry).map(canonicalRewardIds),
         bannedCardIds: distinctCards(v.bannedCardIds),
         marks: distinctCards(v.marks),
+        openings: list(v.openings)
+            .map(toOpening)
+            .filter((o): o is PendingOpening => o !== null),
         settings: {
             startSetIndex: num(settings.startSetIndex, 0),
             packsPerRound: num(settings.packsPerRound, DEFAULT_PACKS_PER_ROUND),
