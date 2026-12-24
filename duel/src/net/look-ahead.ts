@@ -33,8 +33,10 @@ export interface LookAheadOptions {
     budget: number;
     /** Who plays the copies on: the nets (about 25 answers a copy), or the hand-made bot's plain play (measured: worse against the hand-made bot). */
     by: 'net' | 'plain';
+    /** Whole turns played on after this one before a copy is scored: 1, to the start of its own next turn; 0, to the start of the rival's. */
+    turns: number;
 }
-export const LOOK_AHEAD: LookAheadOptions = { k: 4, minOdds: 0.03, round: 4, guesses: 8, z: 1, zStop: 2.5, budget: 2500, by: 'net' };
+export const LOOK_AHEAD: LookAheadOptions = { k: 4, minOdds: 0.03, round: 4, guesses: 8, z: 1, zStop: 2.5, budget: 2500, by: 'net', turns: 1 };
 
 const SEARCHED = new Set<number>([M.SELECT_IDLECMD, M.SELECT_BATTLECMD, M.SELECT_CHAIN]);
 /** Decisions a copy plays on at most before it's scored. */
@@ -58,7 +60,7 @@ export class LookAhead {
     ready = true;
     /** A position met while it wasn't ready, to try the graphics chip on. */
     sample: Obs | null = null;
-    readonly stats = { asked: 0, searched: 0, changed: 0, guesses: 0, ms: 0, late: 0 };
+    readonly stats = { asked: 0, searched: 0, changed: 0, guesses: 0, ms: 0, late: 0, runs: 0 };
     private readonly forks = new Forks();
     private readonly rand: () => number;
 
@@ -153,7 +155,7 @@ export class LookAhead {
                 if ('answer' in r) this.play(c, r.answer);
                 else c.failed = true;
             }
-            const atLeaf = (c: Copy) => c.decisions >= HORIZON || turnOf(c.duel) > startTurn + 1;
+            const atLeaf = (c: Copy) => c.decisions >= HORIZON || turnOf(c.duel) > startTurn + this.opts.turns;
             for (let n = 0; n < HORIZON * 2; n++) {
                 const asks: { c: Copy; w: Waiting; leaf: boolean; built: ReturnType<typeof observe> }[] = [];
                 let live = 0;
@@ -190,6 +192,7 @@ export class LookAhead {
                 if (!asks.length) continue;
                 // (Each net its own questions, together; the answers back in the asks' order.)
                 const evs = new Array<Evaluated>(asks.length);
+                this.stats.runs++;
                 for (const judge of [true, false]) {
                     const mine = [...asks.keys()].filter((i) => asks[i]!.leaf === judge);
                     (await (judge ? this.policy : this.mover).evaluate(mine.map((i) => asks[i]!.built.obs))).forEach((e, j) => (evs[mine[j]!] = e));
