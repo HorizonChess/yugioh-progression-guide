@@ -24,10 +24,10 @@ export const OUT_DIR = join(HERE, "out");
 /**
  * Launch Chromium. Set PW_CHANNEL=chrome (or msedge) to use an installed browser
  * instead of Playwright's own download (`npx playwright install chromium`), and
- * GPU=1 for its graphics chip (WebGPU; with PW_CHANNEL=chrome).
+ * GPU=1 for its graphics chip (WebGPU; with PW_CHANNEL=chrome), GPU=0 for none (WebGPU in software only).
  */
 export async function launchBrowser() {
-    const browser = await chromium.launch({ ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}), ...(process.env.GPU === "1" ? { args: ["--enable-unsafe-webgpu", "--enable-gpu", "--use-angle=d3d11"] } : {}) });
+    const browser = await chromium.launch({ ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}), ...(process.env.GPU === "1" ? { args: ["--enable-unsafe-webgpu", "--enable-gpu", "--use-angle=d3d11"] } : process.env.GPU === "0" ? { args: ["--use-webgpu-adapter=swiftshader"] } : {}) });
     // RECORDER=1: what the duel recorder (on in development) catches is printed as it happens, in any driver.
     if (process.env.RECORDER === "1") {
         const newPage = browser.newPage.bind(browser);
