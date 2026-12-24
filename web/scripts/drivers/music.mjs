@@ -18,13 +18,12 @@ const check = (ok, label) => {
     if (!ok) failures++;
 };
 
-/** Listens in on the page: the level of everything sent to the speakers, and each filter sweep made. */
+/** Listens in on the page: the level of everything sent to the speakers, and each recording started (told by its length). */
 const LISTEN = () => {
     window.__taps = [];
-    window.__sweeps = [];
-    window.__waves = {};
-    const start = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function (t) { const k = `${this.type} ${this.frequency.__from?.toFixed(1)}`; window.__waves[k] = (window.__waves[k] ?? 0) + 1; return start.call(this, t); };
+    window.__clips = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a) { window.__clips.push(this.buffer.duration); return start.apply(this, a); };
     const connect = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (to, ...rest) {
         if (to instanceof AudioDestinationNode) {
@@ -35,16 +34,15 @@ const LISTEN = () => {
         }
         return connect.call(this, to, ...rest);
     };
-    const set = AudioParam.prototype.setValueAtTime, ramp = AudioParam.prototype.exponentialRampToValueAtTime;
-    AudioParam.prototype.setValueAtTime = function (v, t) { this.__from = v; return set.call(this, v, t); };
-    AudioParam.prototype.exponentialRampToValueAtTime = function (v, t) { window.__sweeps.push(`${this.__from}>${v}`); return ramp.call(this, v, t); };
     window.__level = () => Math.max(0, ...window.__taps.filter((t) => t.context.state === "running").map((t) => {
         const d = new Float32Array(t.fftSize);
         t.getFloatTimeDomainData(d);
         return Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length);
     }));
 };
-const TURN_UP = "800>3200", TURN_DOWN = "2600>600";
+/** Lengths in seconds: the tracks as in src/lib/music.ts (and half a second of lead), the card sounds as built. */
+const MENU = 86.75, ARENA = 123.93, DUEL = 92.55, TURN_UP = 0.24, TURN_DOWN = 0.3;
+const heardOn = (page, length) => page.evaluate((l) => window.__clips.filter((x) => Math.abs(x - l) < (l > 1 ? 0.15 : 0.012)).length, length);
 
 const mobile = phone ? { isMobile: true, hasTouch: true } : {};
 const browser = await launchBrowser();
@@ -63,10 +61,10 @@ async function menu() {
     await (phone ? page.touchscreen.tap(5, 5) : page.mouse.click(5, 5));
     await page.waitForTimeout(6000);
     const calm = await level();
-    check(calm > 0.001 && calm < 0.08, `after it, quiet music plays (level ${calm.toFixed(4)})`);
+    check((await heardOn(page, MENU)) > 0 && calm > 0.001 && calm < 0.12, `after it, the menu's track plays (level ${calm.toFixed(4)})`);
     await page.getByText("OPTIONS", { exact: true }).first().click({ timeout: 8000 });
     const option = (note) => page.locator(".menu-option", { hasText: note });
-    const music = option("Quiet music"), sound = option("every other sound");
+    const music = option("Music in the background"), sound = option("every other sound");
     await music.waitFor({ timeout: 8000 });
     await page.screenshot({ path: outPath(`music-options-${tag}.png`) });
     await music.click();
@@ -80,15 +78,13 @@ async function menu() {
     check((await level()) < 0.0005, "Sound off: the music stops with it");
     check(await music.locator("input").isDisabled(), "and its switch is greyed");
     await sound.click();
-    // The arena's horns (the only sawtooth outside a duel) sound there, and nowhere before it.
-    const horns = () => page.evaluate(() => Object.keys(window.__waves).filter((k) => k.startsWith("sawtooth")).length);
-    check((await horns()) === 0, "the menu's track has no horns");
+    check((await heardOn(page, ARENA)) === 0, "the menu does not play the arena's track");
     await page.goto(`${BASE}/bots-arena/`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(1500);
     await (phone ? page.touchscreen.tap(5, 300) : page.mouse.click(5, 300));
     await page.waitForTimeout(6000);
     const arena = await level();
-    check((await horns()) > 0 && arena > 0.001 && arena < 0.08, `the Bots Arena plays its own (level ${arena.toFixed(4)})`);
+    check((await heardOn(page, ARENA)) > 0 && arena > 0.001 && arena < 0.12, `the Bots Arena plays its own (level ${arena.toFixed(4)})`);
 }
 
 /** A duel: the rival summons a monster and turns it face-down; you attack it, and it holds. */
@@ -103,7 +99,7 @@ async function duel() {
     const page = you.page;
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(LISTEN);
-    const heard = (sweep) => page.evaluate((s) => window.__sweeps.filter((x) => x === s).length, sweep);
+    const heard = (length) => heardOn(page, length);
     const summonOrder = [STEALTH_BIRD, GOLEM_SENTRY, ...WALLS];
     const game = await rival.play(duelId, (p) => {
         if (p.kind !== "actions") return null;
@@ -169,9 +165,7 @@ async function duel() {
         }
         check((await heard(TURN_DOWN)) > 0, "a monster turned face-down by an effect is heard");
         check((await heard(TURN_UP)) > 0, "a face-down monster attacked is heard turning up");
-        // The duel's low pulse: C3, on every half beat.
-        const pulse = await page.evaluate(() => window.__waves["triangle 130.8"] ?? 0);
-        check(pulse > 20, `the duel plays its own track (${pulse} notes of its pulse)`);
+        check((await heard(DUEL)) > 0, "the duel plays its own track");
         // The duel's own switch for the music.
         await page.getByRole("button", { name: "Duel menu" }).click();
         await page.getByRole("button", { name: /^Music: on/ }).click();

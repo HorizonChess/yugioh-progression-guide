@@ -32,7 +32,7 @@ export default function MenuOptions() {
         <div className="menu-options">
             <h2>Options</h2>
             <Toggle label="Sound" note="Pack opening and every other sound" on={sound} onChange={(on) => { setSoundOn(on); setSound(on); }} />
-            <Toggle label="Music" note="Quiet music in the background, its own in the arena and in duels" on={sound && music} disabled={!sound} onChange={(on) => { setMusicOn(on); setMusic(on); }} />
+            <Toggle label="Music" note="Music in the background, its own in the arena and in duels" on={sound && music} disabled={!sound} onChange={(on) => { setMusicOn(on); setMusic(on); }} />
             <Toggle label="Yugi's typewriter" note="Keys clacking as his words type out" on={sound && keys} disabled={!sound} onChange={(on) => { setKeysOn(on); setKeys(on); }} />
             <Toggle label="Yugi, the guide" note="Tips on sets and cards, and words on your pulls and duels" on={isGuideVisible} onChange={setGuideVisible} />
             <div className={`menu-option menu-option--action ${!isGuideVisible ? "menu-option--disabled" : ""}`}>

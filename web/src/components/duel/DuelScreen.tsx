@@ -588,7 +588,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
         question = sheet("Duel menu", <div className="df-sheet__options">
             {option(prefs.sound ? "Sound: on" : "Sound: off", () => setDuelPrefs({ sound: !prefs.sound }), { note: "The duel's sound effects" })}
             {/* (With all sound off in the menu's Options there's no music to switch.) */}
-            {soundOn() && option(music ? "Music: on" : "Music: off", () => setMusicOn(!musicOn()), { note: "Quiet music in the background" })}
+            {soundOn() && option(music ? "Music: on" : "Music: off", () => setMusicOn(!musicOn()), { note: "Music in the background" })}
             {/* When to be asked to respond: each tap steps to the next setting. */}
             {(() => {
                 const at = Math.max(0, DUEL_ASKS.findIndex((a) => a.id === prefs.chain));

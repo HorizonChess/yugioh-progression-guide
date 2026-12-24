@@ -1,35 +1,21 @@
-import { barLength, composeBar, moodFor, TRACKS, type Mood } from "@/lib/music";
+import { existsSync, statSync } from "node:fs";
+import path from "node:path";
+import { LEAD, LOOPS, moodFor, type Mood } from "@/lib/music";
 import { musicPlays, onSoundChange, setMusicOn, setSoundOn } from "@/components/packs/stage/fx";
 
-/** A repeatable stand-in for Math.random. */
-const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const file = (name: string) => path.join(__dirname, "../../public/sounds", name);
 
-describe.each<Mood>(["calm", "arena", "duel"])("the %s music", (mood) => {
-    const bars = Array.from({ length: 64 }, (_, n) => composeBar(mood, n, seeded(n + 1)));
-
-    it("stays in its scale, and starts every note within its bar", () => {
-        for (const tone of bars.flat()) {
-            if (tone.kind !== "drum" && tone.kind !== "tick") expect(TRACKS[mood].scale).toContain(tone.midi % 12);
-            expect(tone.at).toBeGreaterThanOrEqual(0);
-            expect(tone.at).toBeLessThan(barLength(mood));
-        }
-    });
-    it("always has a chord, and rests its melody", () => {
-        bars.forEach((bar, n) => {
-            expect(bar.filter((t) => t.kind === "pad")).toHaveLength(4);
-            expect(bar.some((t) => t.kind === "pluck")).toBe(mood !== "arena" && n % 4 !== 3);
-            expect(bar.some((t) => t.kind === "horn")).toBe(mood === "arena" && n % 2 === 0);
-        });
-    });
-    it("has drums everywhere but in the calm one, and the low pulse only in a duel", () => {
-        expect(bars.flat().some((t) => t.kind === "drum")).toBe(mood !== "calm");
-        expect(bars.flat().some((t) => t.kind === "bass")).toBe(mood === "duel");
-    });
+it.each(Object.keys(LOOPS) as Mood[])("the %s track is there, and as long as its loop needs", (mood) => {
+    // (128 kbit/s: 16,000 bytes a second.)
+    expect(statSync(file(`${mood}.mp3`)).size / 16000).toBeGreaterThanOrEqual(LOOPS[mood] + LEAD * 2);
+});
+it("has a sound for a card turning each way", () => {
+    expect(["turn-up.wav", "turn-down.wav"].map(file).every((f) => existsSync(f))).toBe(true);
 });
 
 it("gives the Bots Arena and a duel tracks of their own", () => {
     expect(["/bots-arena/", "/bots-arena", "/duel/", "/duel"].map(moodFor)).toEqual(["arena", "arena", "duel", "duel"]);
-    expect(["/", "/menu/", "/timeline/", "/deck-builder/"].map(moodFor)).toEqual(["calm", "calm", "calm", "calm"]);
+    expect(["/", "/menu/", "/timeline/", "/deck-builder/"].map(moodFor)).toEqual(["menu", "menu", "menu", "menu"]);
 });
 
 describe("the music's switch", () => {

@@ -1,4 +1,4 @@
-/** Sound and particles for the pack stage. Every sound is synthesised: there are no audio files. */
+/** Sound and particles for the pack stage. Every sound here is synthesised. */
 
 export type Tier = "Common" | "Rare" | "Super" | "Ultra" | "Secret";
 
