@@ -56,6 +56,26 @@ await Promise.all([["phone", { width: 412, height: 800 }], ["short", { width: 36
     await runs.waitFor({ timeout: 6000 });
     await back.click();
     check(await onMenu(), `${tag}, Load Game: a new run steps back to it, then to the menu`);
+    // A screen opens at its full size: slid and faded in, its words never laid out twice.
+    for (const [name, title] of [["OPTIONS", "Options"], ["SIGN IN", "Sign In"], ["LOAD GAME", "Load Game"]]) {
+        const seen = await page.evaluate(async (label) => {
+            const sizes = new Set(), yugi = [];
+            [...document.querySelectorAll(".menu-items button")].find((b) => b.textContent.startsWith(label)).click();
+            for (const t0 = performance.now(); performance.now() - t0 < 700; ) {
+                await new Promise((r) => requestAnimationFrame(r));
+                const form = document.querySelector(".menu-form");
+                if (!form) continue;
+                sizes.add([form, ...form.querySelectorAll("h2, small, label, button")].map((e) => `${e.offsetWidth}x${e.offsetHeight}`).join());
+                yugi.push(document.querySelector(".menu-yugi").getBoundingClientRect().width);
+            }
+            const steps = yugi.slice(1).map((w, i) => Math.abs(w - yugi[i]));
+            return { layouts: sizes.size, ...(sizes.size > 1 ? { sizes: [...sizes] } : {}), moved: Math.round(Math.abs(yugi[0] - yugi.at(-1))), jump: Math.round(Math.max(0, ...steps)), frames: yugi.length };
+        }, name);
+        check(seen.layouts === 1, `${tag}, ${title}: opens laid out once ${JSON.stringify(seen)}`);
+        await back.click();
+        await onMenu();
+        await page.waitForTimeout(400);
+    }
     check(errors.length === 0, `${tag}: no page errors ${errors.join(" | ")}`);
 }));
 await browser.close();
