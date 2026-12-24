@@ -114,7 +114,11 @@ export type DuelEvent =
     | { k: 'attack-negated'; side: Side; attacker?: string }
     /** A player declared a Type, an Attribute, a card or a number (Mind Crush, DNA Surgery, Prohibition). */
     | { k: 'declare'; side: Side; what: 'type' | 'attribute' | 'card' | 'number'; text: string; code?: number }
-    | { k: 'destroyed'; uid: string; code: number }
+    /**
+     * A card on the field broken up for the Graveyard. `how`: it wasn't destroyed, but Tributed, used
+     * as material, or sent there by an effect or a cost.
+     */
+    | { k: 'destroyed'; uid: string; code: number; how?: 'tribute' | 'material' | 'sent' }
     | { k: 'move'; uid: string; code: number; side: Side; from: Zone; to: Zone }
     | { k: 'damage'; side: Side; amount: number }
     | { k: 'recover'; side: Side; amount: number }

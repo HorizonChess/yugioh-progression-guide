@@ -6,7 +6,7 @@ import {
     BOT_NAMES, DUEL_MAX_ANSWERS, DUEL_MAX_ANSWER_BYTES, DuelClientMessageSchema, cardVersionAt, duelistById, duelistDeck, ruleEraFor, resolveSetIndex,
     type BotLevel, type DeviceAnswers, type DuelMatchView, type DuelOnDevice, type DuelModeId, type DuelPregameView, type DuelServerMessage, type DuelState, type MatchDeck, type PregameAction, type RpsHand,
 } from '@ygo/shared';
-import { confirmReport, reportDuoMatch } from '../game/matches';
+import { confirmReport, dropPendingReport, findPendingReport, playableSet, reportDuoMatch } from '../game/matches';
 import { findSeries } from '../game/series';
 import { notificationsCollection } from '../game/notifications';
 import { engineDataId } from '@ygo/duel/engine';
@@ -193,9 +193,13 @@ export type Opponent = 'bot' | 'solo';
 /** Practice against a duelist from the anime: who, and the era of their deck (their first if missing). */
 export interface PracticeDuelist { id: string; era?: string }
 
-export type DuelProblem = 'no-set' | 'no-deck' | 'deck-illegal' | 'unknown-card' | 'busy' | 'finished' | 'no-rival' | 'not-yours' | 'not-waiting' | 'not-now' | 'bad-side' | 'too-many' | 'too-long';
+export type DuelProblem = 'no-set' | 'no-deck' | 'deck-illegal' | 'unknown-card' | 'busy' | 'finished' | 'no-rival' | 'not-yours' | 'not-waiting' | 'not-now' | 'bad-side' | 'too-many' | 'too-long' | 'not-saved' | 'rival-not-saved' | 'report-pending';
 
 export interface DuelHub {
+    /** Takes away the series' challenge to the rival, if it's for a set the series has moved past. */
+    closeStale(seriesId: ObjectId): Promise<void>;
+    /** Whether the two players of a series are in the middle of a match. */
+    inMatch(seriesId: ObjectId): Promise<boolean>;
     /** Starts a practice duel or challenges the rival. */
     create(input: { seriesId: ObjectId; userId: ObjectId; name: string; deck: Deck; deckId: string; against: Opponent | 'rival'; level?: BotLevel; duelist?: PracticeDuelist; games?: MatchGames }): Promise<DuelDoc | DuelProblem>;
     /** A guest's practice duel at a set of the timeline, opened later with the returned token. `from`: the address asking. */
@@ -340,6 +344,33 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         return set ? { series, setIndex, set, timeline } : null;
     };
 
+    /**
+     * Takes away what a series has moved past: a challenge to the rival nobody took up before its set
+     * was over. It can't be recorded any more, and would block a new one.
+     */
+    async function closeStale(seriesId: ObjectId, setName: string | null) {
+        await duels().updateMany(
+            { seriesId, kind: 'rival', status: 'waiting', ...(setName === null ? {} : { setName: { $ne: setName } }) },
+            { $set: { status: 'cancelled', updatedAt: new Date() }, $unset: { openKey: '', challengerDeck: '' } },
+        );
+    }
+
+    /** Why a duel between the two couldn't be recorded now, as `userId` sees it (null: it can). */
+    async function recordProblem(at: NonNullable<Awaited<ReturnType<typeof setOf>>>, userId: ObjectId): Promise<DuelProblem | null> {
+        if (await findPendingReport(app.db, at.series._id)) return 'report-pending';
+        const playable = await playableSet(app.db, at.series, userId, at.timeline);
+        return playable === 'not-saved' || playable === 'rival-not-saved' ? playable : null;
+    }
+
+    /** Closes the practice duels of runs `userId` is no longer in: nobody can open them to do it. */
+    async function closeOrphans(userId: ObjectId) {
+        const mine = { challengerId: userId, kind: 'practice' as const, status: { $in: [...OPEN] } };
+        const inSeries = (await duels().distinct('seriesId', mine)).filter((id): id is ObjectId => !!id);
+        const still = new Set((await Promise.all(inSeries.map((id) => findSeries(app.db, id)))).filter((s) => s?.memberIds.some((m) => m.equals(userId))).map((s) => s!._id.toHexString()));
+        const gone = inSeries.filter((id) => !still.has(id.toHexString()));
+        if (gone.length) await duels().updateMany({ ...mine, seriesId: { $in: gone } }, { $set: { status: 'cancelled', updatedAt: new Date() }, $unset: { openKey: '' } });
+    }
+
     /** Stores the answers played since the last save, then tells both players what happened. */
     async function persistAndBroadcast(duel: DuelDoc) {
         const id = duel._id.toHexString();
@@ -405,6 +436,8 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         }
         const rebuilt = new DuelSession(await loadEngine(), duel.setup!);
         rebuilt.start(answers);
+        // A request to call the duel off still stands.
+        rebuilt.callOffBy = session.callOffBy;
         live.set(id, { session: rebuilt, stored: answers.length, touched: Date.now() });
         session.destroy();
         await duels().updateOne({ _id: duel._id }, { $set: { answers: answers.map(encode), updatedAt: new Date() } });
@@ -422,8 +455,15 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         const knows = (p: DuelPlayer) => [...there].some((t) => duel.players[t]?.userId?.equals(p.userId!));
         const winnerId = won.userId!, loserId = lost.userId!;
         const at = await setOf(duel.seriesId!);
-        if (!at || at.setIndex !== duel.setIndex) return;
-        const report = await reportDuoMatch(app.db, { series: at.series, userId: winnerId, won: true, timeline: at.timeline });
+        if (!at || at.set.set_name !== duel.setName) return app.log.warn({ duel: duel._id }, 'duel result not recorded: the series is at another set');
+        const input = { series: at.series, userId: winnerId, won: true, timeline: at.timeline };
+        let report = await reportDuoMatch(app.db, input);
+        if (report === 'pending') {
+            // A result typed in meanwhile gives way to the one that was played.
+            const typed = await dropPendingReport(app.db, at.series._id);
+            if (typed) app.log.info({ duel: duel._id, report: typed._id }, 'a pending report gave way to a duel result');
+            report = await reportDuoMatch(app.db, input);
+        }
         if (typeof report === 'string') return app.log.warn({ duel: duel._id, problem: report }, 'duel result not recorded');
         const fresh = await findSeries(app.db, duel.seriesId!);
         const confirmed = await confirmReport(app.mongo, app.db, { series: fresh!, userId: loserId, reportId: report._id, timeline: at.timeline });
@@ -786,6 +826,13 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
 
     return {
         unknownCards,
+        async closeStale(seriesId) {
+            const at = await setOf(seriesId);
+            await closeStale(seriesId, at?.set.set_name ?? null);
+        },
+        async inMatch(seriesId) {
+            return !!(await duels().findOne({ seriesId, kind: 'rival', status: { $in: ['pregame', 'active'] } }, { projection: { _id: 1 } }));
+        },
         async onDevice(duel, team) {
             const engine = await loadEngine();
             const codes = duel.setup!.decks.flatMap((d) => [...d.main, ...d.extra]);
@@ -832,6 +879,11 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             if ((await unknownCards([...deck.main, ...deck.extra, ...deck.side])).length) return 'unknown-card';
             const rivalId = at.series.memberIds.find((m) => !m.equals(userId)) ?? null;
             if (against === 'rival' && (at.series.mode !== 'duo' || at.series.status !== 'active' || !rivalId)) return 'no-rival';
+            if (against === 'rival') {
+                await closeStale(seriesId, at.set.set_name);
+                const problem = await recordProblem(at, userId);
+                if (problem) return problem;
+            }
             const engine = await loadEngine();
             const mode = ruleEraFor(at.set.tcg_date).id;
             const now = new Date();
@@ -857,7 +909,11 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 updatedAt: now,
             };
             if (solo) {
-                if ((await duels().countDocuments({ challengerId: userId, kind: 'practice', status: { $in: OPEN } }, { limit: USER_OPEN_PRACTICE })) >= USER_OPEN_PRACTICE) return 'too-many';
+                const full = async () => (await duels().countDocuments({ challengerId: userId, kind: 'practice', status: { $in: OPEN } }, { limit: USER_OPEN_PRACTICE })) >= USER_OPEN_PRACTICE;
+                if (await full()) {
+                    await closeOrphans(userId);
+                    if (await full()) return 'too-many';
+                }
                 Object.assign(doc, await practice(doc._id, me, deck, at.set.tcg_date, mode, against, level, duelist, games));
             } else {
                 doc.challengerDeck = deck;
@@ -923,6 +979,13 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         async accept({ duel, userId, name, deck, deckId }) {
             if (duel.status !== 'waiting') return 'not-waiting';
             if (duel.challengerId?.equals(userId)) return 'not-yours';
+            const at = await setOf(duel.seriesId!);
+            if (at?.set.set_name !== duel.setName) {
+                await closeStale(duel.seriesId!, at?.set.set_name ?? null);
+                return 'not-waiting';
+            }
+            const problem = await recordProblem(at!, userId);
+            if (problem) return problem;
             if ((await unknownCards([...deck.main, ...deck.extra, ...deck.side])).length) return 'unknown-card';
             const challengerDeck = { side: [], ...duel.challengerDeck! };
             const rival: DuelPlayer = { userId, name, deckId, bot: false };

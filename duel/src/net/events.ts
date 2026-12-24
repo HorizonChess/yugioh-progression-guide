@@ -1,4 +1,5 @@
 import type { DuelEvent } from '@ygo/shared';
+import { OcgMessageType as M } from 'ocgcore-wasm';
 import type { DuelSession, Team } from '../session';
 
 /*
@@ -186,6 +187,12 @@ export class EventLog {
     private readonly ownHand: [Map<string, number>, Map<string, number>] = [new Map(), new Map()];
     readonly hands: [HandWatch, HandWatch] = [new HandWatch(), new HandWatch()];
 
+    /**
+     * The attack under way: declared, and not yet stopped or fought out (the session keeps the last one until the phase
+     * ends). Its cards by uid; no target: a direct attack.
+     */
+    battle: { team: Team; attacker: string; target?: string } | null = null;
+
     /** Starts keeping `duel`'s events (call before `start`). */
     static attach(duel: DuelSession): EventLog {
         const existing = registry.get(duel);
@@ -195,6 +202,10 @@ export class EventLog {
         const apply = s.apply.bind(duel), eventsFor = s.eventsFor.bind(duel);
         s.apply = (messages: unknown[]) => {
             const events = apply(messages);
+            for (const m of messages as { type: number }[]) {
+                if (m.type === M.ATTACK) log.battle = (duel as unknown as { attacking: EventLog['battle'] }).attacking;
+                else if (m.type === M.DAMAGE_STEP_END || m.type === M.ATTACK_DISABLED || m.type === M.NEW_PHASE || m.type === M.NEW_TURN || m.type === M.SELECT_BATTLECMD) log.battle = null;
+            }
             if (events.length) for (const t of [0, 1] as const) log.push(t, eventsFor(events, t), s.turn);
             return events;
         };

@@ -1,5 +1,5 @@
 import type { FeatureTable } from './data';
-import { D_GLOB, D_OPT, D_TOK, TOK_HAND, TOK_HAND_AT, TOK_LINK, TOK_OBJ, type Obs } from './obs';
+import { D_GLOB, D_OPT, D_TOK, GLOB_NOW, TOK_HAND, TOK_HAND_AT, TOK_LINK, TOK_NOW, TOK_OBJ, type Obs } from './obs';
 
 /*
  * The trained net, run with ONNX Runtime: onnxruntime-web in the player's browser, onnxruntime-node in
@@ -42,13 +42,17 @@ function inputDim(session: SessionLike, name: string, axis: number): number | un
 export class OnnxPolicy implements Policy {
     private readonly tokDim: number;
     private readonly cardDim: number;
+    private readonly globDim: number;
     /**
-     * `tokDim`/`cardDim`: the token and card-feature widths the net was built for, when the session's
+     * `tokDim`/`cardDim`/`globDim`: the token, card-feature and state widths the net was built for, when the session's
      * metadata doesn't say (the web build's may not): the current ones by default.
      */
-    constructor(readonly name: string, private readonly ort: OrtLike, private readonly session: SessionLike, private readonly table: FeatureTable, widths: { tokDim?: number; cardDim?: number } = {}) {
+    constructor(readonly name: string, private readonly ort: OrtLike, private readonly session: SessionLike, readonly table: FeatureTable, widths: { tokDim?: number; cardDim?: number; globDim?: number } = {}) {
         this.tokDim = inputDim(session, 'tok_dyn', 2) ?? widths.tokDim ?? D_TOK;
-        if (![D_TOK, D_TOK - TOK_HAND, D_TOK - TOK_HAND - TOK_LINK, D_TOK - TOK_HAND - TOK_LINK - TOK_OBJ].includes(this.tokDim)) throw new Error(`${name}: tokens of ${this.tokDim} features, not ${D_TOK}`);
+        const before = D_TOK - TOK_NOW;
+        if (![D_TOK, before, before - TOK_HAND, before - TOK_HAND - TOK_LINK, before - TOK_HAND - TOK_LINK - TOK_OBJ].includes(this.tokDim)) throw new Error(`${name}: tokens of ${this.tokDim} features, not ${D_TOK}`);
+        this.globDim = inputDim(session, 'glob', 1) ?? widths.globDim ?? D_GLOB;
+        if (![D_GLOB, D_GLOB - GLOB_NOW].includes(this.globDim)) throw new Error(`${name}: a state of ${this.globDim} features, not ${D_GLOB}`);
         this.cardDim = inputDim(session, 'card_feats', 1) ?? widths.cardDim ?? table.dim;
         if (this.cardDim > table.dim) throw new Error(`${name}: cards of ${this.cardDim} features, more than the table's ${table.dim}`);
     }
@@ -75,7 +79,8 @@ export class OnnxPolicy implements Policy {
         const dt = this.tokDim;
         const tokDyn = new Float32Array(b * t * dt);
         const tokMask = new Float32Array(b * t);
-        const glob = new Float32Array(b * D_GLOB);
+        const dg = this.globDim;
+        const glob = new Float32Array(b * dg);
         const optFeat = new Float32Array(b * n * D_OPT);
         const optPtr = new BigInt64Array(b * n).fill(-1n);
         const optMask = new Float32Array(b * n);
@@ -83,7 +88,7 @@ export class OnnxPolicy implements Policy {
         batch.forEach((o, i) => {
             for (let k = 0; k < o.nTok; k++) {
                 // A rival's hand card known from its history: hidden, to a net from before it.
-                const row = dt < D_TOK && o.tokDyn[k * D_TOK + TOK_HAND_AT] === 1 ? 0 : o.tokRow[k]!;
+                const row = dt < D_TOK - TOK_NOW && o.tokDyn[k * D_TOK + TOK_HAND_AT] === 1 ? 0 : o.tokRow[k]!;
                 tokCard[i * t + k] = BigInt(local.get(row)!);
                 tokMask[i * t + k] = 1;
             }
@@ -94,7 +99,7 @@ export class OnnxPolicy implements Policy {
                     tokDyn.set(o.tokDyn.subarray(src, src + dt - 1), dst);
                     tokDyn[dst + dt - 1] = o.tokDyn[src + D_TOK - 1]!;
                 }
-            glob.set(o.glob, i * D_GLOB);
+            glob.set(dg === D_GLOB ? o.glob : o.glob.subarray(0, dg), i * dg);
             optFeat.set(o.optFeat, i * n * D_OPT);
             for (let k = 0; k < o.nOpt; k++) {
                 optPtr[i * n + k] = BigInt(o.optPtr[k]!);
@@ -107,7 +112,7 @@ export class OnnxPolicy implements Policy {
             tok_card: new T('int64', tokCard, [b, t]),
             tok_dyn: new T('float32', tokDyn, [b, t, dt]),
             tok_mask: new T('float32', tokMask, [b, t]),
-            glob: new T('float32', glob, [b, D_GLOB]),
+            glob: new T('float32', glob, [b, dg]),
             opt_feat: new T('float32', optFeat, [b, n, D_OPT]),
             opt_ptr: new T('int64', optPtr, [b, n]),
             opt_mask: new T('float32', optMask, [b, n]),
@@ -121,8 +126,12 @@ export class OnnxPolicy implements Policy {
     }
 }
 
-/** Samples an option from logits (softmax at `temperature`; 0 picks the best). Returns it and its log-probability. */
-export function sample(logits: Float32Array, rand: () => number, temperature = 1): { index: number; logp: number } {
+/**
+ * Samples an option from logits (softmax at `temperature`; 0 picks the best). Returns it and its log-probability.
+ * `floor`: only among options whose own odds are at least this share of the best one's: a weaker player that
+ * misjudges between sensible moves, but never makes one the net holds for senseless.
+ */
+export function sample(logits: Float32Array, rand: () => number, temperature = 1, floor = 0): { index: number; logp: number } {
     const n = logits.length;
     let max = -Infinity;
     for (const l of logits) if (l > max) max = l;
@@ -137,15 +146,18 @@ export function sample(logits: Float32Array, rand: () => number, temperature = 1
     }
     let q = p;
     let zq = z;
-    if (temperature !== 1) {
+    if (temperature !== 1 || floor > 0) {
         q = new Float64Array(n);
         zq = 0;
-        for (let i = 0; i < n; i++) zq += q[i] = Math.exp((logits[i]! - max) / temperature);
+        for (let i = 0; i < n; i++) zq += q[i] = p[i]! < floor ? 0 : Math.exp((logits[i]! - max) / temperature);
     }
     let r = rand() * zq;
     for (let i = 0; i < n; i++) {
         r -= q[i]!;
-        if (r <= 0) return { index: i, logp: logp(i) };
+        if (r <= 0 && q[i]! > 0) return { index: i, logp: logp(i) };
     }
-    return { index: n - 1, logp: logp(n - 1) };
+    // (Rounding left a crumb: the last one it could have picked.)
+    let last = n - 1;
+    while (last > 0 && !(q[last]! > 0)) last--;
+    return { index: last, logp: logp(last) };
 }

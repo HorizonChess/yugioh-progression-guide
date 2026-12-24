@@ -56,13 +56,29 @@ export const TOK_HAND = 5;
 export const TOK_OBJ_AT = 2 + TOK_LOCS.length + 15 + EVENT_KINDS.length + 2 - 1;
 export const TOK_LINK_AT = TOK_OBJ_AT + TOK_OBJ;
 export const TOK_HAND_AT = TOK_LINK_AT + TOK_LINK;
-export const D_TOK = TOK_HAND_AT + TOK_HAND + 1;
+/**
+ * What is happening now: the monster attacking, the one attacked, the chain's last link (what a response answers) and
+ * whether its player is oneself, an event's place in the order seen (1: the latest) and whether it is the latest. Until
+ * this block the net saw who had attacked this turn, but not that an attack was under way, nor on what. Just before
+ * "picked", like the blocks before it.
+ */
+export const TOK_NOW = 6;
+export const TOK_NOW_AT = TOK_HAND_AT + TOK_HAND;
+export const D_TOK = TOK_NOW_AT + TOK_NOW + 1;
 /** Question kinds (global one-hot). */
 const KINDS = ['idle', 'battle', 'chain', 'card', 'tribute', 'unselect', 'effectyn', 'yesno', 'option', 'position', 'sum', 'race', 'attrib', 'number', 'declare'] as const;
 type Kind = (typeof KINDS)[number];
 const PHASES = ['DP', 'SP', 'M1', 'BP', 'M2', 'EP'] as const;
 const HINT_KINDS = ['harm', 'help', 'cost', 'attack', 'other'] as const;
-export const D_GLOB = 29 + KINDS.length + PHASES.length + HINT_KINDS.length;
+/**
+ * The same for the state (its last block; nets from before it read the columns before): the attack under way (mine, the
+ * rival's, direct, in the damage step, its ATK over what it meets, the Life Points it stands to cost me and the rival,
+ * whether that ends the duel), the engine's timing for a chance to respond (its TIMING_* bits), the last summon or Set,
+ * whether the last play was mine, and what exactly a pick is for (the engine's HINTMSG codes, or a card's own words).
+ */
+const TIMING_BITS = 26, HINT_FROM = 500, HINT_CODES = 86;
+export const GLOB_NOW = 8 + TIMING_BITS + 6 + HINT_CODES + 1;
+export const D_GLOB = 29 + KINDS.length + PHASES.length + HINT_KINDS.length + GLOB_NOW;
 /** Option kinds. */
 const OPT = ['summon', 'spsummon', 'repos', 'mset', 'sset', 'activate', 'to_bp', 'to_ep', 'attack', 'battle_activate', 'to_m2', 'chain', 'pass', 'pick', 'finish', 'unpick', 'yes', 'no', 'option', 'pos_fu_atk', 'pos_fd_atk', 'pos_fu_def', 'pos_fd_def', 'race', 'attrib', 'number', 'declare'] as const;
 type OptKind = (typeof OPT)[number];
@@ -72,7 +88,7 @@ export const D_OPT = OPT.length + 8 + 4 + VALUES + 3;
 /** Above this many cards, a level sum goes to the heuristic (checking a pick is exponential in it). */
 const SUM_CAP = 10;
 
-export const SPEC = { T_MAX, O_MAX, D_TOK, D_GLOB, D_OPT, KINDS, OPT, TOK_LOCS: TOK_LOCS.map(String), EVENT_KINDS: [...EVENT_KINDS], EVENTS_MAX, TOK_OBJ, TOK_OBJ_AT, TOK_LINK, TOK_LINK_AT, TOK_HAND, TOK_HAND_AT };
+export const SPEC = { T_MAX, O_MAX, D_TOK, D_GLOB, D_OPT, KINDS, OPT, TOK_LOCS: TOK_LOCS.map(String), EVENT_KINDS: [...EVENT_KINDS], EVENTS_MAX, TOK_OBJ, TOK_OBJ_AT, TOK_LINK, TOK_LINK_AT, TOK_HAND, TOK_HAND_AT, TOK_NOW, TOK_NOW_AT, GLOB_NOW };
 
 const HARM_HINTS = new Set([502, 503, 504, 505, 507, 515, 520, 528, 575, 579]);
 const HELP_HINTS = new Set([506, 508, 509, 510, 514, 518, 522, 523, 527]);
@@ -444,6 +460,7 @@ function tokDyn(mine: boolean, loc: (typeof TOK_LOCS)[number], card: DuelCardVie
     for (let k = 0; k < TOK_OBJ; k++) d[o++] = extra.story?.[k] ?? 0;
     o += TOK_LINK; // Links: set once all the tokens are in (see observe).
     for (let k = 0; k < TOK_HAND; k++) d[o++] = extra.hand?.[k] ?? 0;
+    o += TOK_NOW; // What is happening now: set once all the tokens are in (see observe).
     // Last: picked (marked after the token is made, at D_TOK - 1).
     d[o++] = extra.picked ? 1 : 0;
     if (o !== D_TOK) throw new Error(`Token layout is off: ${o} != ${D_TOK}`);
@@ -590,6 +607,36 @@ function hiddenTruth(duel: DuelSession, toks: TokenList, team: Team, table: Feat
     return out;
 }
 
+/**
+ * The attack under way as `team` sees it, and what it would do as things stand: the attacker's ATK over what it meets
+ * (nothing: a direct attack), and the Life Points each player stands to lose. A face-down target's DEF isn't known to
+ * the attacker: the margin is then 0 and nobody loses anything.
+ */
+function nowOf(log: EventLog | undefined, view: DuelView, team: Team, duel: DuelSession) {
+    const b = log?.battle ?? null;
+    const out = { battle: b, damageStep: (duel as unknown as { damageStep: boolean }).damageStep, margin: 0, loseMe: 0, loseOpp: 0 };
+    if (!b) return out;
+    const all = [...view.me.monsters, ...view.opp.monsters];
+    const a = all.find((c) => c?.uid === b.attacker), t = b.target ? all.find((c) => c?.uid === b.target) : null;
+    const atk = stat(a?.atk);
+    // The attacker gone (or its ATK not known): no battle to foresee. So with the target gone.
+    if (atk === undefined || (b.target && !t)) return out;
+    const lose = (who: Team, n: number) => (who === team ? (out.loseMe = n) : (out.loseOpp = n));
+    const defender = (1 - b.team) as Team;
+    if (!t) {
+        out.margin = atk;
+        lose(defender, atk);
+        return out;
+    }
+    // (One's own face-down monster: its printed DEF, which the view gives where it knows the card.)
+    const meets = t.defense ? stat(t.def) ?? (t.code ? stat(cardRows()[String(t.code)]?.def) : undefined) : stat(t.atk);
+    if (meets === undefined) return out;
+    out.margin = atk - meets;
+    if (out.margin < 0) lose(b.team, -out.margin);
+    else if (!t.defense) lose(defender, out.margin);
+    return out;
+}
+
 /** The observation and options of `team`'s question `m` (with a run's picks so far). */
 export function observe(duel: DuelSession, team: Team, m: OcgMessage, pending: Pending | null, mem: PlayerMemory, table: FeatureTable, truth = false): Built {
     const view = duel.view(team);
@@ -661,9 +708,14 @@ export function observe(duel: DuelSession, team: Team, m: OcgMessage, pending: P
         const events = log.recent(team, EVENTS_MAX);
         const room = Math.max(0, T_MAX - toks.rows.length);
         const linked = new Map<string, number[]>();
-        for (const e of events.slice(Math.max(0, events.length - room))) {
+        const shown = events.slice(Math.max(0, events.length - room));
+        for (const [k, e] of shown.entries()) {
             const code = e.code || (e.uid ? uidCode.get(e.uid) ?? 0 : 0);
             const i = toks.add(code, tokDyn(e.mine, 'event', code ? { uid: '', code, faceUp: true, defense: false } : null, { code, event: { kind: e.kind, ago: view.turn - e.turn, amount: e.amount } }));
+            if (i >= 0) {
+                toks.dyn[i]![TOK_NOW_AT + 4] = 1 - (shown.length - 1 - k) / EVENTS_MAX;
+                toks.dyn[i]![TOK_NOW_AT + 5] = k === shown.length - 1 ? 1 : 0;
+            }
             if (i >= 0 && e.obj && objects?.at.has(e.obj)) linked.set(e.obj, [...(linked.get(e.obj) ?? []), i]);
         }
         // Tags for the cards with events, the latest TOK_LINK of them (by their last event), in an order of no meaning.
@@ -671,6 +723,33 @@ export function observe(duel: DuelSession, team: Team, m: OcgMessage, pending: P
         keys.forEach((k, tag) => {
             for (const i of [objects!.at.get(k)!, ...linked.get(k)!]) toks.dyn[i]![TOK_LINK_AT + tag] = 1;
         });
+    }
+
+    // What is happening now: the attack under way and the chain's last link, on their cards.
+    const now = nowOf(log, view, team, duel);
+    const mark = (uid: string | undefined, column: number, on = 1) => {
+        if (!uid || !on) return;
+        for (const [side, t] of [[view.me, team], [view.opp, 1 - team]] as const) {
+            const at = (location: number, seq: number) => {
+                const i = toks.byKey(TokenList.key(t, location, seq));
+                if (i >= 0) toks.dyn[i]![TOK_NOW_AT + column] = 1;
+            };
+            side.monsters.forEach((c, i) => c?.uid === uid && at(L.MZONE, i));
+            side.spells.forEach((c, i) => c?.uid === uid && at(L.SZONE, i));
+            if (side.field?.uid === uid) at(L.SZONE, 5);
+            side.pendulum.forEach((c, i) => c?.uid === uid && at(L.SZONE, 6 + i));
+            side.grave.forEach((c, i) => c.uid === uid && at(L.GRAVE, i));
+            side.hand.forEach((c, i) => c?.uid === uid && t === team && at(L.HAND, i));
+        }
+    };
+    if (now.battle) {
+        mark(now.battle.attacker, 0);
+        mark(now.battle.target, 1);
+    }
+    const link = view.chain[view.chain.length - 1];
+    if (link) {
+        mark(link.uid, 2);
+        mark(link.uid, 3, link.side === 'me' ? 1 : 0);
     }
 
     // Options.
@@ -739,6 +818,32 @@ export function observe(duel: DuelSession, team: Team, m: OcgMessage, pending: P
     const hk = !sel ? -1 : hint === HINT_ATTACK_TARGET || mem.attacker ? 3 : HARM_HINTS.has(hint) ? 0 : HELP_HINTS.has(hint) ? 1 : COST_HINTS.has(hint) || m.type === M.SELECT_TRIBUTE || m.type === M.SELECT_SUM ? 2 : 4;
     if (hk >= 0) g[o + hk] = 1;
     o += HINT_KINDS.length;
+    // What is happening now (GLOB_NOW).
+    if (now.battle) {
+        const b = now.battle, mineAttacks = b.team === team;
+        g[o] = mineAttacks ? 1 : 0;
+        g[o + 1] = mineAttacks ? 0 : 1;
+        g[o + 2] = b.target ? 0 : 1;
+        g[o + 3] = now.damageStep ? 1 : 0;
+        g[o + 4] = Math.max(-1, Math.min(1, now.margin / 4000));
+        g[o + 5] = Math.min(now.loseMe / 4000, 2);
+        g[o + 6] = Math.min(now.loseOpp / 4000, 2);
+        g[o + 7] = now.loseMe >= me.lp ? 1 : now.loseOpp >= opp.lp ? -1 : 0;
+    }
+    o += 8;
+    const timing = m.type === M.SELECT_CHAIN ? Number(m.hint_timing) | Number(m.hint_timing_other) : 0;
+    for (let k = 0; k < TIMING_BITS; k++) g[o + k] = (timing >>> k) & 1;
+    o += TIMING_BITS;
+    const play = (duel as unknown as { lastPlay: { team: Team; k: 'summon' | 'set'; how: 'normal' | 'special' | 'flip' } | null }).lastPlay;
+    if (play) {
+        g[o + (play.k === 'set' ? 3 : play.how === 'normal' ? 0 : play.how === 'special' ? 1 : 2)] = 1;
+        g[o + 4] = play.team === team ? 1 : 0;
+    }
+    g[o + 5] = (duel as unknown as { lastActor: Team | null }).lastActor === team ? 1 : 0;
+    o += 6;
+    if (sel && hint >= HINT_FROM && hint < HINT_FROM + HINT_CODES) g[o + hint - HINT_FROM] = 1;
+    o += HINT_CODES;
+    g[o++] = sel && hint >= 1 << 20 ? 1 : 0;
     if (o !== D_GLOB) throw new Error(`Global layout is off: ${o} != ${D_GLOB}`);
 
     const nTok = toks.rows.length;

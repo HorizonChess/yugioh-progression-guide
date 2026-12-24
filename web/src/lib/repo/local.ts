@@ -16,7 +16,7 @@ import { collectionKey, type Collection } from "@/lib/collection";
 import { generateBoosterPacks } from "@/lib/pack-logic";
 import type { RewardEntry, RivalReward } from "@/lib/rewards";
 import { reconcileSaves } from "@/lib/set-position";
-import { loadPersistedState, persistState, type SaveSlot } from "@/lib/storage";
+import { loadPersistedState, persistState, type PendingOpening, type SaveSlot } from "@/lib/storage";
 import { RepoError, type CreateSeriesInput, type GameRepository, type Opening, type OpenOptions } from "./types";
 
 function addCards(collection: Collection, cards: { id: number; setCode: string; rarity: string }[]): Collection {
@@ -32,6 +32,9 @@ const DUO_ONLY = "Duo series need an account";
 
 const pulled = (cards: PulledCard[]) => cards.map((c) => ({ id: c.id, setCode: c.pulled_set_code, rarity: c.pulled_rarity }));
 
+/** What's kept in the save of a reward's opening (nothing of a set's). */
+const pending = ({ id, source, setName, packs, flipped }: Opening): PendingOpening[] => (source === "set" ? [] : [{ id, source, setName, packs: packs.map(pulled), flipped }]);
+
 async function rollPacks(set: CardSet, count: number): Promise<PulledCard[][]> {
     const cards = await fetchCardsInSet(set.set_name);
     if (!cards.length) throw new RepoError(`Couldn't load the cards of ${set.set_name}`);
@@ -43,7 +46,9 @@ async function rollPacks(set: CardSet, count: number): Promise<PulledCard[][]> {
 export class LocalRepo implements GameRepository {
     readonly kind = "local";
     readonly freePacks = true;
-    /** Guest openings aren't resumable, so they live only in memory. */
+    /**
+     * A set's packs live only in memory (a guest can open them again); a reward's, spent by opening
+     * them, are kept in the save too until they're collected. */
     private openings = new Map<string, { saveId: string; opening: Opening }>();
 
     private async load() {
@@ -161,18 +166,40 @@ export class LocalRepo implements GameRepository {
         return this.keep(id, "set", set, await rollPacks(set, quantity ?? save.settings.packsPerRound));
     }
 
-    async activeOpening() {
-        return null;
+    async activeOpening(id: string, kind: "set" | "reward") {
+        if (kind === "set") return null;
+        const { save } = await this.save(id);
+        const kept = save.openings?.[0];
+        if (!kept) return null;
+        const cards = new Map((await fetchCardsByIds(kept.packs.flat().map((c) => c.id), { strict: true })).map((c) => [c.id, c]));
+        const packs = kept.packs.map((pack) =>
+            pack.flatMap((c) => {
+                const card = cards.get(c.id);
+                return card ? [{ ...card, pulled_set_code: c.setCode, pulled_rarity: c.rarity }] : [];
+            }),
+        );
+        const opening: Opening = { id: kept.id, source: kept.source, setName: kept.setName, packs, flipped: kept.flipped };
+        this.openings.set(opening.id, { saveId: id, opening });
+        return opening;
     }
 
     async flip(id: string, openingId: string, flipped: number[]) {
         const opening = this.opening(id, openingId);
         opening.flipped = [...new Set([...opening.flipped, ...flipped])];
+        if (opening.source === "set") return;
+        await this.update(id, (save) => ({ ...save, openings: (save.openings ?? []).map((o) => (o.id === openingId ? { ...o, flipped: opening.flipped } : o)) }));
     }
 
     async saveOpening(id: string, openingId: string) {
         const opening = this.opening(id, openingId);
-        await this.update(id, (save) => ({ ...save, collection: addCards(save.collection, pulled(opening.packs.flat())) }));
+        await this.update(id, (save) => {
+            if (opening.source === "set") return { ...save, collection: addCards(save.collection, pulled(opening.packs.flat())) };
+            const openings = save.openings ?? [];
+            const kept = openings.find((o) => o.id === openingId);
+            // Collected already, from another tab.
+            if (!kept) return save;
+            return { ...save, collection: addCards(save.collection, kept.packs.flat()), openings: openings.filter((o) => o.id !== openingId) };
+        });
         this.openings.delete(openingId);
     }
 
@@ -185,7 +212,8 @@ export class LocalRepo implements GameRepository {
             const set = timeline.find((s) => s.set_name === old.setName);
             if (!set) throw new RepoError("This set is no longer available");
             fresh = this.keep(id, old.source, set, await rollPacks(set, old.packs.length));
-            return { ...save, rewards: claim(save.rewards, ticket.id, {}) };
+            const openings = (save.openings ?? []).filter((o) => o.id !== openingId);
+            return { ...save, rewards: claim(save.rewards, ticket.id, {}), openings: [...openings, ...pending(fresh)] };
         });
         this.openings.delete(openingId);
         return fresh!;
@@ -296,7 +324,7 @@ export class LocalRepo implements GameRepository {
                     const set = kind === "pity" ? anchor : tournamentSetFor(await fetchTournamentSets(), anchor.tcg_date);
                     if (!set) throw new RepoError("No tournament packs are available");
                     opened = this.keep(id, kind, set, await rollPacks(set, REWARD_PACKS));
-                    return { ...save, rewards: claim(save.rewards, rewardId, {}) };
+                    return { ...save, rewards: claim(save.rewards, rewardId, {}), openings: [...(save.openings ?? []), ...pending(opened)] };
                 }
                 default:
                     throw new RepoError(kind === "spin" ? "Spin the wheel first" : "This reward isn't claimed here");

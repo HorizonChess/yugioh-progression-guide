@@ -192,3 +192,65 @@ describe('generateBoosterPacks (a box)', () => {
         expect(a).toEqual(b);
     });
 });
+
+/** A set of `counts` cards at each rarity. */
+function setOf(set_name: string, set_code: string, tcg_date: string, counts: Record<string, number>): [Card[], CardSet] {
+    let id = 0;
+    const cards = Object.entries(counts).flatMap(([set_rarity, n]) => Array.from({ length: n }, () => {
+        const c = card(++id, set_rarity);
+        return { ...c, card_sets: [{ ...c.card_sets![0]!, set_name, set_code: `${set_code}-EN${id}` }] };
+    }));
+    return [cards, { set_name, set_code, num_of_cards: id, tcg_date }];
+}
+const tally = (pack: { pulled_rarity: string }[]) => pack.reduce<Record<string, number>>((n, c) => ({ ...n, [c.pulled_rarity]: (n[c.pulled_rarity] ?? 0) + 1 }), {});
+
+describe('sets that are not built like a core set', () => {
+    it.each([
+        ['Hidden Arsenal 2', { 'Super Rare': 40, 'Secret Rare': 20 }, { 'Super Rare': 4, 'Secret Rare': 1 }],
+        ["Battles of Legend: Light's Revenge", { 'Ultra Rare': 60, 'Secret Rare': 20 }, { 'Ultra Rare': 4, 'Secret Rare': 1 }],
+        ['World Superstars', { 'Prismatic Secret Rare': 16, 'Super Rare': 34 }, { 'Super Rare': 4, 'Prismatic Secret Rare': 1 }],
+        ['Pendulum Evolution', { 'Ultra Rare': 10, 'Super Rare': 50 }, { 'Super Rare': 4, 'Ultra Rare': 1 }],
+        ['Duelist Saga', { 'Ultra Rare': 100 }, { 'Ultra Rare': 5 }],
+        ['Zexal Collection Tin', { 'Ultra Rare': 9, 'Super Rare': 12, 'Ultimate Rare': 3 }, { 'Super Rare': 3, 'Ultra Rare': 1, 'Ultimate Rare': 1 }],
+    ])('fills every pack of %s, which has no Commons, with foils', (name, printed, expected) => {
+        const [cards, set] = setOf(name, 'XX', '2012-01-01', printed as Record<string, number>);
+        for (const pack of generateBoosterPacks(cards, set, 24, seededRng(3))) {
+            expect(tally(pack)).toEqual(expected);
+            expect(new Set(pack.map((c) => c.id)).size).toBe(5);
+        }
+    });
+
+    it('puts a gold card in every Gold Series pack', () => {
+        const [cards, set] = setOf('Gold Series: Haunted Mine', 'GLD5', '2012-06-07', { Common: 37, 'Gold Rare': 12, 'Ghost/Gold Rare': 6 });
+        const golds = generateBoosterPacks(cards, set, 600, seededRng(4)).map((pack) => {
+            expect(pack).toHaveLength(9);
+            expect(tally(pack).Common).toBe(8);
+            return pack[8]!.pulled_rarity;
+        });
+        const ghosts = golds.filter((r) => r === 'Ghost/Gold Rare').length;
+        expect(ghosts).toBeGreaterThan(150);
+        expect(ghosts).toBeLessThan(250);
+        expect(golds.filter((r) => r === 'Gold Rare')).toHaveLength(600 - ghosts);
+    });
+});
+
+describe('core eras', () => {
+    const PRINTED = { Common: 48, Rare: 20, 'Super Rare': 14, 'Ultra Rare': 10, 'Secret Rare': 8 };
+    it('guarantees a foil in every pack from Breakers of Shadow on, that set included', () => {
+        const [cards, set] = setOf('Breakers of Shadow', 'BOSH', '2016-01-14', PRINTED);
+        const packs = generateBoosterPacks(cards, set, 240, seededRng(6));
+        const foils = tally(packs.map((p) => p[8]!));
+        expect(foils).toEqual({ 'Super Rare': 180, 'Ultra Rare': 40, 'Secret Rare': 20 });
+        // A lone pack too.
+        for (let i = 0; i < 50; i++) expect(['Super Rare', 'Ultra Rare', 'Secret Rare']).toContain(generateBoosterPack(cards, set, seededRng(i))[8]!.pulled_rarity);
+    });
+
+    it('starts the better Secret odds (1:23) with The Shining Darkness itself', () => {
+        const [cards, set] = setOf('The Shining Darkness', 'TSHD', '2010-05-07', PRINTED);
+        // 1:23 is one or two a box; at the 1:31 of the era before, some boxes have none.
+        for (let seed = 0; seed < 40; seed++) {
+            const n = generateBoosterPacks(cards, set, 24, seededRng(seed)).flat().filter((c) => c.pulled_rarity === 'Secret Rare').length;
+            expect(n).toBeGreaterThan(0);
+        }
+    });
+});

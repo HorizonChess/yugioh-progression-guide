@@ -32,8 +32,9 @@ export function filterCollection(collection: Collection, cards: Card[], filters:
             // Set — prefer the PULLED set code, fall back to card's set list
             if (filters.set !== "All") {
                 if (setCode !== UNKNOWN_SET) {
-                    const setInfo = card.card_sets?.find((s) => s.set_code === setCode);
-                    if (setInfo?.set_name !== filters.set) return false;
+                    // A pulled card keeps its set's code ("LOB"), its printings a card's ("LOB-EN001"): the prefix says which set.
+                    const prefix = setCode.split("-")[0];
+                    if (!card.card_sets?.some((s) => s.set_name === filters.set && s.set_code.split("-")[0] === prefix)) return false;
                 } else {
                     const inSet = card.card_sets?.some((s) => s.set_name === filters.set);
                     if (!inSet) return false;

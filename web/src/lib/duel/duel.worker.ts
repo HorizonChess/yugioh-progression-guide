@@ -7,7 +7,7 @@ import { DuelSession, type DuelSetup, type Team } from "@ygo/duel/session";
 import { botTuning } from "@ygo/duel/bot";
 import { EventLog } from "@ygo/duel/net/events";
 import type { NetBot } from "@ygo/duel/net/netbot";
-import { netBot } from "./net-bot";
+import { netBot, netPlays } from "./net-bot";
 
 /** On the device the bot thinks beside the game's sound and animation: each decision at most this long (ms)... */
 botTuning.budgetMs = 300;
@@ -27,7 +27,7 @@ const BREATHER_MS = 16;
 export type ToWorker =
     /**
      * `conn`: which opening of the game this is; what the worker says back carries it. `botDir`: where
-     * the trained hard bot's files are served (net-bot.ts).
+     * the trained bot's files are served (net-bot.ts).
      */
     | { type: "open"; base: string; duelId: string; conn: number; device: DuelOnDevice; botDir: string }
     | { type: "answer"; seq: number; answer: DuelAnswer }
@@ -112,7 +112,7 @@ let team: Team = 0;
 let session: DuelSession | null = null;
 /** How many of the game's answers the page has been sent. */
 let sent = 0;
-/** The trained bot, when it plays this game (the hard level; net-bot.ts), else null: the hand-made bot. */
+/** The trained bot, when it plays this game (net-bot.ts), else null: the hand-made bot. */
 let net: NetBot | null = null;
 
 function build(answers: readonly OcgResponse[]) {
@@ -195,7 +195,8 @@ async function handle(m: ToWorker) {
             team = m.device.team;
             booked = m.device.over;
             const e = await loadEngine(m.base, m.device.engine);
-            net = setup.botLevel === "hard" && !setup.solo && setup.bots.some(Boolean) ? await netBot(m.botDir, engineRows) : null;
+            const level = setup.botLevel ?? "normal";
+            net = !setup.solo && setup.bots.some(Boolean) && netPlays(level) ? await netBot(m.botDir, engineRows, level) : null;
             for (const [code, base] of Object.entries(m.device.learned)) e.learnAs(Number(code), base);
             const codes = [...setup.decks.flatMap((d) => [...d.main, ...d.extra]), ...Object.values(m.device.learned)];
             await fetchScripts(codes.map((c) => `c${c}.lua`));

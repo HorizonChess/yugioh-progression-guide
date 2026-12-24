@@ -21,7 +21,7 @@ export class NetBot {
     private keyed = new Map<string, [PlayerMemory, PlayerMemory]>();
     private readonly rand: () => number;
 
-    constructor(private readonly policy: Policy, private readonly table: FeatureTable, private readonly temperature = 0, seed?: number) {
+    constructor(private readonly policy: Policy, private readonly table: FeatureTable, private readonly temperature = 0, seed?: number, private readonly floor = 0) {
         this.rand = rng(seed);
     }
 
@@ -47,7 +47,7 @@ export class NetBot {
             let index = 0;
             if (built.options.length > 1) {
                 const [ev] = await this.policy.evaluate([built.obs]);
-                index = sample(ev!.logits, this.rand, this.temperature).index;
+                index = sample(ev!.logits, this.rand, this.temperature, this.floor).index;
             }
             const r = applyChoice(m, built, index, pending, mem[team]);
             if ('answer' in r) return r.answer;

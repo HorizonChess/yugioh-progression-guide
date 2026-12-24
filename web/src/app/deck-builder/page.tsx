@@ -177,9 +177,9 @@ export default function DeckBuilder() {
         }
     };
 
-    const handleLoadDeck = async (deck: SavedDeck, announce = true) => {
-        if (!deck) return;
-        setDeckName(deck.name);
+    /** False if its cards couldn't be loaded: the deck being built is then left as it was. */
+    const handleLoadDeck = async (deck: SavedDeck, announce = true): Promise<boolean> => {
+        if (!deck) return false;
 
         // Get all unique IDs from the deck
         const allDeckIds = [...new Set([...deck.mainDeck, ...deck.extraDeck, ...deck.sideDeck])];
@@ -190,18 +190,26 @@ export default function DeckBuilder() {
         // Fetch missing cards and combine with existing
         let cardsToUse = allCards;
         if (missingIds.length > 0) {
-            const fetchedCards = await fetchCardsByIds(missingIds);
+            let fetchedCards: Card[];
+            try {
+                fetchedCards = await fetchCardsByIds(missingIds, { strict: true });
+            } catch {
+                if (announce) void gameAlert(`The cards of "${deck.name}" couldn't be loaded. Check your connection and try again.`, { title: "Deck not loaded" });
+                return false;
+            }
             cardsToUse = mergeCards(allCards, fetchedCards);
             // Added beside the owned cards, never in place of them: the owned fetch may still be landing.
             setDeckOnlyCards((prev) => mergeCards(prev, fetchedCards));
         }
 
         const getCards = (ids: number[]) => ids.map(id => cardsToUse.find(c => c.id === id)).filter(isDefined);
+        setDeckName(deck.name);
         setMainDeck(getCards(deck.mainDeck));
         setExtraDeck(getCards(deck.extraDeck));
         setSideDeck(getCards(deck.sideDeck));
         setShowLoadModal(false);
         if (announce) void gameAlert(`"${deck.name}" is loaded.`, { title: "Deck loaded" });
+        return true;
     };
 
     // Open on the deck as you left it: a reload or another page brings back the draft.
@@ -221,7 +229,11 @@ export default function DeckBuilder() {
             setSideDeck([]);
         }
         void (async () => {
-            if (draft && !empty) await handleLoadDeck({ id: "draft", createdAt: 0, ...draft }, false);
+            // Its cards couldn't be loaded: the draft stays as it's stored (nothing is written over it) until they are.
+            while (draft && !empty && !(await handleLoadDeck({ id: "draft", createdAt: 0, ...draft }, false))) {
+                const again = await gameConfirm("The cards of the deck you were building couldn't be loaded. It's still kept: try again, or come back later.", { title: "Couldn't load your deck", confirmLabel: "Try again", cancelLabel: "Not now" });
+                if (!again || restoring.current !== id) return;
+            }
             setDraftReadyFor(id);
         })();
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once per save slot
@@ -271,7 +283,12 @@ export default function DeckBuilder() {
         if (main.length === 0 && extra.length === 0 && side.length === 0) return void gameAlert("No valid card IDs were found in that YDK file.", { title: "Nothing to import" });
         if ((mainDeck.length > 0 || extraDeck.length > 0 || sideDeck.length > 0) && !(await gameConfirm("The deck you're building will be replaced.", { title: "Import this deck?", confirmLabel: "Import" }))) return;
 
-        const fetchedCards = await fetchCardsByIds([...new Set([...main, ...extra, ...side])]);
+        let fetchedCards: Card[];
+        try {
+            fetchedCards = await fetchCardsByIds([...new Set([...main, ...extra, ...side])], { strict: true });
+        } catch {
+            return void gameAlert("The cards in that file couldn't be loaded. Check your connection and try again.", { title: "Deck not imported" });
+        }
         setDeckOnlyCards((prev) => mergeCards(prev, fetchedCards));
 
         const getCards = (ids: number[]) =>

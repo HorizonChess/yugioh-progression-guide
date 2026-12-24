@@ -1,4 +1,4 @@
-import { ObjectId, type ClientSession, type Db, type MongoClient } from 'mongodb';
+import { ObjectId, type ClientSession, type Db, type Document, type Filter, type MongoClient } from 'mongodb';
 import type { Collection, RewardEntry, SeriesRules } from '@ygo/shared';
 
 /*
@@ -138,6 +138,15 @@ export async function createSeries(
 /** Everything stored under a series. */
 const SERIES_PARTS = ['seriesPlayers', 'packSessions', 'invites', 'matchReports'];
 
+/** Ends the open duels matching `which`, with nothing booked. */
+async function closeDuels(db: Db, which: Filter<Document>, session: ClientSession) {
+    await db.collection('duels').updateMany(
+        { ...which, status: { $in: ['waiting', 'pregame', 'active'] } },
+        { $set: { status: 'cancelled', updatedAt: new Date() }, $unset: { openKey: '', callOffBy: '' } },
+        { session },
+    );
+}
+
 /** Removes a series with its players, openings, invites and reports. */
 export async function deleteSeries(mongo: MongoClient, db: Db, seriesId: ObjectId): Promise<void> {
     const session = mongo.startSession();
@@ -145,6 +154,8 @@ export async function deleteSeries(mongo: MongoClient, db: Db, seriesId: ObjectI
         await session.withTransaction(async () => {
             await seriesCollection(db).deleteOne({ _id: seriesId }, { session });
             for (const part of SERIES_PARTS) await db.collection(part).deleteMany({ seriesId }, { session });
+            // Its finished duels stay (they're the players' record against the bots); the open ones end with it.
+            await closeDuels(db, { seriesId }, session);
         });
     } finally {
         await session.endSession();
@@ -166,6 +177,8 @@ export async function leaveSeries(mongo: MongoClient, db: Db, seriesId: ObjectId
             );
             await seriesPlayersCollection(db).deleteOne({ seriesId, userId }, { session });
             await db.collection('packSessions').deleteMany({ seriesId, userId }, { session });
+            // The rival has nobody left to play, and nobody could open the leaver's practice duels again.
+            await closeDuels(db, { seriesId, $or: [{ kind: 'rival' }, { challengerId: userId }] }, session);
             await db.collection('matchReports').updateMany({ seriesId, status: 'pending' }, { $set: { status: 'rejected' } }, { session });
             return after?.memberIds.length ?? 0;
         });

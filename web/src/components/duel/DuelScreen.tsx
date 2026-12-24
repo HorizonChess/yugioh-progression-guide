@@ -937,7 +937,7 @@ function describe(e: DuelEvent, view: DuelView, name: (code: number) => string):
             const a = e.attacker ? cards.get(e.attacker) : undefined;
             return `${a?.code ? `${name(a.code)}'s` : "The"} attack was negated`;
         }
-        case "destroyed": return `${name(e.code)} was destroyed`;
+        case "destroyed": return `${name(e.code)} was ${e.how === "tribute" ? "Tributed" : e.how === "material" ? "used as material" : e.how === "sent" ? "sent to the Graveyard" : "destroyed"}`;
         case "move":
             if (e.to === "hand" && e.from !== "deck") return `${e.code ? name(e.code) : "A card"} went back to ${e.side === "me" ? "your" : "their"} hand`;
             if (e.to === "hand") return e.code ? `${name(e.code)} was added to ${e.side === "me" ? "your" : "their"} hand` : null;

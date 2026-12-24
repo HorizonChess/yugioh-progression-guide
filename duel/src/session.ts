@@ -77,6 +77,8 @@ export const MODE_FLAGS: Record<DuelModeId, bigint> = {
 const FRAME_CAP = 300;
 const START_LP = 8000;
 const CARD_FLAGS = (Q.CODE | Q.POSITION | Q.ATTACK | Q.DEFENSE | Q.BASE_ATTACK | Q.BASE_DEFENSE) as OcgQueryFlags;
+/** The engine's reasons for a card being where it is (REASON_* in its scripts). */
+const REASON_DESTROY = 0x1, REASON_RELEASE = 0x2, REASON_MATERIAL = 0x8;
 const STAT_FLAGS = (Q.ATTACK | Q.DEFENSE | Q.POSITION | Q.CODE) as OcgQueryFlags;
 /** What acts on a card on the field: what it's equipped to, what it targets, its counters and status. */
 const LINK_FLAGS = (Q.CODE | Q.POSITION | Q.EQUIP_CARD | Q.TARGET_CARD | Q.COUNTERS | Q.STATUS) as OcgQueryFlags;
@@ -657,6 +659,15 @@ export class DuelSession {
         this.run();
     }
 
+    /** Why a card is in the Graveyard, when it wasn't destroyed (the engine's move doesn't say: the card does). */
+    private sentHow(at: { controller: number; location: number; sequence: number }, code: number): { how?: 'tribute' | 'material' | 'sent' } {
+        const card = this.core.duelQuery(this.handle!, { flags: (Q.CODE | Q.REASON) as OcgQueryFlags, controller: at.controller as Team, location: at.location as never, sequence: at.sequence, overlaySequence: 0 });
+        // (Moved on already, in the same step: only that it was sent there is sure.)
+        if (card?.code !== code || card.reason === undefined) return { how: 'sent' };
+        if (card.reason & REASON_DESTROY) return {};
+        return { how: card.reason & REASON_RELEASE ? 'tribute' : card.reason & REASON_MATERIAL ? 'material' : 'sent' };
+    }
+
     private run() {
         const core = this.core;
         for (let guard = 0; guard < 200_000 && this.handle; guard++) {
@@ -1026,7 +1037,7 @@ export class DuelSession {
                     const uidBefore = fromField ? this.tracker.uidAt(m.from.controller, m.from.location, m.from.sequence) : undefined;
                     // A monster leaving the field for the Graveyard breaks; a spell that just resolved doesn't.
                     if (uidBefore && m.to.location === L.GRAVE && (m.from.location === L.MZONE || !(this.chain.some((c) => c.uid === uidBefore) || this.resolved.has(uidBefore))))
-                        out.push({ k: 'destroyed', uid: uidBefore, code: m.card });
+                        out.push({ k: 'destroyed', uid: uidBefore, code: m.card, ...this.sentHow(m.to, m.card) });
                     // A card leaving a Deck any other way: its top isn't known until the engine names it again.
                     if (m.from.location === L.DECK) this.deckTop[m.from.controller as Team] = this.deckNext[m.from.controller as Team] = null;
                     if (m.to.location === L.DECK) this.deckTop[m.to.controller as Team] = this.deckNext[m.to.controller as Team] = null;
@@ -1156,7 +1167,7 @@ export class DuelSession {
                 case 'damage': case 'pay': case 'recover': return { k: e.k, side: side(e.team), amount: e.amount };
                 case 'lp': return { k: 'lp', side: side(e.team), lp: e.lp, was: e.was };
                 case 'win': return { k: 'win', side: e.team === null ? null : side(e.team), reason: e.reason };
-                case 'destroyed': return { k: 'destroyed', uid: e.uid, code: this.show(e.code) };
+                case 'destroyed': return { k: 'destroyed', uid: e.uid, code: this.show(e.code), ...(e.how ? { how: e.how } : {}) };
                 default: return e;
             }
         });
@@ -1650,7 +1661,7 @@ type TeamEvent =
     /** `viewer` null: shown to both players. */
     | { k: 'reveal'; viewer: Team | null; owner: Team; location: number; codes: number[] }
     | { k: 'random'; uids: string[] }
-    | { k: 'destroyed'; uid: string; code: number }
+    | { k: 'destroyed'; uid: string; code: number; how?: 'tribute' | 'material' | 'sent' }
     | { k: 'move'; uid: string; code: number; team: Team; from: Zone; to: Zone; public: boolean }
     | { k: 'reposition'; uid: string; code: number; public: boolean }
     | { k: 'damage' | 'pay' | 'recover'; team: Team; amount: number }

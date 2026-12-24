@@ -23,6 +23,7 @@ const REPORT_ERRORS = {
     conflict: 'The series changed meanwhile; reload and try again',
     'no-rival': 'This series has no rival to play right now',
     pending: 'A result is already waiting for confirmation',
+    dueling: 'Your match against your rival is still on: finish it, or call it off, first',
 } as const;
 
 const RESOLVE_ERRORS = {
@@ -60,6 +61,8 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
             if (typeof outcome === 'string') return reply.code(409).send({ error: REPORT_ERRORS[outcome] });
             return reply.code(201).send({ reward: outcome });
         }
+        // The match being played records itself: a result typed in as well would count it twice.
+        if (await app.duels.inMatch(series._id)) return reply.code(409).send({ error: REPORT_ERRORS.dueling });
         const report = await reportDuoMatch(app.db, input);
         if (typeof report === 'string') return reply.code(409).send({ error: REPORT_ERRORS[report] });
         const rivalId = report.winnerId.equals(user._id) ? report.loserId : report.winnerId;
