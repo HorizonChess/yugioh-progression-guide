@@ -14,7 +14,7 @@ import { findDataDir, loadEngine } from '../../src/duel/engine';
 
 const engine = await loadEngine(), dir = path.resolve(import.meta.dirname, '../../../web/public/bot'), runtime = 'onnxruntime-web/wasm', ort = await import(runtime);
 ort.env.wasm.numThreads = 1;
-const bin = readFileSync(path.join(dir, 'now-00240.bin')), data = loadNetData(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
+const bin = readFileSync(path.join(dir, 'taught-00240.bin')), data = loadNetData(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
 setNetCardRows(JSON.parse(readFileSync(path.join(findDataDir(), 'cards.json'), 'utf-8')));
 useNetData(data);
 type Obs = ReturnType<typeof observe>['obs'];
@@ -30,7 +30,7 @@ EventLog.attach(duel);
 try { duel.start(); } catch (e) { if (e !== enough) throw e; }
 console.log(`${seen.length} positions, reading one takes ${(obsMs / seen.length).toFixed(1)} ms`);
 const base = new Map<number, number>();
-for (const file of process.argv.slice(2).length ? process.argv.slice(2) : [path.join(dir, 'now-00240.onnx')]) {
+for (const file of process.argv.slice(2).length ? process.argv.slice(2) : [path.join(dir, 'taught-00240.onnx')]) {
     const session = await ort.InferenceSession.create(new Uint8Array(readFileSync(file)), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }), policy = new OnnxPolicy('x', ort, session, data.table);
     await policy.evaluate(seen.slice(0, 4));
     const line: string[] = [];

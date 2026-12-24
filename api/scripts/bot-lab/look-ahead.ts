@@ -23,7 +23,7 @@ import { OnnxPolicy } from '@ygo/duel/net/policy';
 import { DUEL_RULES, DuelSession, type Team } from '@ygo/duel/session';
 import { findDataDir, loadEngine } from '../../src/duel/engine';
 
-const { values: args } = parseArgs({ options: { net: { type: 'string', default: 'now-00240' }, budget: { type: 'string', default: '2500' }, minutes: { type: 'string', default: '10' }, workers: { type: 'string', default: '6' },
+const { values: args } = parseArgs({ options: { net: { type: 'string', default: 'taught-00240' }, budget: { type: 'string', default: '2500' }, minutes: { type: 'string', default: '10' }, workers: { type: 'string', default: '6' },
     first: { type: 'string', default: '0' }, k: { type: 'string' }, odds: { type: 'string', default: String(LOOK_AHEAD.minOdds) }, by: { type: 'string', default: 'net' }, mover: { type: 'string' }, wins: { type: 'string' }, turns: { type: 'string', default: '1' }, chip: { type: 'string' }, round: { type: 'string' }, guesses: { type: 'string' }, rival: { type: 'string', default: 'hard' }, out: { type: 'string', default: 'look-ahead.jsonl' }, worker: { type: 'string' } } });
 const out = path.resolve(args.out), until = Date.now() + 60_000 * Number(args.minutes);
 interface Row { deal: number; seat: Team; bot: 'look' | 'plain'; score: number; turns: number; times: number[]; changed: number; searched: number; late: number; runs?: number; netMs?: number }

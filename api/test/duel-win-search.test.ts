@@ -22,7 +22,7 @@ describe.skipIf(!engineDataAvailable())('the trained bot looking for a win this 
     const policy = (value: number) => ({ evaluate: async (batch: { nOpt: number }[]) => batch.map((o) => ({ logits: Float32Array.from({ length: o.nOpt }, (_, i) => i), value })) }) as unknown as Policy;
     beforeAll(async () => {
         engine = await loadEngine();
-        const bin = readFileSync(path.resolve(__dirname, '../../web/public/bot/now-00240.bin'));
+        const bin = readFileSync(path.resolve(__dirname, '../../web/public/bot/taught-00240.bin'));
         const data = loadNetData(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
         useNetData(data);
         setNetCardRows(JSON.parse(readFileSync(path.join(findDataDir(), 'cards.json'), 'utf-8')));

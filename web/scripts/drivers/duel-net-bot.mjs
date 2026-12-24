@@ -106,7 +106,7 @@ try {
         await page.screenshot({ path: outPath(`duel-net-bot-hard-${tag}.png`) });
         const result = over ? ((await page.locator(".df-result").textContent()) ?? "").replace(/\s+/g, " ").slice(0, 80) : "";
         const got = (f) => log.files.some((x) => x.startsWith("200 ") && x.endsWith(f));
-        check(got("now-00240.onnx") && got("now-00240.bin") && got("ort-wasm-simd-threaded.wasm"), `the net, its card data and the runtime are fetched (${log.files.join(", ")})`);
+        check(got("taught-00240.onnx") && got("taught-00240.bin") && got("ort-wasm-simd-threaded.wasm"), `the net, its card data and the runtime are fetched (${log.files.join(", ")})`);
         check(!log.warnings.some((w) => /trained/.test(w)), `the trained bot plays, without falling back (${log.warnings.join(" | ") || "no warnings"})`);
         check(over && /lost|Practice Bot/i.test(result), `it wins against a player who only passes (turn ${turn}: ${result || "not over"})`);
         if (process.env.GPU === "0") check(!!log.ahead && log.light, `it looks ahead the short way on the processor (${log.ahead || "never started"})`);
