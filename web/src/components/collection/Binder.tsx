@@ -13,6 +13,9 @@ import "@/components/packs/stage/pack-stage.css";
 export type BinderSlot = { key: string; card: Card; count: number; rarity: string; code: string; tier: Tier; /** The chapter it's shown under, in the scroll view's one long wall. */ chapter?: string };
 export type BinderChapter = { key: string; label: string; owned: number; total: number | null };
 
+/** Whether two lists are the same cards in the same order (the collection fetched again makes a new list of them). */
+export const sameCards = (a: BinderSlot[], b: BinderSlot[]) => a === b || (a.length === b.length && a.every((s, i) => s.key === b[i]!.key));
+
 const TAB_COLOURS = ["#c9a04a", "#8fa3b8", "#b7604a", "#6f9a5a", "#9a6fc4", "#c98a4a", "#4f8fb0", "#b04f7a"];
 
 const EYE = (
@@ -96,7 +99,7 @@ export default function Binder({ owner, title, chapterCode, slots, chapters, act
     const [lastList, setLastList] = useState(slots);
     if (lastList !== slots) {
         setLastList(slots);
-        setSpread(0);
+        if (!sameCards(lastList, slots)) setSpread(0);
     }
     // The close-up stepped to a card on another page: open the binder there, so closing lands on it.
     const [lastShow, setLastShow] = useState(showKey);
