@@ -383,7 +383,7 @@ export default function Collection() {
                     isPhone={isPhone}
                 />
             ) : (
-                <CardScroll {...shelf} />
+                <CardScroll {...shelf} startAt={chapterPick} />
             )}
 
             {/* Today's filter panel, unchanged, in a drawer. It stays mounted so it keeps its choices. */}

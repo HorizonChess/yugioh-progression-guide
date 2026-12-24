@@ -63,13 +63,14 @@ export default function BanInput({ mode, bannedCardIds = [], onPick, onClose, wo
     useEffect(() => {
         if (!isBan) return;
         const q = query.trim();
+        // (Counted before the short query leaves: clearing the box must also drop a search still on its way.)
+        const myReq = ++reqId.current;
         if (q.length < 2) {
             setResults([]);
             setLoading(false);
             return;
         }
         setLoading(true);
-        const myReq = ++reqId.current;
         const t = setTimeout(async () => {
             const cards = await searchCardsByName(q);
             // Ignore out-of-order responses (a later keystroke already fired).
