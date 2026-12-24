@@ -1,4 +1,4 @@
-// A Field Spell sets the scene: its picture becomes the battlefield and the music follows it. In a
+// A Field Spell sets the scene: its picture becomes the battlefield. In a
 // scripted duel you play one, then another in its place.
 //
 //   npm run test-server -w @ygo/api
@@ -14,8 +14,6 @@ const phone = process.env.PHONE === "1", tag = phone ? "phone" : "desktop";
 const viewport = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 };
 /** Three of each, so the first hand has some: Yami, Umi, Forest, Mountain, Wasteland, Sogen, Necrovalley, Sanctuary in the Sky, Molten Destruction, Skyscraper. */
 const fields = [59197169, 22702055, 87430998, 50913601, 23424603, 86318356, 47355498, 56433456, 19384334, 63035430];
-/** The songs of those that have some. */
-const SONGS = { 59197169: "duel/the-9th-circle", 87430998: "duel/tribal", 23424603: "duel/desert-chase", 63035430: "menu/midnight-cruiser", 47355498: "menu/eastern-synth" };
 const against = process.env.RIVAL;
 const wanted = against ? 1 : Number(process.env.SCENES ?? 2);
 let failures = 0;
@@ -101,7 +99,7 @@ try {
     } else check(seen.length >= 2, `each Field Spell sets its scene, one at a time (${seen.join(", ")})`);
     const songs = await page.evaluate(() => window.__songs.map((s) => s.split("/sounds/")[1]));
     console.log("      songs:", songs.join(" > "));
-    for (const code of seen) if (SONGS[code]) check(songs.includes(`${SONGS[code]}.mp3`), `the music follows ${code}`);
+    check(songs.length > 0 && new Set(songs).size === 1, "the music plays on, whatever the field");
     check(errors.length === 0, `no page errors ${errors.join(" | ")}`);
     await page.screenshot({ path: outPath(`field-end-${tag}.png`) });
     game.close();

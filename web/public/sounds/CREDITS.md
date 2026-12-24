@@ -18,6 +18,7 @@ All of these are in the public domain (CC0 1.0). Credit isn't required; it's giv
 | `duel/desert-chase.mp3` | [Desert Chase](https://opengameart.org/content/desert-chase-unfinished) | Spring Spring |
 | `duel/the-9th-circle.mp3` | [The 9th Circle](https://opengameart.org/content/the-9th-circle) | Joth |
 | `duel/final-hour.mp3` | [Final Hour](https://opengameart.org/content/final-hour) | isaiah658 |
+| `duel/the-last-stand.mp3` | [The Last Stand](https://opengameart.org/content/the-last-stand) | vitalezzz |
 | `shop/medieval-battle.mp3` | [Medieval: Battle](https://opengameart.org/content/medieval-battle) | RandomMind |
 | `bossfight/boss-battle.mp3` | [Boss Battle Music](https://opengameart.org/node/55649) | SubspaceAudio (Juhani Junkala) |
 | `bossfight/battle-theme-a.mp3` | [Battle Theme A](https://opengameart.org/content/battle-theme-a) | cynicmusic (pixelsphere.org) |

@@ -10,7 +10,7 @@ const TOUCHES = ["pointerdown", "pointerup", "keydown"] as const;
 
 /**
  * Keeps the background music going from page to page, with songs of their own for the Bots Arena
- * and, in a duel, for the duelist you face and the Field Spell in play. It starts at the first
+ * and, in a duel, for the duelist you face or a duel the record hangs on. It starts at the first
  * touch, stops with "Music" (or all sound) in the menu's Options, and is silent while the tab or
  * the app isn't in view.
  */

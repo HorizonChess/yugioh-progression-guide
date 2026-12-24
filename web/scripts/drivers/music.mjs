@@ -5,7 +5,7 @@
 //
 //   npm run test-server -w @ygo/api
 //   NEXT_PUBLIC_API_URL=http://localhost:4100 npm run dev -w web
-//   node web/scripts/drivers/music.mjs          (PHONE=1 for a phone; ONLY=menu, duel or rivals for one part)
+//   node web/scripts/drivers/music.mjs          (PHONE=1 for a phone; ONLY=menu, duel, rivals or decider for one part)
 
 import { readFileSync } from "node:fs";
 import { BASE, launchBrowser, outPath } from "./_lib.mjs";
@@ -210,9 +210,36 @@ async function rivals() {
     }));
 }
 
+/** A duel with the rival has a song of its own when the record is tied or this one can tie it. (The record is written into the server's answers.) */
+async function decider() {
+    const small = [91152256, 53153481, 17535588, 89091579, 32452818, 9159938, 53375573, 43500484, 40826495, 15025844, 13039848, 85639257, 80770678, 28279543].flatMap((id) => [id, id, id]).slice(0, 40);
+    const { you, duelId } = await rivalDuel(browser, { you: small, rival: small, viewport });
+    const me = (await you.api("GET", "/api/auth/me")).user.id;
+    await Promise.all([[0, 0, false], [1, 0, true], [2, 0, false], [1, 2, true], [2, 2, true]].map(async ([wins, losses, wanted]) => {
+        const page = await you.context.newPage();
+        page.on("pageerror", (e) => errors.push(e.message));
+        await page.addInitScript(LISTEN);
+        const history = [...Array(wins).fill(me), ...Array(losses).fill("0".repeat(24))].map((winnerId, i) => ({ setName: `Set ${i}`, winnerId, at: new Date(i).toISOString() }));
+        let written = 0;
+        await page.route(/\/api\/series(\/[0-9a-f]{24})?(\?.*)?$/, async (route) => {
+            if (route.request().method() !== "GET") return route.continue();
+            const res = await route.fetch();
+            const body = JSON.parse(await res.text(), (k, v) => (k === "matchHistory" ? (written++, history) : v));
+            await route.fulfill({ response: res, json: body });
+        });
+        await page.goto(`${BASE}/duel/?id=${duelId}`, { waitUntil: "domcontentloaded" });
+        await page.waitForTimeout(5000);
+        await (phone ? page.touchscreen.tap(5, 300) : page.mouse.click(5, 300));
+        await page.waitForTimeout(5000);
+        const heard = await page.evaluate(() => window.__songs.map((s) => s.split("/sounds/")[1]));
+        check(written > 0 && heard.length === 1 && (heard[0] === "duel/the-last-stand.mp3") === wanted && heard[0].startsWith("duel/"), `at ${wins}-${losses} ${wanted ? "the decider's song" : "a duel's usual songs"} (${heard.join(", ") || "nothing heard"})`);
+        await page.close();
+    }));
+}
+
 try {
-    const only = process.env.ONLY; // "menu", "duel" or "rivals": just that part
-    for (const r of await Promise.allSettled([(!only || only === "menu") && menu(), (!only || only === "duel") && duel(), (!only || only === "rivals") && rivals()])) if (r.status === "rejected") check(false, r.reason?.message ?? String(r.reason));
+    const only = process.env.ONLY; // "menu", "duel", "rivals" or "decider": just that part
+    for (const r of await Promise.allSettled([(!only || only === "menu") && menu(), (!only || only === "duel") && duel(), (!only || only === "rivals") && rivals(), (!only || only === "decider") && decider()])) if (r.status === "rejected") check(false, r.reason?.message ?? String(r.reason));
     check(errors.length === 0, `no page errors ${errors.join(" | ")}`);
 } finally {
     await browser.close();

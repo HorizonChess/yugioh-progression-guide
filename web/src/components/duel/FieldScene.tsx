@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import type { DuelCardView, DuelView } from "@ygo/shared";
+import type { DuelCardView } from "@ygo/shared";
 import { fieldKind } from "@/lib/field-scenes";
-import { cueField } from "@/lib/music";
 import "./field-scene.css";
 
 const IMG = process.env.NEXT_PUBLIC_IMAGE_HOST ?? "";
@@ -43,16 +41,4 @@ export default function FieldScene({ mine, theirs }: { mine: number; theirs: num
             </AnimatePresence>
         </div>
     );
-}
-
-/** The music goes with the Field Spell in play: the one played last, if both duelists have one. */
-export function useFieldMusic(view: DuelView | null | undefined) {
-    const mine = fieldCode(view?.me.field), theirs = fieldCode(view?.opp.field);
-    const was = useRef({ mine: 0, theirs: 0 });
-    useEffect(() => {
-        const last = mine !== was.current.mine ? mine || theirs : theirs || mine;
-        was.current = { mine, theirs };
-        cueField(last ? fieldKind(last) : null);
-    }, [mine, theirs]);
-    useEffect(() => () => cueField(null), []);
 }

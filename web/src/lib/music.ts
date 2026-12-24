@@ -1,25 +1,25 @@
 "use client";
 
-import type { FieldKind } from "@/lib/field-scenes";
 import { asset } from "@/lib/utils";
 
 /*
  * The background music: recorded songs (all CC0: public/sounds/CREDITS.md). Each place has a few,
  * which play in turn from a different one each visit, and coming back to a place picks its song up
- * where it was left. In a duel, the duelist you face brings songs of their own (the Bots Arena), and
- * a Field Spell in play brings those of its scene, for as long as it's there: the duel tells what it
- * knows with `cueRival` and `cueField`. Whether any music plays at all is up to
+ * where it was left. In a duel, the duelists of the Bots Arena bring songs of their own, and one
+ * that can tie the record with your rival, or break a tie, has its own too: the duel's page tells
+ * which with `cueDuel`. Whether any music plays at all is up to
  * components/layout/BackgroundMusic.tsx. (public/sounds/bossfight and shop wait for their features.)
  */
 
-
-export type Place = "menu" | "arena" | "duel" | `vs:${string}` | `field:${FieldKind}`;
+export type Place = "menu" | "arena" | "duel" | "decider" | `vs:${string}`;
 
 const PLACES = {
     menu: ["menu/eastern-synth", "menu/funked-up", "menu/eastern-arctic-dubstep", "menu/midnight-cruiser"],
     arena: ["arena/let-the-games-begin", "arena/action-track", "arena/the-rush"],
     /** A duel with a rival, and with a duelist who has no songs of their own. */
     duel: ["duel/the-groove", "duel/chase", "duel/tribal", "duel/simple-action-beat", "duel/final-hour", "duel/the-9th-circle", "duel/desert-chase"],
+    /** A duel with a rival when the record is tied, or can be tied by it. */
+    decider: ["duel/the-last-stand"],
 };
 /** The songs of the duelists in the Bots Arena, by their id in shared/src/duel/duelists.ts. */
 export const RIVALS: Record<string, string[]> = {
@@ -39,44 +39,32 @@ export const RIVALS: Record<string, string[]> = {
     kaiba: ["duel/final-hour", "duel/chase"],
     yami_yugi: ["duel/desert-chase", "duel/final-hour"],
 };
-/** The songs of the scenes Field Spells set. (One with none yet leaves the music as it was.) */
-export const FIELDS: Partial<Record<FieldKind, string[]>> = {
-    dark: ["duel/the-9th-circle"],
-    forest: ["duel/tribal"],
-    desert: ["duel/desert-chase"],
-    city: ["menu/midnight-cruiser"],
-    tomb: ["menu/eastern-synth"],
-};
 export function songsOf(place: Place): string[] {
     if (place.startsWith("vs:")) return RIVALS[place.slice(3)] ?? PLACES.duel;
-    if (place.startsWith("field:")) return FIELDS[place.slice(6) as FieldKind] ?? PLACES.duel;
     return PLACES[place as keyof typeof PLACES];
 }
 
-/** What the duel on screen has told: who it's against (null: not known yet), and the scene set. */
-let rival: Place | null = null, field: Place | null = null;
+/** What the duel on screen has told: whose music it is (null: not known yet). */
+let cue: Place | null = null;
 const listeners = new Set<() => void>();
 export function onCue(l: () => void) {
     listeners.add(l);
     return () => void listeners.delete(l);
 }
-const told = () => listeners.forEach((l) => l());
-/** The duel is against this duelist of the Bots Arena, or anyone else (undefined); null once it's left. */
-export function cueRival(id: string | undefined | null) {
-    const next: Place | null = id === null ? null : id && RIVALS[id] ? `vs:${id}` : "duel";
-    if (next === rival) return;
-    rival = next;
-    told();
-}
-/** A Field Spell sets this scene; null when none does. */
-export function cueField(kind: FieldKind | null) {
-    const next: Place | null = kind && FIELDS[kind] ? `field:${kind}` : null;
-    if (next === field) return;
-    field = next;
-    told();
+/**
+ * The duel is against this duelist of the Bots Arena, or anyone else (undefined), and may be a
+ * `decider` (see `isDecider`); null once it's left.
+ */
+export function cueDuel(against: string | undefined | null, decider = false) {
+    const next: Place | null = against === null ? null : decider ? "decider" : against && RIVALS[against] ? `vs:${against}` : "duel";
+    if (next === cue) return;
+    cue = next;
+    listeners.forEach((l) => l());
 }
 /** The place in the duel on screen, or null while who it's against isn't known (better a moment's quiet than the wrong song). */
-export const cued = () => (rival ? (field ?? rival) : null);
+export const cued = () => cue;
+/** The record with a rival hangs on this duel: it's tied, or this one can tie it. (Never the first, with no record yet.) */
+export const isDecider = (wins: number, losses: number) => wins + losses > 0 && Math.abs(wins - losses) <= 1;
 /** The place a page is. */
 export const placeOf = (path: string): "menu" | "arena" | "duel" => (/^\/duel(\/|$)/.test(path) ? "duel" : /^\/bots-arena(\/|$)/.test(path) ? "arena" : "menu");
 

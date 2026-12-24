@@ -1,6 +1,6 @@
 /*
  * What a Field Spell turns the duel into: its picture becomes the battlefield (any Field Spell's:
- * components/duel/FieldScene.tsx), and, for those listed here, the music follows it too.
+ * components/duel/FieldScene.tsx), and those listed here give the air over it a colour and movement.
  */
 
 export type FieldKind = "dark" | "sea" | "forest" | "mountain" | "meadow" | "desert" | "tomb" | "sky" | "fire" | "city" | "magic";

@@ -92,7 +92,7 @@ os.makedirs(flips_out, exist_ok=True)
 for name in ("menu/eastern-synth", "menu/eastern-arctic-dubstep", "menu/funked-up", "menu/midnight-cruiser",
              "arena/let-the-games-begin", "arena/action-track", "arena/the-rush", "shop/medieval-battle",
              "duel/tribal", "duel/desert-chase", "duel/simple-action-beat", "duel/the-groove", "duel/the-9th-circle",
-             "duel/final-hour", "duel/chase"):
+             "duel/final-hour", "duel/chase", "duel/the-last-stand"):
     # (Those already made are left as they are.)
     if not os.path.exists(f"{music_out}/{name}.mp3"):
         song(name)
