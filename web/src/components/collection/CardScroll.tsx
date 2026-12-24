@@ -91,10 +91,10 @@ export default function CardScroll({ slots, chapters, activeChapter, onChapter, 
         const update = () => {
             raf = 0;
             const tracks = getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length || 1;
-            const cards = grid.querySelectorAll<HTMLElement>(".cvault");
-            // A row's height: the first drawn row to the last, spread over the rows between (positions are whole pixels, and a row's error would add up over a thousand rows).
-            const apart = Math.floor((cards.length - 1) / tracks);
-            const measure = apart >= 5 ? (cards[apart * tracks]!.offsetTop - cards[0]!.offsetTop) / apart : 0;
+            // A row's height, gap included, from the grid's own exact sizes (whole pixels would be a little out, and add up to a jump over many rows).
+            const style = getComputedStyle(grid), sizes = style.gridTemplateRows.split(" ").map(parseFloat).filter((h) => h > 0);
+            const full = sizes.length > 1 ? sizes.slice(0, -1) : sizes;
+            const measure = full.length ? full.reduce((a, b) => a + b, 0) / full.length + (parseFloat(style.rowGap) || 0) : 0;
             if (tracks !== cols) setCols(tracks);
             // (Only a real change: the rounding differs a little with the rows drawn, and mustn't set it swinging.)
             if (measure > 20 && (!measured.current || Math.abs(measure - pitch) > 0.4)) {
@@ -195,6 +195,8 @@ export default function CardScroll({ slots, chapters, activeChapter, onChapter, 
     // Which chapter's cards are at the top of the view, under the chips. (The handler is read as it is
     // now: watching afresh each time the page draws would report where you are in the middle of a glide.)
     const spot = useRef(onSpot);
+    /** The chapter last tapped, for as long as its cards are in the top row. */
+    const landed = useRef<string | null>(null);
     useEffect(() => {
         spot.current = onSpot;
     });
@@ -206,11 +208,16 @@ export default function CardScroll({ slots, chapters, activeChapter, onChapter, 
             raf = 0;
             if (heading.current) {
                 last = "";
+                landed.current = heading.current.key;
                 return;
             }
-            // The first card whose foot is below the chips: cards lie in reading order.
-            const row = Math.max(0, Math.floor((box.scrollTop + chipsHeight() - gridTop()) / pitch));
-            const k = items[Math.min(row * cols, items.length - 1)]?.chapter;
+            // The row at the top, once most of it shows: a chip's tap stops right on a row's edge, and a
+            // nudge either way mustn't change the pack.
+            const at = Math.max(0, Math.floor((box.scrollTop + chipsHeight() - gridTop()) / pitch + 0.4));
+            const row = items.slice(Math.min(at, Math.ceil(items.length / cols) - 1) * cols).slice(0, cols);
+            // A row two packs share is the later one's (its chip brings you here), unless you came for the earlier.
+            if (!row.some((s) => s.chapter === landed.current)) landed.current = null;
+            const k = landed.current ?? row.at(-1)?.chapter;
             if (k && k !== last) spot.current?.((last = k));
         };
         const onScroll = () => (raf ||= requestAnimationFrame(spy));
