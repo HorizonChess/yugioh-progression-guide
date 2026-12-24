@@ -4,7 +4,7 @@
 // fetched, the hand-made hard bot plays on; and Normal and Easy matches play with the net too.
 //
 //   npm run test-server -w @ygo/api, and the web dev server pointed at it
-//   node web/scripts/drivers/duel-net-bot.mjs          (PHONE=1 for a phone; GPU=1 PW_CHANNEL=chrome: Hard must look ahead on the graphics chip; GPU=0: the short way on the processor)
+//   node web/scripts/drivers/duel-net-bot.mjs          (PHONE=1 for a phone; ONLY=levels: just Normal and Easy; GPU=1 PW_CHANNEL=chrome: Hard must look ahead on the graphics chip; GPU=0: the short way on the processor)
 import { launchBrowser, makeSave, outPath, seedStorage, STORE_KEY, throughPregame, openBotsArena } from "./_lib.mjs";
 
 const phone = process.env.PHONE === "1";
@@ -24,11 +24,11 @@ const browser = await launchBrowser();
 async function newPage({ blockNet = false } = {}) {
     const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
-    const log = { errors: [], warnings: [], files: [], ahead: false, light: false };
+    const log = { errors: [], warnings: [], files: [], ahead: "", light: false };
     page.on("pageerror", (e) => log.errors.push(e.message));
     page.on("worker", (w) => w.on("console", (m) => {
         if (m.type() === "warning") log.warnings.push(m.text());
-        if (/looks ahead (a little )?from here/.test(m.text())) log.ahead = true;
+        if (/looks ahead (a little )?from here/.test(m.text())) log.ahead = m.text();
         if (/ahead a little/.test(m.text())) log.light = true;
     }));
     ctx.on("response", (r) => /\/bot\//.test(r.url()) && log.files.push(`${r.status()} ${r.url().replace(/^.*\/bot\//, "")}`));
@@ -98,7 +98,7 @@ async function passUntil(page, maxTurn) {
 const tag = phone ? "phone" : "desktop";
 try {
     // 1. Hard: the trained bot.
-    {
+    if (process.env.ONLY !== "levels") {
         const { page, log, ctx } = await newPage();
         const t0 = Date.now();
         await startMatch(page, "Hard");
@@ -109,8 +109,8 @@ try {
         check(got("now-00240.onnx") && got("now-00240.bin") && got("ort-wasm-simd-threaded.wasm"), `the net, its card data and the runtime are fetched (${log.files.join(", ")})`);
         check(!log.warnings.some((w) => /trained/.test(w)), `the trained bot plays, without falling back (${log.warnings.join(" | ") || "no warnings"})`);
         check(over && /lost|Practice Bot/i.test(result), `it wins against a player who only passes (turn ${turn}: ${result || "not over"})`);
-        if (process.env.GPU === "0") check(log.ahead && log.light, `it looks ahead the short way on the processor (${log.ahead ? "yes" : "never started"})`);
-        if (process.env.GPU === "1") check(!log.light && log.ahead && !log.warnings.some((w) => /looking ahead/.test(w)), `it looks ahead on the graphics chip (${log.ahead ? "yes" : "never started"})`);
+        if (process.env.GPU === "0") check(!!log.ahead && log.light, `it looks ahead the short way on the processor (${log.ahead || "never started"})`);
+        if (process.env.GPU === "1") check(!log.light && !!log.ahead && !log.warnings.some((w) => /looking ahead/.test(w)), `it looks ahead on the graphics chip (${log.ahead || "never started"})`);
         const thinks = await page.evaluate(() => window.__thinks);
         const sorted = [...thinks].sort((a, b) => a - b);
         // (What's timed includes the board playing out the bot's whole turn.)
@@ -119,7 +119,7 @@ try {
         await ctx.close();
     }
     // 2. The net can't be fetched: the hand-made hard bot plays on.
-    {
+    if (process.env.ONLY !== "levels") {
         const { page, log, ctx } = await newPage({ blockNet: true });
         await startMatch(page, "Hard");
         const { turn } = await passUntil(page, 4);

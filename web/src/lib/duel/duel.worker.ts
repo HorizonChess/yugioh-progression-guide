@@ -95,12 +95,24 @@ async function loadEngine(base: string, id: string): Promise<Engine> {
     return engine;
 }
 
+/** A fetch tried again twice when the connection fails: hundreds of small files, and one lost would cost the look-ahead. */
+async function fetchAgain(url: string) {
+    for (let wait = 300; ; wait *= 4) {
+        try {
+            return await fetch(url);
+        } catch (e) {
+            if (wait > 1200) throw e;
+            await new Promise((next) => setTimeout(next, wait));
+        }
+    }
+}
+
 /** Fetches card scripts not at hand (a card with none is a 404). */
 async function fetchScripts(names: Iterable<string>) {
     const wanted = [...new Set(names)].filter((n) => !scripts.has(n));
     for (let i = 0; i < wanted.length; i += 24) {
         await Promise.all(wanted.slice(i, i + 24).map(async (name) => {
-            const res = await fetch(`${root}/scripts/${name}`);
+            const res = await fetchAgain(`${root}/scripts/${name}`);
             if (res.ok) scripts.set(name, await res.text());
             else if (res.status === 404 || res.status === 403) scripts.set(name, null);
             else throw new Error(`A card script didn't load (${res.status})`);
@@ -171,7 +183,7 @@ async function prepare(bot: LookAhead, dir: string) {
         if (!how) return;
         bot.opts = how;
         bot.ready = true;
-        console.info(how.turns ? "The trained bot looks ahead from here." : "The trained bot looks ahead a little from here.");
+        console.info(how.turns ? `The trained bot looks ahead from here. (${how.k} moves, ${how.guesses} guesses)` : "The trained bot looks ahead a little from here.");
     } catch (e) {
         console.warn("The look-ahead's cards didn't load; the trained bot plays without it.", e);
     }

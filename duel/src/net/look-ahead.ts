@@ -38,6 +38,11 @@ export interface LookAheadOptions {
 }
 export const LOOK_AHEAD: LookAheadOptions = { k: 4, minOdds: 0.03, round: 4, guesses: 8, z: 1, zStop: 2.5, budget: 2500, by: 'net', turns: 1 };
 /**
+ * For a quick graphics chip and plenty of memory (48 copies at once, 770 MB): more moves tried, at more guesses, asked about together,
+ * which such a chip answers about as fast as a few (ygo-selfplay scripts/how-strong.ts, 1,205 decisions: +1.06 points of win rate against +0.72).
+ */
+export const STRONG: LookAheadOptions = { ...LOOK_AHEAD, k: 6, minOdds: 0.005, round: 8, guesses: 16 };
+/**
  * For a device without a fast graphics chip: only to the start of the rival's turn, two guesses a round and four at most. A fifth of the net's work
  * (about 90 positions a decision, not 490) for two thirds of what looking ahead gains (ygo-selfplay scripts/how-far.ts, 1,022 decisions: +0.56 against +0.87 points of win rate).
  */
@@ -45,7 +50,7 @@ export const LIGHT: LookAheadOptions = { ...LOOK_AHEAD, round: 2, guesses: 4, tu
 
 const SEARCHED = new Set<number>([M.SELECT_IDLECMD, M.SELECT_BATTLECMD, M.SELECT_CHAIN]);
 /** Decisions a copy plays on at most before it's scored. */
-const HORIZON = 80;
+const HORIZON = 160;
 
 interface Copy {
     duel: DuelSession;

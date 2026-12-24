@@ -2,7 +2,7 @@ import * as ort from "onnxruntime-web/wasm";
 import type { BotLevel } from "@ygo/shared";
 import type { CardRow } from "@ygo/duel/engine";
 import { loadNetData, setNetCardRows, useNetData } from "@ygo/duel/net/data";
-import { LIGHT, LOOK_AHEAD, LookAhead, type LookAheadOptions } from "@ygo/duel/net/look-ahead";
+import { LIGHT, LOOK_AHEAD, LookAhead, STRONG, type LookAheadOptions } from "@ygo/duel/net/look-ahead";
 import { NetBot } from "@ygo/duel/net/netbot";
 import type { Obs } from "@ygo/duel/net/obs";
 import { OnnxPolicy } from "@ygo/duel/net/policy";
@@ -40,11 +40,14 @@ let model: ArrayBuffer | null = null;
 const TOGETHER = 16, TOGETHER_MS = 80;
 /** The most milliseconds one position may take on the processor, for the light look-ahead (about 90 a decision) there. */
 const ALONE_MS = 25;
-let gpu: Promise<boolean> | null = null;
+/** The strong look-ahead: for a chip that answers TOGETHER this quickly, on a device with this much memory (GB; not every browser tells). */
+const QUICK_MS = 25, ROOMY_GB = 8;
+let gpu: Promise<number | null> | null = null;
 
-/** The look-ahead this device can do in good time: the full one on a fast graphics chip, the light one on a fast enough processor, or none. */
+/** The look-ahead this device can do in good time: the strong or the full one on a fast graphics chip, the light one on a fast enough processor, or none. */
 export async function lookAheadHere(dir: string, policy: OnnxPolicy, sample: () => Obs | null): Promise<LookAheadOptions | null> {
-    if (await speedUp(dir, policy, sample)) return LOOK_AHEAD;
+    const chip = await speedUp(dir, policy, sample);
+    if (chip !== null) return chip <= QUICK_MS && ((navigator as { deviceMemory?: number }).deviceMemory ?? 0) >= ROOMY_GB ? STRONG : LOOK_AHEAD;
     const obs = sample();
     if (!obs) return null;
     const ms: number[] = [];
@@ -58,14 +61,14 @@ export async function lookAheadHere(dir: string, policy: OnnxPolicy, sample: () 
 
 /**
  * Puts the net on the graphics chip too, for the look-ahead's many positions at once: 0.8 ms each on a desktop's, where the processor takes
- * 9, with the same answers. False where there's none or it's too slow.
+ * 9, with the same answers. How long it takes over TOGETHER (ms); null where there's none or it's too slow.
  */
-function speedUp(dir: string, policy: OnnxPolicy, sample: () => Obs | null): Promise<boolean> {
+function speedUp(dir: string, policy: OnnxPolicy, sample: () => Obs | null): Promise<number | null> {
     gpu ??= (async () => {
         try {
             const adapter = await (navigator as { gpu?: { requestAdapter(o: object): Promise<{ isFallbackAdapter?: boolean; info?: { isFallbackAdapter?: boolean } } | null> } }).gpu?.requestAdapter({ powerPreference: "high-performance" });
             const obs = sample();
-            if (!adapter || adapter.isFallbackAdapter || adapter.info?.isFallbackAdapter || !model || !obs) return false;
+            if (!adapter || adapter.isFallbackAdapter || adapter.info?.isFallbackAdapter || !model || !obs) return null;
             const fast = await import("onnxruntime-web/webgpu");
             fast.env.wasm.wasmPaths = `${dir}/ort/`;
             fast.env.wasm.numThreads = 1;
@@ -82,13 +85,13 @@ function speedUp(dir: string, policy: OnnxPolicy, sample: () => Obs | null): Pro
             const typical = ms.slice(3).sort((a, b) => a - b)[1]!;
             if (typical > TOGETHER_MS) {
                 await session.release();
-                return false;
+                return null;
             }
             policy.many = { ort: fast as never, session: session as never, from: 4 };
-            return true;
+            return typical;
         } catch (e) {
             console.warn("The graphics chip can’t run the trained bot.", e);
-            return false;
+            return null;
         } finally {
             model = null;
         }
