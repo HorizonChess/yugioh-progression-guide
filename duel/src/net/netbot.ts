@@ -5,6 +5,7 @@ import type { FeatureTable } from './data';
 import { applyChoice, netAnswers, newMemory, observe, type Pending, type PlayerMemory } from './obs';
 import { overlook } from './overlook';
 import { sample, type Policy } from './policy';
+import type { WinSearch } from './win-search';
 import { cardRows, rng } from './data';
 
 /*
@@ -25,7 +26,8 @@ export class NetBot {
     private readonly salt: number;
 
     constructor(private readonly policy: Policy, private readonly table: FeatureTable, private readonly temperature = 0, seed?: number, private readonly floor = 0,
-        /** How likely it overlooks a Spell or Trap in a turn. */ private readonly misses = 0) {
+        /** How likely it overlooks a Spell or Trap in a turn. */ private readonly misses = 0,
+        /** Looks for a win this turn first. */ readonly wins: WinSearch | null = null) {
         this.rand = rng(seed);
         this.salt = Math.floor(this.rand() * 2 ** 31);
     }
@@ -43,8 +45,18 @@ export class NetBot {
         return mem;
     }
 
+    /** The first move of a line that wins this turn, if there is one that works more often than the net expects to win anyway. */
+    async winNow(m: OcgMessage, duel: DuelSession, team: Team, key?: string): Promise<OcgResponse | null> {
+        const mem = this.memoryOf(duel, key)[team], line = await this.wins?.find(duel, team, m, mem);
+        if (!line || line.odds < 0.5) return null;
+        const [ev] = await this.policy.evaluate([observe(duel, team, m, null, { ...mem }, this.table).obs]);
+        return line.odds >= (1 + ev!.value) / 2 ? this.wins!.take(duel, team, m, mem, line) : null;
+    }
+
     async answer(m: OcgMessage, duel: DuelSession, team: Team, key?: string): Promise<OcgResponse> {
         if (!netAnswers(m)) return heuristicAnswer(m, duel, team);
+        const win = await this.winNow(m, duel, team, key);
+        if (win) return win;
         const mem = this.memoryOf(duel, key);
         let pending: Pending | null = null;
         for (let guard = 0; guard < 64; guard++) {

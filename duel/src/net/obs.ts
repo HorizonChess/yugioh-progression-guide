@@ -123,7 +123,7 @@ export interface Pending {
 }
 
 /** One option: its answer (for a full answer) or the pick it makes in a run. */
-type Option = {
+export type Option = {
     kind: OptKind; ptr: Loc | null; desc?: bigint; code?: number; direct?: boolean; answer?: OcgResponse; pick?: number;
     /** A declared value: its one-hot slot, its size (numbers), how many known cards of mine / the rival's have it. */
     value?: number; size?: number; mine?: number; theirs?: number;
@@ -276,7 +276,7 @@ function withBit(known: Map<number, number>, field: 'race' | 'attribute', bit: b
 }
 
 /** The legal options of a question (given the picks so far in a run). */
-function optionsOf(m: OcgMessage, pending: Pending | null, mem: PlayerMemory, view: DuelView, duel: DuelSession, team: Team): Option[] {
+export function optionsOf(m: OcgMessage, pending: Pending | null, mem: PlayerMemory, view: DuelView, duel: DuelSession, team: Team): Option[] {
     const turn = view.turn;
     const picked = new Set(pending?.picked ?? []);
     switch (m.type) {
