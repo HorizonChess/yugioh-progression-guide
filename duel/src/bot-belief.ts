@@ -129,7 +129,10 @@ export function guessScript(duel: DuelSession, team: Team, belief: Belief, rand:
         const j = Math.floor(rand() * (i + 1));
         [own[i], own[j]] = [own[j]!, own[i]!];
     }
+    const skip = 1 + Math.floor(rand() * 1000);
     return [
+        // The copy carries the duel's own random numbers: without this it would know how the real coins, dice and shuffles to come fall.
+        `for i=1,${skip} do Duel.GetRandomNumber(0,1) end`,
         'local function re(c,code) if code and code>0 and c:GetOriginalCode()~=code then c:Recreate(code,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,true) end end',
         'local function each(g,list) local i=1 for c in aux.Next(g) do re(c,list[i]) i=i+1 end end',
         `each(Duel.GetFieldGroup(${rival},LOCATION_HAND,0),${list(view.opp.hand.length, belief.any)})`,

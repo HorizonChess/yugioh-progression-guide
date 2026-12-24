@@ -35,8 +35,10 @@ export interface LookAheadOptions {
     by: 'net' | 'plain';
     /** Whole turns played on after this one before a copy is scored: 1, to the start of its own next turn; 0, to the start of the rival's. */
     turns: number;
+    /** Looks ahead at the questions within an effect or a summon too: which card, attack or defence position, yes or no, which option. */
+    more: boolean;
 }
-export const LOOK_AHEAD: LookAheadOptions = { k: 4, minOdds: 0.03, round: 4, guesses: 8, z: 1, zStop: 2.5, budget: 2500, by: 'net', turns: 1 };
+export const LOOK_AHEAD: LookAheadOptions = { k: 4, minOdds: 0.03, round: 4, guesses: 8, z: 1, zStop: 2.5, budget: 2500, by: 'net', turns: 1, more: false };
 /**
  * For a quick graphics chip and plenty of memory (48 copies at once, 770 MB): more moves tried, at more guesses, asked about together,
  * which such a chip answers about as fast as a few (ygo-selfplay scripts/how-strong.ts, 1,205 decisions: +1.06 points of win rate against +0.72).
@@ -49,6 +51,7 @@ export const STRONG: LookAheadOptions = { ...LOOK_AHEAD, k: 6, minOdds: 0.005, r
 export const LIGHT: LookAheadOptions = { ...LOOK_AHEAD, round: 2, guesses: 4, turns: 0, budget: 2000 };
 
 const SEARCHED = new Set<number>([M.SELECT_IDLECMD, M.SELECT_BATTLECMD, M.SELECT_CHAIN]);
+const MORE = new Set<number>([M.SELECT_CARD, M.SELECT_TRIBUTE, M.SELECT_POSITION, M.SELECT_EFFECTYN, M.SELECT_YESNO, M.SELECT_OPTION]);
 /** Decisions a copy plays on at most before it's scored. */
 const HORIZON = 160;
 
@@ -83,22 +86,38 @@ export class LookAhead {
     }
 
     async answer(m: OcgMessage, duel: DuelSession, team: Team, key?: string): Promise<OcgResponse> {
-        if (!this.ready || !SEARCHED.has(m.type)) {
+        const within = this.opts.more && MORE.has(m.type);
+        if (!this.ready || !(within || SEARCHED.has(m.type))) {
             if (!this.ready && SEARCHED.has(m.type)) this.sample ??= observe(duel, team, m, null, this.plain.memoryOf(duel, key)[team], this.table).obs;
             return this.plain.answer(m, duel, team, key);
         }
         const mem = this.plain.memoryOf(duel, key)[team];
         const root = observe(duel, team, m, null, mem, this.table);
-        if (root.options.length <= 1) return this.plain.answer(m, duel, team, key);
+        if (root.options.length <= 1 && !within) return this.plain.answer(m, duel, team, key);
         const win = await this.plain.winNow(m, duel, team, key);
         if (win) return win;
+        // (Cards picked one after another: each pick is looked at, given those before it, all within one decision's time.)
+        const end = performance.now() + this.opts.budget;
+        let built = root, pending: Pending | null = null;
+        for (let guard = 0; guard < 64; guard++) {
+            const best = built.options.length > 1 ? await this.choose(m, duel, team, built, mem, pending, end) : 0;
+            const r = applyChoice(m, built, best, pending, mem);
+            if ('answer' in r) return r.answer;
+            pending = r.pending;
+            built = observe(duel, team, m, pending, mem, this.table);
+        }
+        return this.plain.answer(m, duel, team, key);
+    }
+
+    /** The option to play: the net's own, or one that did better in the copies. */
+    private async choose(m: OcgMessage, duel: DuelSession, team: Team, root: ReturnType<typeof observe>, mem: PlayerMemory, pending: Pending | null, end: number): Promise<number> {
         this.stats.asked++;
         const [ev] = await this.policy.evaluate([root.obs]);
         const lg = ev!.logits, order = [...lg.keys()].sort((a, b) => lg[b]! - lg[a]!), own = order[0]!;
-        const { k, minOdds, round, guesses, z, zStop, budget } = this.opts;
+        const { k, minOdds, round, guesses, z, zStop } = this.opts;
         let rivals = order.slice(1, k).filter((i) => lg[i]! - lg[own]! >= Math.log(minOdds)), best = own;
-        if (rivals.length) {
-            const started = performance.now(), end = started + budget;
+        if (rivals.length && this.ready && performance.now() < end) {
+            const started = performance.now();
             this.stats.searched++;
             const diffs = new Map<number, number[]>(rivals.map((i) => [i, []]));
             /** How far ahead of the net's own move, and the standard error (a little added: few guesses can agree by luck). */
@@ -109,7 +128,7 @@ export class LookAhead {
                 return { mean, se: Math.sqrt((d.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, n - 1) + 0.02) / n) };
             };
             for (let done = 0; done < guesses && rivals.length; done += round) {
-                const t0 = performance.now(), scores = await this.tryMoves(duel, team, m, root, mem, [own, ...rivals], round, end).catch((e: unknown) => {
+                const t0 = performance.now(), scores = await this.tryMoves(duel, team, m, root, mem, pending, [own, ...rivals], round, end).catch((e: unknown) => {
                     // (The graphics chip was taken away, or memory ran out: the net plays on alone.)
                     console.warn('The bot stops looking ahead.', e);
                     this.ready = false;
@@ -140,12 +159,11 @@ export class LookAhead {
             if (best !== own) this.stats.changed++;
             this.stats.ms += performance.now() - started;
         }
-        const r = applyChoice(m, root, best, null, mem);
-        return 'answer' in r ? r.answer : this.plain.answer(m, duel, team, key);
+        return best;
     }
 
     /** Each move's score at each of `guesses` guesses (null: that copy failed); null if time ran out on the way. */
-    private async tryMoves(duel: DuelSession, team: Team, m: OcgMessage, root: ReturnType<typeof observe>, mem: PlayerMemory, moves: number[], guesses: number, end: number): Promise<Map<number, (number | null)[]> | null> {
+    private async tryMoves(duel: DuelSession, team: Team, m: OcgMessage, root: ReturnType<typeof observe>, mem: PlayerMemory, pending: Pending | null, moves: number[], guesses: number, end: number): Promise<Map<number, (number | null)[]> | null> {
         await this.forks.ready(guesses * moves.length);
         const belief = beliefOf(duel, team), startTurn = turnOf(duel), copies: { c: Copy; g: number }[] = [];
         try {
@@ -154,16 +172,16 @@ export class LookAhead {
                 // The first copy with this guess is the pattern for the other moves' (made before any of them plays).
                 let pattern: DuelSession | null = null;
                 for (const move of moves) {
-                    const c = this.copyOf(pattern ?? duel, duel, team, m, move, mem, pattern ? null : guessScript(duel, team, belief, rng(seed)));
+                    const c = this.copyOf(pattern ?? duel, duel, team, m, move, mem, pattern ? null : safeGuess(guessScript(duel, team, belief, rng(seed)), team, m));
                     if (!c) continue;
                     pattern ??= c.duel;
                     copies.push({ c, g });
                 }
             }
             for (const { c } of copies) {
-                const r = applyChoice(m, root, c.move, null, c.mem[team]);
+                const r = applyChoice(m, root, c.move, pending, c.mem[team]);
                 if ('answer' in r) this.play(c, r.answer);
-                else c.failed = true;
+                else c.pending = r.pending;
             }
             const atLeaf = (c: Copy) => c.decisions >= HORIZON || turnOf(c.duel) > startTurn + this.opts.turns;
             for (let n = 0; n < HORIZON * 2; n++) {
@@ -265,4 +283,29 @@ export class LookAhead {
             c.failed = true;
         }
     }
+}
+
+/**
+ * The guess, less what an effect under way may already hold on to. The guess turns cards into others where they lie: asked in
+ * the middle of an effect ("which card from your Deck?", "Special Summon?"), the very cards on offer would become other cards.
+ * So then the player's own Deck keeps its cards (shuffled where none of them is on offer: its real order would show the next
+ * draws), and so do the rival's hand and Deck when cards there are on offer (the player sees those).
+ */
+export function safeGuess(script: string, team: Team, m: OcgMessage): string {
+    if (SEARCHED.has(m.type)) return script;
+    const lines = script.split('\n'), at = lines.findIndex((l) => l.includes(`Duel.GetFieldGroup(${team},LOCATION_DECK,0)`));
+    if (at < 0) throw new Error('The guess has no own Deck to leave alone');
+    const offered = 'selects' in m ? (m.selects as { controller?: number; location?: number }[]) : [];
+    const has = (of: number, loc: number) => offered.some((c) => c.controller === of && ((c.location ?? 0) & loc) !== 0);
+    const kept = lines.slice(0, at).filter((l) => !(has(1 - team, 2) && l.includes('LOCATION_HAND')) && !(has(1 - team, 1) && l.includes('LOCATION_DECK')));
+    // The Deck's real order would show the player its next draws: its cards change places, as in any guess (the engine allows no
+    // shuffling here), but for those the question names, which an effect may be holding ("Special Summon it in which position?").
+    if (!has(team, 1)) {
+        const code = 'code' in m ? Number(m.code) || 0 : 0;
+        const order = /P=(\{[\d,]*\})/.exec(lines[at + 1] ?? '')?.[1];
+        if (!order) throw new Error('The guess has no order for the own Deck');
+        kept.push(`local g=Duel.GetMatchingGroup(function(c) return c:GetOriginalCode()~=${code} end,${team},LOCATION_DECK,0,nil) local codes={} for c in aux.Next(g) do codes[#codes+1]=c:GetOriginalCode() end`,
+            `local out={} for _,p in ipairs(${order}) do if codes[p] then out[#out+1]=codes[p] end end each(g,out)`);
+    }
+    return kept.join('\n');
 }
