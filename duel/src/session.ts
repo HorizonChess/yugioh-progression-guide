@@ -261,6 +261,8 @@ interface Question {
 }
 
 /** A session's fields its saved state leaves alone (what it plays with), and keeps as they are, not copied (its duel in the core). */
+/** Times a bot uses one card's effect in a turn, at most, where it's free not to. */
+const MOST_USES = 6;
 const SHARED = new Set(['engine', 'setup', 'options', 'core', 'show']), AS_IS = new Set(['handle']);
 /** A deep copy of plain data and class instances (kept as their class), sharing functions. */
 function copyOf<T>(v: T, seen = new Map<unknown, unknown>()): T {
@@ -744,10 +746,26 @@ export class DuelSession {
     private noteCall(response: OcgResponse) {
         if (this.calling && response.type === R.SELECT_OPTION) this.call = { team: this.calling.team, heads: response.index === this.calling.heads };
         this.calling = null;
+        const used = this.usedBy(this.lastAsked, response);
+        if (used) this.uses[used] = (this.uses[used] ?? 0) + 1;
     }
 
     private botDecides(m: OcgMessage, team: Team): OcgResponse {
-        return (this.options.answerer ?? botAnswer)(m, this, team, this.setup.solo);
+        return this.notForever(m, (this.options.answerer ?? botAnswer)(m, this, team, this.setup.solo));
+    }
+    /** How often each player used each card's effect this turn (by player and card), by the answers given. */
+    private uses: Record<string, number> = {};
+    /** The effect an answer uses, where it was free not to. */
+    private usedBy(m: OcgMessage | null, a: OcgResponse): string | null {
+        if (m?.type === M.SELECT_EFFECTYN && a.type === R.SELECT_EFFECTYN && a.yes) return `${m.player}:${m.code}`;
+        if (m?.type === M.SELECT_CHAIN && a.type === R.SELECT_CHAIN && a.index !== null && !m.forced) return `${m.player}:${m.selects[a.index]?.code}`;
+        return null;
+    }
+    /** A bot's answer, but no to an effect it already used many times this turn: two Manticores of Darkness bring each other back for ever. */
+    private notForever(m: OcgMessage, a: OcgResponse): OcgResponse {
+        const used = this.usedBy(m, a);
+        if (!used || (this.uses[used] ?? 0) < MOST_USES) return a;
+        return a.type === R.SELECT_CHAIN ? { type: R.SELECT_CHAIN, index: null } : { type: R.SELECT_EFFECTYN, yes: false };
     }
 
     /** The bot's question the duel stopped at (`pauseForBot`), for `botThink()`. */
@@ -768,7 +786,7 @@ export class DuelSession {
         const waiting = this.botWaiting;
         if (!waiting || !this.handle) return;
         this.botWaiting = null;
-        this.feed(answer ?? this.botDecides(waiting.m, waiting.team));
+        this.feed(answer ? this.notForever(waiting.m, answer) : this.botDecides(waiting.m, waiting.team));
         this.run();
     }
 
@@ -884,6 +902,7 @@ export class DuelSession {
                     this.turn++;
                     this.turnPlayer = m.player as Team;
                     this.botActions = 0;
+                    this.uses = {};
                     out.push({ k: 'turn', team: m.player as Team, turn: this.turn });
                     break;
                 case M.NEW_PHASE:
