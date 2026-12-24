@@ -66,7 +66,7 @@ export class LookAhead {
      * `mover`: a smaller, faster net that plays the copies on, if there is one; `policy` chooses the moves tried and judges where the copies end.
      * `leave`: asked now and then while it thinks; true makes it answer at once with what it has (the player left the game).
      */
-    constructor(private readonly plain: NetBot, readonly policy: Policy, private readonly table: FeatureTable, readonly opts: LookAheadOptions = LOOK_AHEAD, private readonly leave: () => boolean = () => false, seed?: number, private readonly mover: Policy = policy) {
+    constructor(readonly plain: NetBot, readonly policy: Policy, private readonly table: FeatureTable, readonly opts: LookAheadOptions = LOOK_AHEAD, private readonly leave: () => boolean = () => false, seed?: number, private readonly mover: Policy = policy) {
         this.rand = rng(seed ?? Math.floor(Math.random() * 2 ** 31));
     }
 
@@ -78,6 +78,8 @@ export class LookAhead {
         const mem = this.plain.memoryOf(duel, key)[team];
         const root = observe(duel, team, m, null, mem, this.table);
         if (root.options.length <= 1) return this.plain.answer(m, duel, team, key);
+        const win = await this.plain.winNow(m, duel, team, key);
+        if (win) return win;
         this.stats.asked++;
         const [ev] = await this.policy.evaluate([root.obs]);
         const lg = ev!.logits, order = [...lg.keys()].sort((a, b) => lg[b]! - lg[a]!), own = order[0]!;

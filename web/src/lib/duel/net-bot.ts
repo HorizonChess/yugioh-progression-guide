@@ -6,6 +6,7 @@ import { LookAhead } from "@ygo/duel/net/look-ahead";
 import { NetBot } from "@ygo/duel/net/netbot";
 import type { Obs } from "@ygo/duel/net/obs";
 import { OnnxPolicy } from "@ygo/duel/net/policy";
+import { WIN_SEARCH, WinSearch } from "@ygo/duel/net/win-search";
 
 /*
  * The bot, at every level: a neural net trained by self-play (the ygo-selfplay repo), run in the duel worker with
@@ -21,7 +22,7 @@ export const NET_BOT = "now-00240";
 /**
  * How each level plays the same net. All make the move they rate best; the easier ones overlook some of their Spells and
  * Traps for a turn (duel/src/net/overlook.ts, `misses`: how likely), so they miss chances but don't make silly moves on purpose.
- * Hard also looks ahead, where there's a graphics chip for it.
+ * Hard also looks for a win this turn (win-search.ts, on any device), and looks ahead, where there's a graphics chip for it.
  */
 export const NET_LEVELS: Record<BotLevel, { misses: number }> = {
     easy: { misses: 0.6 },
@@ -87,7 +88,7 @@ export async function netBot(dir: string, rows: Record<string, CardRow>, level: 
     const policy = await loadPolicy(dir, rows);
     const { misses } = NET_LEVELS[level];
     if (!policy) return null;
-    const plain = new NetBot(policy, policy.table, 0, undefined, 0, misses);
+    const plain = new NetBot(policy, policy.table, 0, undefined, 0, misses, level === "hard" ? new WinSearch(WIN_SEARCH, leave) : null);
     return level === "hard" ? new LookAhead(plain, policy, policy.table, undefined, leave) : plain;
 }
 

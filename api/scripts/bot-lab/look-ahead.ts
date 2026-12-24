@@ -4,6 +4,7 @@
 //   ENGINE_DATA=... npx tsx scripts/bot-lab/look-ahead.ts --budget 2500 --minutes 10 --workers 6 [--rival plain] [--first 0] [--out file.jsonl]
 // --chip <folder of onnxruntime-node>: many positions at once go to the graphics card, as they do in a browser with WebGPU.
 // --mover small.onnx: a small net (ygo-selfplay learner/student.py) plays the copies on.
+// --wins: it looks for a win this turn first (win-search.ts); --wins only: that alone, without the look-ahead.
 // --rival plain: the look-ahead against the trained bot without it, instead of both against the hard bot.
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -16,12 +17,13 @@ import { loadNetData, setNetCardRows, useNetData } from '@ygo/duel/net/data';
 import { EventLog } from '@ygo/duel/net/events';
 import { LookAhead, LOOK_AHEAD } from '@ygo/duel/net/look-ahead';
 import { NetBot } from '@ygo/duel/net/netbot';
+import { WIN_SEARCH, WinSearch } from '@ygo/duel/net/win-search';
 import { OnnxPolicy } from '@ygo/duel/net/policy';
 import { DUEL_RULES, DuelSession, type Team } from '@ygo/duel/session';
 import { findDataDir, loadEngine } from '../../src/duel/engine';
 
 const { values: args } = parseArgs({ options: { net: { type: 'string', default: 'now-00240' }, budget: { type: 'string', default: '2500' }, minutes: { type: 'string', default: '10' }, workers: { type: 'string', default: '6' },
-    first: { type: 'string', default: '0' }, k: { type: 'string' }, by: { type: 'string', default: 'net' }, mover: { type: 'string' }, chip: { type: 'string' }, round: { type: 'string' }, guesses: { type: 'string' }, rival: { type: 'string', default: 'hard' }, out: { type: 'string', default: 'look-ahead.jsonl' }, worker: { type: 'string' } } });
+    first: { type: 'string', default: '0' }, k: { type: 'string' }, by: { type: 'string', default: 'net' }, mover: { type: 'string' }, wins: { type: 'string' }, chip: { type: 'string' }, round: { type: 'string' }, guesses: { type: 'string' }, rival: { type: 'string', default: 'hard' }, out: { type: 'string', default: 'look-ahead.jsonl' }, worker: { type: 'string' } } });
 const out = path.resolve(args.out), until = Date.now() + 60_000 * Number(args.minutes);
 interface Row { deal: number; seat: Team; bot: 'look' | 'plain'; score: number; turns: number; times: number[]; changed: number; searched: number; late: number }
 
@@ -46,7 +48,8 @@ if (args.worker !== undefined) {
     const decks = DUELISTS.flatMap((d) => d.eras.flatMap((e) => [`${d.id}:${e.id}`, ...(e.competitive ? [`${d.id}:${e.id}+`] : [])]).map((key) => duelistDeck(d, key.split(':')[1]!).deck));
 
     const play = async (deal: number, seat: Team, bot: 'look' | 'plain') => {
-        const look = new LookAhead(plain, policy, data.table, opts, undefined, deal * 2 + seat, small);
+        const wins = args.wins ? new WinSearch(WIN_SEARCH, undefined, deal * 2 + seat) : null, net = wins ? new NetBot(policy, data.table, 0, undefined, 0, 0, wins) : plain;
+        const look = new LookAhead(net, policy, data.table, opts, undefined, deal * 2 + seat, small);
         let next: OcgResponse | null = null;
         const duel = new DuelSession(engine, { seed: [String(90_000 + deal), '11400714819323198485', String(deal * 7 + 3), '2685821657736338717'], mode: 'MR3', decks: [decks[(deal * 7 + 3) % decks.length], decks[(deal * 11 + 8) % decks.length]], names: ['a', 'b'], bots: [true, true], botLevel: 'hard', rules: DUEL_RULES } as never,
             { pauseForBot: true, unwatched: true, answerer: (m: OcgMessage, d: DuelSession, t: Team) => { const a = next; next = null; return a ?? botAnswer(m, d, t); } });
@@ -54,14 +57,14 @@ if (args.worker !== undefined) {
         duel.start();
         const times: number[] = [];
         for (let n = 0; n < 6000 && duel.botToThink; n++) {
-            const q = duel.botQuestion!, before = look.stats.searched, t0 = performance.now();
-            if (q.team === seat) next = await (bot === 'look' ? look : plain).answer(q.m, duel, q.team);
+            const q = duel.botQuestion!, count = () => look.stats.searched + (wins?.stats.searched ?? 0), before = count(), t0 = performance.now();
+            if (q.team === seat) next = await (bot === 'look' ? (args.wins === 'only' ? net : look) : plain).answer(q.m, duel, q.team);
             else if (args.rival === 'plain') next = await plain.answer(q.m, duel, q.team);
-            if (look.stats.searched > before) times.push(Math.round(performance.now() - t0));
+            if (count() > before) times.push(Math.round(performance.now() - t0));
             duel.botThink();
         }
         const w = duel.result?.winner ?? null;
-        appendFileSync(out, JSON.stringify({ deal, seat, bot, score: w === null ? 0.5 : w === seat ? 1 : 0, turns: duel.view(0).turn, times, changed: look.stats.changed, searched: look.stats.searched, late: look.stats.late } satisfies Row) + '\n');
+        appendFileSync(out, JSON.stringify({ deal, seat, bot, score: w === null ? 0.5 : w === seat ? 1 : 0, turns: duel.view(0).turn, times, changed: look.stats.changed + (wins?.stats.found ?? 0), searched: look.stats.searched + (wins?.stats.searched ?? 0), late: look.stats.late + (wins?.stats.late ?? 0) } satisfies Row) + '\n');
         duel.destroy();
     };
     for (let deal = Number(args.first) + Number(args.worker); Date.now() < until; deal += Number(args.workers)) {

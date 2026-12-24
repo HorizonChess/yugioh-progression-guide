@@ -155,16 +155,19 @@ async function play(step: () => void) {
 }
 
 /**
- * Gets the look-ahead ready: the scripts of the cards it may imagine in the player's hand (about 600 small files, kept by the
- * browser for good), fetched while the game goes on, and the net on the graphics chip, tried on the bot's first question. Until
- * then, or where either fails, the net plays without it.
+ * Gets the hard bot's thinking ready while the game goes on: the scripts of the cards it may imagine in the player's hand (about
+ * 600 small files, kept by the browser for good), all that looking for a win needs; then, for looking ahead, the net on the
+ * graphics chip, tried on the bot's first question. Until then, or where either fails, the net plays without it.
  */
 async function prepare(bot: LookAhead, dir: string) {
-    bot.ready = false;
+    const wins = bot.plain.wins!;
+    bot.ready = wins.ready = false;
     try {
+        await fetchScripts(guessCards().map((c) => `c${c}.lua`));
+        wins.ready = true;
+        console.info("The trained bot looks for wins from here.");
         while (!bot.sample && net === bot) await new Promise((r) => setTimeout(r, 200));
         if (net !== bot || !(await speedUp(dir, bot.policy as OnnxPolicy, () => bot.sample))) return;
-        await fetchScripts(guessCards().map((c) => `c${c}.lua`));
         bot.ready = true;
         console.info("The trained bot looks ahead from here.");
     } catch (e) {
