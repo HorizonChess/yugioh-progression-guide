@@ -2,6 +2,7 @@ import * as ort from "onnxruntime-web/wasm";
 import type { BotLevel } from "@ygo/shared";
 import type { CardRow } from "@ygo/duel/engine";
 import { loadNetData, setNetCardRows, useNetData } from "@ygo/duel/net/data";
+import { LookAhead } from "@ygo/duel/net/look-ahead";
 import { NetBot } from "@ygo/duel/net/netbot";
 import { OnnxPolicy } from "@ygo/duel/net/policy";
 
@@ -32,11 +33,16 @@ export const netPlays = (level: string): level is BotLevel => level in NET_LEVEL
 
 let loading: Promise<OnnxPolicy | null> | null = null;
 
-/** The net bot at `level`, its net loaded once per worker; null if it can't be (then the hand-made bot plays). `dir`: where public/bot is served. */
-export async function netBot(dir: string, rows: Record<string, CardRow>, level: BotLevel): Promise<NetBot | null> {
+/**
+ * The net bot at `level`, its net loaded once per worker; null if it can't be (then the hand-made bot plays). `dir`: where public/bot is served.
+ * Hard also plays its likeliest moves on before choosing (look-ahead.ts), and answers at once when `leave` says the player has done something else.
+ */
+export async function netBot(dir: string, rows: Record<string, CardRow>, level: BotLevel, leave: () => boolean): Promise<NetBot | LookAhead | null> {
     const policy = await loadPolicy(dir, rows);
     const { temperature, floor } = NET_LEVELS[level];
-    return policy && new NetBot(policy, policy.table, temperature, undefined, floor);
+    if (!policy) return null;
+    const plain = new NetBot(policy, policy.table, temperature, undefined, floor);
+    return level === "hard" ? new LookAhead(plain, policy, policy.table, undefined, leave) : plain;
 }
 
 function loadPolicy(dir: string, rows: Record<string, CardRow>): Promise<OnnxPolicy | null> {

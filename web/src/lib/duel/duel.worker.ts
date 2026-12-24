@@ -6,6 +6,8 @@ import { createEngine, type CardRow, type Engine } from "@ygo/duel/engine";
 import { DuelSession, type DuelSetup, type Team } from "@ygo/duel/session";
 import { botTuning } from "@ygo/duel/bot";
 import { EventLog } from "@ygo/duel/net/events";
+import { guessCards } from "@ygo/duel/bot-belief";
+import { LookAhead } from "@ygo/duel/net/look-ahead";
 import type { NetBot } from "@ygo/duel/net/netbot";
 import { netBot, netPlays } from "./net-bot";
 
@@ -113,7 +115,7 @@ let session: DuelSession | null = null;
 /** How many of the game's answers the page has been sent. */
 let sent = 0;
 /** The trained bot, when it plays this game (net-bot.ts), else null: the hand-made bot. */
-let net: NetBot | null = null;
+let net: NetBot | LookAhead | null = null;
 
 function build(answers: readonly OcgResponse[]) {
     session?.destroy();
@@ -148,6 +150,20 @@ async function play(step: () => void) {
         if (round >= 3) throw new Error(`Card scripts missing: ${[...misses].join(", ")}`);
         await fetchScripts(misses);
         if (before) build(before);
+    }
+}
+
+/**
+ * Gets the look-ahead ready: the scripts of the cards it may imagine in the player's hand (about 600 small files, kept by the
+ * browser for good), fetched while the game goes on. Until they're here, or if they don't come, the net plays without it.
+ */
+async function prepare(bot: LookAhead) {
+    bot.ready = false;
+    try {
+        await fetchScripts(guessCards().map((c) => `c${c}.lua`));
+        bot.ready = true;
+    } catch (e) {
+        console.warn("The look-ahead's cards didn't load; the trained bot plays without it.", e);
     }
 }
 
@@ -196,7 +212,8 @@ async function handle(m: ToWorker) {
             booked = m.device.over;
             const e = await loadEngine(m.base, m.device.engine);
             const level = setup.botLevel ?? "normal";
-            net = !setup.solo && setup.bots.some(Boolean) && netPlays(level) ? await netBot(m.botDir, engineRows, level) : null;
+            net = !setup.solo && setup.bots.some(Boolean) && netPlays(level) ? await netBot(m.botDir, engineRows, level, () => inbox > 0) : null;
+            if (net instanceof LookAhead) void prepare(net);
             for (const [code, base] of Object.entries(m.device.learned)) e.learnAs(Number(code), base);
             const codes = [...setup.decks.flatMap((d) => [...d.main, ...d.extra]), ...Object.values(m.device.learned)];
             await fetchScripts(codes.map((c) => `c${c}.lua`));

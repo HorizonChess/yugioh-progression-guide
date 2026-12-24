@@ -43,6 +43,9 @@ function duelistPool(): Map<number, number> {
     return pool;
 }
 
+/** Every card a guess may bring in besides the two decks' own (a browser has to fetch their scripts first). */
+export const guessCards = (): number[] => [...duelistPool().keys()];
+
 function weighted(entries: [number, number][]): Weighted {
     const codes: number[] = [], weights: number[] = [];
     let total = 0;

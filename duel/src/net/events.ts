@@ -213,6 +213,26 @@ export class EventLog {
         return log;
     }
 
+    /** Takes over `from`'s state (a copy of its duel, forks.ts): what changes in place is copied, the events themselves shared. */
+    load(from: EventLog) {
+        for (const t of [0, 1] as const) {
+            this.lists[t] = [...from.lists[t]];
+            this.plays[t] = [...from.plays[t]];
+            this.ids[t] = from.ids[t]!;
+            this.total[t] = from.total[t]!;
+            this.epochs[t] = new Map(from.epochs[t]);
+            this.seen[t] = new Map(from.seen[t]);
+            this.ownHand[t] = new Map(from.ownHand[t]);
+            const c = from.cause[t];
+            this.cause[t] = { chain: [...c.chain], activated: new Set(c.activated), phase: c.phase, pending: c.pending.map((p) => ({ ...p })) };
+            this.hands[t].known.splice(0, Infinity, ...from.hands[t].known.map((k) => ({ ...k })));
+            this.hands[t].arrivals.splice(0, Infinity, ...from.hands[t].arrivals);
+        }
+        this.stories.clear();
+        for (const [k, s] of from.stories) this.stories.set(k, { ...s });
+        this.battle = from.battle;
+    }
+
     static of(duel: DuelSession): EventLog | undefined {
         return registry.get(duel);
     }

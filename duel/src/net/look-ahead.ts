@@ -1,0 +1,231 @@
+import { OcgMessageType as M, type OcgMessage, type OcgResponse } from 'ocgcore-wasm';
+import { heuristicAnswer } from '../bot';
+import { beliefOf, guessScript, rng } from '../bot-belief';
+import type { DuelSession, Team } from '../session';
+import type { FeatureTable } from './data';
+import { EventLog } from './events';
+import { Forks } from './forks';
+import type { NetBot } from './netbot';
+import { applyChoice, netAnswers, newMemory, observe, type Pending, type PlayerMemory } from './obs';
+import type { Policy } from './policy';
+
+/*
+ * The trained bot's look-ahead, on the player's device. At its main-phase, battle and chain decisions, its few likeliest
+ * moves are each played on in copies of the duel, the net playing both sides, to the start of its next turn, and scored
+ * by the net's value there. What it can't see is guessed anew for each round of copies, the same guess for every move, so
+ * most of the luck cancels. The net's own move stands unless another beats it by more than the noise. It thinks for
+ * `budget` milliseconds at most: a slow phone looks at fewer guesses, not longer.
+ *
+ * Measured in the self-play repo (ygo-selfplay src/careful-search.ts), without a time limit: 63.7% ± 2.0 against the
+ * hand-made hard bot, where the net alone has 57.9% on the same deals.
+ */
+export interface LookAheadOptions {
+    /** Moves tried beside each other at most, and the least odds (of the likeliest one's) a move needs to be tried. */
+    k: number;
+    minOdds: number;
+    /** Guesses a round (each needs a copy per move, 16 MB each), and at most. */
+    round: number;
+    guesses: number;
+    /** Standard errors a move must be ahead by: at the end, and to stop early. */
+    z: number;
+    zStop: number;
+    /** Milliseconds a decision may take. */
+    budget: number;
+    /** Who plays the copies on: the net (about 25 of its answers a copy), or the hand-made bot's plain play (the net only judges where it ends). */
+    by: 'net' | 'plain';
+}
+export const LOOK_AHEAD: LookAheadOptions = { k: 3, minOdds: 0.03, round: 2, guesses: 8, z: 1, zStop: 2.5, budget: 2500, by: 'net' };
+
+const SEARCHED = new Set<number>([M.SELECT_IDLECMD, M.SELECT_BATTLECMD, M.SELECT_CHAIN]);
+/** Decisions a copy plays on at most before it's scored. */
+const HORIZON = 80;
+
+interface Copy {
+    duel: DuelSession;
+    answer: OcgResponse | null;
+    mem: [PlayerMemory, PlayerMemory];
+    pending: Pending | null;
+    move: number;
+    decisions: number;
+    value: number | null;
+    failed: boolean;
+}
+type Waiting = { readonly m: OcgMessage; readonly team: Team };
+const turnOf = (d: DuelSession) => (d as unknown as { turn: number }).turn;
+
+export class LookAhead {
+    /** Whether to look ahead at all now (a browser first fetches the scripts of the cards it may guess); if not, the net alone plays. */
+    ready = true;
+    readonly stats = { asked: 0, searched: 0, changed: 0, guesses: 0, ms: 0, late: 0 };
+    private readonly forks = new Forks();
+    private readonly rand: () => number;
+
+    /** `leave`: asked now and then while it thinks; true makes it answer at once with what it has (the player left the game). */
+    constructor(private readonly plain: NetBot, private readonly policy: Policy, private readonly table: FeatureTable, readonly opts: LookAheadOptions = LOOK_AHEAD, private readonly leave: () => boolean = () => false, seed?: number) {
+        this.rand = rng(seed ?? Math.floor(Math.random() * 2 ** 31));
+    }
+
+    async answer(m: OcgMessage, duel: DuelSession, team: Team, key?: string): Promise<OcgResponse> {
+        if (!this.ready || !SEARCHED.has(m.type)) return this.plain.answer(m, duel, team, key);
+        const mem = this.plain.memoryOf(duel, key)[team];
+        const root = observe(duel, team, m, null, mem, this.table);
+        if (root.options.length <= 1) return this.plain.answer(m, duel, team, key);
+        this.stats.asked++;
+        const [ev] = await this.policy.evaluate([root.obs]);
+        const lg = ev!.logits, order = [...lg.keys()].sort((a, b) => lg[b]! - lg[a]!), own = order[0]!;
+        const { k, minOdds, round, guesses, z, zStop, budget } = this.opts;
+        let rivals = order.slice(1, k).filter((i) => lg[i]! - lg[own]! >= Math.log(minOdds)), best = own;
+        if (rivals.length) {
+            const started = performance.now(), end = started + budget;
+            this.stats.searched++;
+            const diffs = new Map<number, number[]>(rivals.map((i) => [i, []]));
+            /** How far ahead of the net's own move, and the standard error (a little added: few guesses can agree by luck). */
+            const ahead = (i: number) => {
+                const d = diffs.get(i)!, n = d.length;
+                if (!n) return { mean: 0, se: Infinity };
+                const mean = d.reduce((a, b) => a + b, 0) / n;
+                return { mean, se: Math.sqrt((d.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, n - 1) + 0.02) / n) };
+            };
+            for (let done = 0; done < guesses && rivals.length; done += round) {
+                const t0 = performance.now(), scores = await this.tryMoves(duel, team, m, root, mem, [own, ...rivals], round, end);
+                if (!scores) {
+                    this.stats.late++;
+                    break;
+                }
+                this.stats.guesses += round;
+                for (const i of rivals) scores.get(i)!.forEach((s, g) => {
+                    const base = scores.get(own)![g];
+                    if (s !== null && base !== null && base !== undefined) diffs.get(i)!.push(s - base);
+                });
+                if (rivals.some((i) => { const a = ahead(i); return a.mean > zStop * a.se; })) break;
+                rivals = rivals.filter((i) => { const a = ahead(i); return a.mean + a.se > 0; });
+                // (Not time for another round like this one.)
+                if (performance.now() + (performance.now() - t0) > end) break;
+            }
+            let most = 0;
+            for (const i of diffs.keys()) {
+                const a = ahead(i), sure = a.mean - z * a.se;
+                if (diffs.get(i)!.length > 1 && sure > most) {
+                    most = sure;
+                    best = i;
+                }
+            }
+            if (best !== own) this.stats.changed++;
+            this.stats.ms += performance.now() - started;
+        }
+        const r = applyChoice(m, root, best, null, mem);
+        return 'answer' in r ? r.answer : this.plain.answer(m, duel, team, key);
+    }
+
+    /** Each move's score at each of `guesses` guesses (null: that copy failed); null if time ran out on the way. */
+    private async tryMoves(duel: DuelSession, team: Team, m: OcgMessage, root: ReturnType<typeof observe>, mem: PlayerMemory, moves: number[], guesses: number, end: number): Promise<Map<number, (number | null)[]> | null> {
+        await this.forks.ready(guesses * moves.length);
+        const belief = beliefOf(duel, team), startTurn = turnOf(duel), copies: { c: Copy; g: number }[] = [];
+        try {
+            for (let g = 0; g < guesses; g++) {
+                const seed = Math.floor(this.rand() * 2 ** 31);
+                // The first copy with this guess is the pattern for the other moves' (made before any of them plays).
+                let pattern: DuelSession | null = null;
+                for (const move of moves) {
+                    const c = this.copyOf(pattern ?? duel, duel, team, m, move, mem, pattern ? null : guessScript(duel, team, belief, rng(seed)));
+                    if (!c) continue;
+                    pattern ??= c.duel;
+                    copies.push({ c, g });
+                }
+            }
+            for (const { c } of copies) {
+                const r = applyChoice(m, root, c.move, null, c.mem[team]);
+                if ('answer' in r) this.play(c, r.answer);
+                else c.failed = true;
+            }
+            const atLeaf = (c: Copy) => c.decisions >= HORIZON || turnOf(c.duel) > startTurn + 1;
+            for (let n = 0; n < HORIZON * 2; n++) {
+                const asks: { c: Copy; w: Waiting; leaf: boolean; built: ReturnType<typeof observe> }[] = [];
+                let live = 0;
+                for (const { c } of copies) {
+                    if (c.failed || c.value !== null) continue;
+                    live++;
+                    // (By plain play a copy goes straight on to where it's judged.)
+                    if (this.opts.by === 'plain') for (let w = c.duel.botQuestion; w && !c.failed && !c.duel.result && !atLeaf(c); w = c.duel.botQuestion) this.play(c, heuristicAnswer(w.m, c.duel, w.team));
+                    if (c.failed) continue;
+                    const over = c.duel.result;
+                    if (over) {
+                        c.value = over.winner === null ? 0 : over.winner === team ? 1 : -1;
+                        continue;
+                    }
+                    const w = c.duel.botQuestion;
+                    if (!w) {
+                        c.failed = true;
+                        continue;
+                    }
+                    const leaf = atLeaf(c);
+                    if (!leaf && !netAnswers(w.m)) {
+                        this.play(c, heuristicAnswer(w.m, c.duel, w.team));
+                        continue;
+                    }
+                    const built = observe(c.duel, w.team, w.m, c.pending, c.mem[w.team], this.table);
+                    if (built.options.length) asks.push({ c, w, leaf, built });
+                    else c.failed = true;
+                }
+                if (!live) break;
+                if (!asks.length) continue;
+                const evs = await this.policy.evaluate(asks.map((a) => a.built.obs));
+                asks.forEach(({ c, w, leaf, built }, i) => {
+                    if (leaf) {
+                        c.value = w.team === team ? evs[i]!.value : -evs[i]!.value;
+                        return;
+                    }
+                    const lg = evs[i]!.logits;
+                    let index = 0;
+                    for (let j = 1; j < lg.length; j++) if (lg[j]! > lg[index]!) index = j;
+                    const r = applyChoice(w.m, built, index, c.pending, c.mem[w.team]);
+                    if ('pending' in r) c.pending = r.pending;
+                    else {
+                        c.pending = null;
+                        this.play(c, r.answer);
+                    }
+                });
+                if (performance.now() > end) return null;
+                // (A breath, so a message to the worker can come in.)
+                if (n % 4 === 3) {
+                    await new Promise((r) => setTimeout(r, 0));
+                    if (this.leave()) return null;
+                }
+            }
+            const out = new Map<number, (number | null)[]>(moves.map((i) => [i, new Array<number | null>(guesses).fill(null)]));
+            for (const { c, g } of copies) if (!c.failed && c.value !== null) out.get(c.move)![g] = c.value;
+            return out;
+        } finally {
+            for (const { c } of copies) this.forks.release(c.duel);
+        }
+    }
+
+    /** A copy of `from` (the duel, or a copy of it with its guess made) for `move`; `script`: the guess to make in it. */
+    private copyOf(from: DuelSession, duel: DuelSession, team: Team, m: OcgMessage, move: number, mem: PlayerMemory, script: string | null): Copy | null {
+        const c: Copy = { duel: null as unknown as DuelSession, answer: null, mem: [newMemory(), newMemory()], pending: null, move, decisions: 0, value: null, failed: false };
+        c.mem[team] = { ...mem };
+        const answerer = () => {
+            const a = c.answer;
+            c.answer = null;
+            if (!a) throw new Error('No answer ready');
+            return a;
+        };
+        const copy = this.forks.copy(from, { answerer, pauseForBot: true, unwatched: true }, script !== null);
+        if (!copy) return null;
+        c.duel = copy;
+        const w = copy.botQuestion;
+        if (w && w.team === team && w.m.type === m.type && EventLog.of(copy) && (script === null || copy.runScript(script))) return c;
+        this.forks.release(copy);
+        return null;
+    }
+
+    private play(c: Copy, answer: OcgResponse) {
+        c.answer = answer;
+        c.decisions++;
+        try {
+            c.duel.botThink();
+        } catch {
+            c.failed = true;
+        }
+    }
+}
