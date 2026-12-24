@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Can this device look ahead?</title>
+<style>
+:root{color-scheme:light dark}body{margin:0;padding:28px 18px;font:17px/1.5 system-ui,sans-serif;max-width:34rem;margin-inline:auto}
+h1{font-size:28px;line-height:1.15;margin:0 0 12px}button{font:inherit;font-weight:600;width:100%;min-height:52px;border:0;border-radius:8px;background:#1c4f8f;color:#fff}
+button:disabled{opacity:.6}#verdict{font-size:22px;font-weight:600;margin:22px 0 6px}pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,monospace}
+</style></head><body>
+<h1>Can this device look ahead?</h1>
+<p>The Hard bot plays its moves on in its head before it chooses, if the graphics chip is fast enough. This runs the bot's own net for a few seconds and times it. It downloads about 25 MB if you haven't played the bot here before.</p>
+<button id="go">Check this device</button>
+<p id="verdict" role="status"></p><pre id="log"></pre>
+<script type="module">
+// Times the bot's net on this device's graphics chip as net-bot.ts does (`speedUp`: 16 positions at once in 80 ms), on made-up positions. Nothing is sent anywhere.
+const $ = (i) => document.getElementById(i), say = (s) => { $('log').textContent += s + '\n'; };
+const NET = 'now-00240', LIMIT = 80;
+const feeds = (ort, b) => {
+    const T = 80, O = 16, f = (dims) => new ort.Tensor('float32', new Float32Array(dims.reduce((a, d) => a * d, 1)).map(() => Math.random() < 0.1 ? 1 : 0), dims), ones = (dims) => new ort.Tensor('float32', new Float32Array(dims.reduce((a, d) => a * d, 1)).fill(1), dims);
+    const n = (dims) => new ort.Tensor('int64', new BigInt64Array(dims.reduce((a, d) => a * d, 1)), dims);
+    return { card_feats: f([64, 790]), tok_card: n([b, T]), tok_dyn: f([b, T, 79]), tok_mask: ones([b, T]), glob: f([b, 182]), opt_feat: f([b, O, 74]), opt_ptr: n([b, O]), opt_mask: ones([b, O]), ctx_ptr: n([b]), card_ids: n([64]) };
+};
+async function time(s, x, rounds) {
+    const ms = [];
+    for (let i = 0; i < rounds; i++) { const t0 = performance.now(), r = await s.run(x); await Promise.all(Object.values(r).map((t) => t.getData())); ms.push(performance.now() - t0); }
+    return { first: ms[0], typical: ms.slice(3).sort((a, b) => a - b)[Math.floor((rounds - 3) / 2)] };
+}
+$('go').onclick = async () => {
+    $('go').disabled = true; $('log').textContent = ''; $('verdict').textContent = 'Checking…';
+    let verdict = 'No. This device has no graphics chip the browser lets the bot use.';
+    try {
+        const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+        say(`graphics chip: ${a ? `${a.info?.vendor || 'unnamed'} ${a.info?.architecture || ''}${a.isFallbackAdapter || a.info?.isFallbackAdapter ? ' (software only)' : ''}` : 'none'}`);
+        const ort = await import('./ort/ort.webgpu.min.mjs');
+        ort.env.wasm.wasmPaths = new URL('./ort/', location.href).href; ort.env.wasm.numThreads = 1;
+        const bytes = new Uint8Array(await (await fetch(`./${NET}.onnx`)).arrayBuffer());
+        if (a) {
+            const s = await ort.InferenceSession.create(bytes.slice(), { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' });
+            for (const b of [8, 16]) {
+                const t = await time(s, feeds(ort, b), 12);
+                say(`chip, ${b} at once: ${t.typical.toFixed(0)} ms (first ${t.first.toFixed(0)})`);
+                if (b === 16) verdict = t.typical <= LIMIT ? 'Yes. Hard looks ahead on this device.' : `Not yet. It needs ${t.typical.toFixed(0)} ms where the bot allows ${LIMIT}.`;
+            }
+            await s.release();
+        }
+        const p = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }), t = await time(p, feeds(ort, 1), 8);
+        say(`processor, 1 at a time: ${t.typical.toFixed(0)} ms`);
+    } catch (e) { say(`problem: ${e.message ?? e}`); if (verdict.startsWith('No.')) verdict = 'It could not be checked here.'; }
+    $('verdict').textContent = verdict; $('go').disabled = false; $('go').textContent = 'Check again';
+};
+</script></body></html>
