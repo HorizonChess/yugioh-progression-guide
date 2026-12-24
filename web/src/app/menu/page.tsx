@@ -166,7 +166,7 @@ export default function Menu() {
 
             <div className="menu-screen__foot">
                 <span>System · Online</span>
-                <span>Version 0.6 Alpha</span>
+                <span>Version 0.9 Beta</span>
                 <nav className="menu-screen__links" aria-label="About this game">
                     <Link href="/privacy">Privacy</Link>
                     <Link href="/terms">Terms</Link>
