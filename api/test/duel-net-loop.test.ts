@@ -20,7 +20,7 @@ describe.skipIf(!engineDataAvailable())('the trained bot going round in circles'
     /** Plays as a net that would always choose by `want`; returns the most decisions either side made in one turn. */
     async function mostInATurn(main: number[], want: (b: Built, turn: number) => number): Promise<{ most: number; turns: number; picked: Map<string, number> }> {
         const engine = await loadEngine();
-        const bin = readFileSync(path.resolve(__dirname, '../../web/public/bot/fresh-02100.bin'));
+        const bin = readFileSync(path.resolve(__dirname, '../../web/public/bot/now-00240.bin'));
         const data = loadNetData(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
         useNetData(data);
         const table: FeatureTable = data.table;

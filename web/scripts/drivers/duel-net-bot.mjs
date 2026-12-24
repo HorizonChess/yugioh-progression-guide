@@ -1,7 +1,7 @@
-// The trained hard bot (src/lib/duel/net-bot.ts): a Hard match loads the net, its card data and ONNX
+// The trained bot (src/lib/duel/net-bot.ts): a Hard match loads the net, its card data and ONNX
 // Runtime from the site's /bot/, the bot plays its turns with it (no "didn't load" or "failed" warning
 // from the worker) until it wins against a player who only passes, quickly. Then: if the net can't be
-// fetched, the hand-made hard bot plays on; and a Normal match doesn't fetch the net at all.
+// fetched, the hand-made hard bot plays on; and Normal and Easy matches play with the net too.
 //
 //   npm run test-server -w @ygo/api, and the web dev server pointed at it
 //   node web/scripts/drivers/duel-net-bot.mjs          (PHONE=1 for a phone)
@@ -102,7 +102,7 @@ try {
         await page.screenshot({ path: outPath(`duel-net-bot-hard-${tag}.png`) });
         const result = over ? ((await page.locator(".df-result").textContent()) ?? "").replace(/\s+/g, " ").slice(0, 80) : "";
         const got = (f) => log.files.some((x) => x.startsWith("200 ") && x.endsWith(f));
-        check(got("fresh-02100.onnx") && got("fresh-02100.bin") && got("ort-wasm-simd-threaded.wasm"), `the net, its card data and the runtime are fetched (${log.files.join(", ")})`);
+        check(got("now-00240.onnx") && got("now-00240.bin") && got("ort-wasm-simd-threaded.wasm"), `the net, its card data and the runtime are fetched (${log.files.join(", ")})`);
         check(!log.warnings.some((w) => /trained/.test(w)), `the trained bot plays, without falling back (${log.warnings.join(" | ") || "no warnings"})`);
         check(over && /lost|Practice Bot/i.test(result), `it wins against a player who only passes (turn ${turn}: ${result || "not over"})`);
         const thinks = await page.evaluate(() => window.__thinks);
@@ -122,12 +122,15 @@ try {
         check(log.errors.length === 0, `no page errors${log.errors.length ? `: ${log.errors.join("; ")}` : ""}`);
         await ctx.close();
     }
-    // 3. Normal: the net isn't fetched.
-    {
+    // 3. Normal and Easy: the net plays them too.
+    for (const level of ["Normal", "Easy"]) {
         const { page, log, ctx } = await newPage();
-        await startMatch(page, "Normal");
-        await passUntil(page, 3);
-        check(!log.files.some((f) => /\.onnx|\.bin/.test(f)), `a Normal match doesn't fetch the net (${log.files.join(", ") || "nothing from /bot/"})`);
+        await startMatch(page, level);
+        const { turn, over } = await passUntil(page, 5);
+        check(log.files.some((x) => x.startsWith("200 ") && x.endsWith(".onnx")), `${level}: the net is fetched (${log.files.join(", ") || "nothing from /bot/"})`);
+        check(!log.warnings.some((w) => /trained/.test(w)), `${level}: the trained bot plays, without falling back (${log.warnings.join(" | ") || "no warnings"})`);
+        check(turn >= 5 || over, `${level}: the game goes on (turn ${turn})`);
+        check(log.errors.length === 0, `${level}: no page errors${log.errors.length ? `: ${log.errors.join("; ")}` : ""}`);
         await ctx.close();
     }
 } catch (e) {

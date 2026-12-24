@@ -13,12 +13,13 @@ import { OnnxPolicy } from "@ygo/duel/net/policy";
  * it fails (an old phone, no connection), the game goes on with the hand-made bot (bot.ts).
  */
 
-/** The snapshot playing as hard: run fresh, version 2100 (λ 0.92), 1110 Elo to the hand-made hard bot's 1068. */
-export const NET_BOT = "fresh-02100";
+/** The net playing: run now, the running average of its weights at update 240. 53.6% ± 0.6 against the one before it (fresh-02100) over 1,600 paired deals. */
+export const NET_BOT = "now-00240";
 
 /**
  * How each level plays the same net: hard always makes the move it rates best; the others sample at a temperature,
  * but only among moves rated at least `floor` times as likely as the best one, so they misjudge, they don't blunder.
+ * Against the hand-made bot of the same level (400 paired deals each, update 160 of the same run): normal 59.4% ± 1.3, easy 58.5% ± 1.3.
  */
 export const NET_LEVELS: Record<BotLevel, { temperature: number; floor: number }> = {
     easy: { temperature: 4, floor: 0.05 },
