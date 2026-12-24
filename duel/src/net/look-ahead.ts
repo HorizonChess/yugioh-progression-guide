@@ -37,6 +37,11 @@ export interface LookAheadOptions {
     turns: number;
 }
 export const LOOK_AHEAD: LookAheadOptions = { k: 4, minOdds: 0.03, round: 4, guesses: 8, z: 1, zStop: 2.5, budget: 2500, by: 'net', turns: 1 };
+/**
+ * For a device without a fast graphics chip: only to the start of the rival's turn, two guesses a round and four at most. A fifth of the net's work
+ * (about 90 positions a decision, not 490) for two thirds of what looking ahead gains (ygo-selfplay scripts/how-far.ts, 1,022 decisions: +0.56 against +0.87 points of win rate).
+ */
+export const LIGHT: LookAheadOptions = { ...LOOK_AHEAD, round: 2, guesses: 4, turns: 0, budget: 2000 };
 
 const SEARCHED = new Set<number>([M.SELECT_IDLECMD, M.SELECT_BATTLECMD, M.SELECT_CHAIN]);
 /** Decisions a copy plays on at most before it's scored. */
@@ -68,7 +73,7 @@ export class LookAhead {
      * `mover`: a smaller, faster net that plays the copies on, if there is one; `policy` chooses the moves tried and judges where the copies end.
      * `leave`: asked now and then while it thinks; true makes it answer at once with what it has (the player left the game).
      */
-    constructor(readonly plain: NetBot, readonly policy: Policy, private readonly table: FeatureTable, readonly opts: LookAheadOptions = LOOK_AHEAD, private readonly leave: () => boolean = () => false, seed?: number, private readonly mover: Policy = policy) {
+    constructor(readonly plain: NetBot, readonly policy: Policy, private readonly table: FeatureTable, /** (The worker changes it to what the device can do.) */ public opts: LookAheadOptions = LOOK_AHEAD, private readonly leave: () => boolean = () => false, seed?: number, private readonly mover: Policy = policy) {
         this.rand = rng(seed ?? Math.floor(Math.random() * 2 ** 31));
     }
 

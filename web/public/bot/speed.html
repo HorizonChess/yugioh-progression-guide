@@ -13,7 +13,7 @@ button:disabled{opacity:.6}#verdict{font-size:22px;font-weight:600;margin:22px 0
 <script type="module">
 // Times the bot's net on this device's graphics chip as net-bot.ts does (`speedUp`: 16 positions at once in 80 ms), on made-up positions. Nothing is sent anywhere.
 const $ = (i) => document.getElementById(i), say = (s) => { $('log').textContent += s + '\n'; };
-const NET = 'now-00240', LIMIT = 80;
+const NET = 'now-00240', LIMIT = 80, ALONE = 25;
 const feeds = (ort, b) => {
     const T = 80, O = 16, f = (dims) => new ort.Tensor('float32', new Float32Array(dims.reduce((a, d) => a * d, 1)).map(() => Math.random() < 0.1 ? 1 : 0), dims), ones = (dims) => new ort.Tensor('float32', new Float32Array(dims.reduce((a, d) => a * d, 1)).fill(1), dims);
     const n = (dims) => new ort.Tensor('int64', new BigInt64Array(dims.reduce((a, d) => a * d, 1)), dims);
@@ -26,7 +26,7 @@ async function time(s, x, rounds) {
 }
 $('go').onclick = async () => {
     $('go').disabled = true; $('log').textContent = ''; $('verdict').textContent = 'Checking…';
-    let verdict = 'No. This device has no graphics chip the browser lets the bot use.';
+    let verdict = '', full = false;
     try {
         const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
         say(`graphics chip: ${a ? `${a.info?.vendor || 'unnamed'} ${a.info?.architecture || ''}${a.isFallbackAdapter || a.info?.isFallbackAdapter ? ' (software only)' : ''}` : 'none'}`);
@@ -38,13 +38,15 @@ $('go').onclick = async () => {
             for (const b of [8, 16]) {
                 const t = await time(s, feeds(ort, b), 12);
                 say(`chip, ${b} at once: ${t.typical.toFixed(0)} ms (first ${t.first.toFixed(0)})`);
-                if (b === 16) verdict = t.typical <= LIMIT ? 'Yes. Hard looks ahead on this device.' : `Not yet. It needs ${t.typical.toFixed(0)} ms where the bot allows ${LIMIT}.`;
+                if (b === 16) full = t.typical <= LIMIT;
             }
             await s.release();
         }
         const p = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' }), t = await time(p, feeds(ort, 1), 8);
         say(`processor, 1 at a time: ${t.typical.toFixed(0)} ms`);
-    } catch (e) { say(`problem: ${e.message ?? e}`); if (verdict.startsWith('No.')) verdict = 'It could not be checked here.'; }
+        verdict = t.typical <= ALONE ? 'Yes, a shorter way: Hard looks ahead to your next turn here.' : `No, it\'s too slow here (${t.typical.toFixed(0)} ms, where the bot allows ${ALONE}).`;
+    } catch (e) { say(`problem: ${e.message ?? e}`); verdict = 'It could not be checked here.'; }
+    if (full) verdict = 'Yes. Hard looks ahead fully on this device.';
     $('verdict').textContent = verdict; $('go').disabled = false; $('go').textContent = 'Check again';
 };
 </script></body></html>

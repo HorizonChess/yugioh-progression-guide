@@ -10,7 +10,7 @@ import { guessCards } from "@ygo/duel/bot-belief";
 import { LookAhead } from "@ygo/duel/net/look-ahead";
 import type { OnnxPolicy } from "@ygo/duel/net/policy";
 import type { NetBot } from "@ygo/duel/net/netbot";
-import { netBot, netPlays, speedUp } from "./net-bot";
+import { netBot, netPlays, lookAheadHere } from "./net-bot";
 
 /** On the device the bot thinks beside the game's sound and animation: each decision at most this long (ms)... */
 botTuning.budgetMs = 300;
@@ -167,9 +167,11 @@ async function prepare(bot: LookAhead, dir: string) {
         wins.ready = true;
         console.info("The trained bot looks for wins from here.");
         while (!bot.sample && net === bot) await new Promise((r) => setTimeout(r, 200));
-        if (net !== bot || !(await speedUp(dir, bot.policy as OnnxPolicy, () => bot.sample))) return;
+        const how = net === bot ? await lookAheadHere(dir, bot.policy as OnnxPolicy, () => bot.sample) : null;
+        if (!how) return;
+        bot.opts = how;
         bot.ready = true;
-        console.info("The trained bot looks ahead from here.");
+        console.info(how.turns ? "The trained bot looks ahead from here." : "The trained bot looks ahead a little from here.");
     } catch (e) {
         console.warn("The look-ahead's cards didn't load; the trained bot plays without it.", e);
     }

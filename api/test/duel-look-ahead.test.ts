@@ -7,7 +7,7 @@ import { heuristicAnswer } from '@ygo/duel/bot';
 import type { Engine } from '@ygo/duel/engine';
 import { loadNetData, setNetCardRows, useNetData, type FeatureTable } from '@ygo/duel/net/data';
 import { EventLog } from '@ygo/duel/net/events';
-import { LookAhead, LOOK_AHEAD, type LookAheadOptions } from '@ygo/duel/net/look-ahead';
+import { LIGHT, LookAhead, LOOK_AHEAD, type LookAheadOptions } from '@ygo/duel/net/look-ahead';
 import { NetBot } from '@ygo/duel/net/netbot';
 import type { Policy } from '@ygo/duel/net/policy';
 import { DUEL_RULES, DuelSession } from '@ygo/duel/session';
@@ -62,6 +62,15 @@ describe.skipIf(!engineDataAvailable())('the trained bot looking ahead', () => {
             expect(stats.guesses).toBeGreaterThan(0);
             expect(stats.late).toBe(0);
         }
+    }, 60_000);
+    it('asks the net far less the light way, for slower devices', async () => {
+        const cost = async (opts: LookAheadOptions) => {
+            asked = 0;
+            const { stats } = await play({ ...opts, budget: 60_000 }, 12);
+            expect(stats.searched).toBeGreaterThan(0);
+            return asked / stats.searched;
+        };
+        expect(await cost(LIGHT)).toBeLessThan(0.5 * (await cost(LOOK_AHEAD)));
     }, 60_000);
     it('stops when its time is up, and at once when the player has left', async () => {
         expect((await play({ by: 'net', budget: 0 }, 6)).stats).toMatchObject({ changed: 0, guesses: 0 });

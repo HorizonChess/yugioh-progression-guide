@@ -2,7 +2,7 @@ import * as ort from "onnxruntime-web/wasm";
 import type { BotLevel } from "@ygo/shared";
 import type { CardRow } from "@ygo/duel/engine";
 import { loadNetData, setNetCardRows, useNetData } from "@ygo/duel/net/data";
-import { LookAhead } from "@ygo/duel/net/look-ahead";
+import { LIGHT, LOOK_AHEAD, LookAhead, type LookAheadOptions } from "@ygo/duel/net/look-ahead";
 import { NetBot } from "@ygo/duel/net/netbot";
 import type { Obs } from "@ygo/duel/net/obs";
 import { OnnxPolicy } from "@ygo/duel/net/policy";
@@ -22,7 +22,7 @@ export const NET_BOT = "now-00240";
 /**
  * How each level plays the same net. All make the move they rate best; the easier ones overlook some of their Spells and
  * Traps for a turn (duel/src/net/overlook.ts, `misses`: how likely), so they miss chances but don't make silly moves on purpose.
- * Hard also looks for a win this turn (win-search.ts, on any device), and looks ahead, where there's a graphics chip for it.
+ * Hard also looks for a win this turn (win-search.ts, on any device), and looks ahead as far as the device can (lookAheadHere).
  */
 export const NET_LEVELS: Record<BotLevel, { misses: number }> = {
     easy: { misses: 0.6 },
@@ -38,13 +38,29 @@ let model: ArrayBuffer | null = null;
 
 /** Positions a look-ahead asks about at once (4 moves at 4 guesses), and the most milliseconds they may take: about 25 rounds make a decision. */
 const TOGETHER = 16, TOGETHER_MS = 80;
+/** The most milliseconds one position may take on the processor, for the light look-ahead (about 90 a decision) there. */
+const ALONE_MS = 25;
 let gpu: Promise<boolean> | null = null;
+
+/** The look-ahead this device can do in good time: the full one on a fast graphics chip, the light one on a fast enough processor, or none. */
+export async function lookAheadHere(dir: string, policy: OnnxPolicy, sample: () => Obs | null): Promise<LookAheadOptions | null> {
+    if (await speedUp(dir, policy, sample)) return LOOK_AHEAD;
+    const obs = sample();
+    if (!obs) return null;
+    const ms: number[] = [];
+    for (let i = 0; i < 6; i++) {
+        const t0 = performance.now();
+        await policy.evaluate([obs]);
+        ms.push(performance.now() - t0);
+    }
+    return ms.sort((a, b) => a - b)[2]! <= ALONE_MS ? LIGHT : null;
+}
 
 /**
  * Puts the net on the graphics chip too, for the look-ahead's many positions at once: 0.8 ms each on a desktop's, where the processor takes
- * 9, with the same answers. False where there's none or it's too slow: the net then plays without looking ahead, as before.
+ * 9, with the same answers. False where there's none or it's too slow.
  */
-export function speedUp(dir: string, policy: OnnxPolicy, sample: () => Obs | null): Promise<boolean> {
+function speedUp(dir: string, policy: OnnxPolicy, sample: () => Obs | null): Promise<boolean> {
     gpu ??= (async () => {
         try {
             const adapter = await (navigator as { gpu?: { requestAdapter(o: object): Promise<{ isFallbackAdapter?: boolean; info?: { isFallbackAdapter?: boolean } } | null> } }).gpu?.requestAdapter({ powerPreference: "high-performance" });
@@ -71,7 +87,7 @@ export function speedUp(dir: string, policy: OnnxPolicy, sample: () => Obs | nul
             policy.many = { ort: fast as never, session: session as never, from: 4 };
             return true;
         } catch (e) {
-            console.warn("The trained bot plays without looking ahead.", e);
+            console.warn("The graphics chip can’t run the trained bot.", e);
             return false;
         } finally {
             model = null;
