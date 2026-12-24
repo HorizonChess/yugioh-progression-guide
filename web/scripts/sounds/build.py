@@ -68,17 +68,13 @@ def write(name, *parts):
     print(name, "%.2fs" % (n / RATE))
 
 
-for d in (music_out, flips_out):
+for d in (f"{music_out}/bossfight", flips_out):
     os.makedirs(d, exist_ok=True)
 track("menu", f"{src}/menu.ogg")
-track("arena", f"{src}/arena.wav")
+track("bossfight/boss-battle", f"{src}/arena.wav")
 # 146 beats a minute: the last hit falls on the first beat of the 29th pair of bars.
-track("duel", f"{src}/duel.mp3", 28 * 8 * 60 / 146)
+track("bossfight/battle-theme-a", f"{src}/duel.mp3", 28 * 8 * 60 / 146)
 
-# Three pairs of flips: up is brighter, down duller.
-write("a-up", (0, clip("card-shove-1", 0.04, 0.2, 0.55)), (0.13, clip("card-place-2", 0.15, 0.26)))
-write("a-down", (0, clip("card-slide-5", 0.05, 0.2, 0.5)), (0.13, clip("card-place-1", 0.09, 0.26)))
-write("b-up", (0, clip("card-place-2", 0.04, 0.26)))
-write("b-down", (0, clip("card-place-1", 0.09, 0.26)))
-write("c-up", (0, clip("cards-pack-take-out-1", 0.0, 0.3)))
-write("c-down", (0, clip("card-slide-2", 0.01, 0.16)))
+# A card turning over: up is brighter, down duller.
+write("turn-up", (0, clip("card-shove-1", 0.04, 0.2, 0.55)), (0.13, clip("card-place-2", 0.15, 0.26)))
+write("turn-down", (0, clip("card-slide-5", 0.05, 0.2, 0.5)), (0.13, clip("card-place-1", 0.09, 0.26)))

@@ -17,6 +17,8 @@ export type Mood = "menu" | "arena" | "duel";
  * makes the files and prints these.
  */
 export const LOOPS: Record<Mood, number> = { menu: 86.25, arena: 123.4286, duel: 92.0548 };
+/** Each track's file in public/sounds. (The arena and the duel borrow the boss fights' until theirs are chosen.) */
+export const FILES: Record<Mood, string> = { menu: "menu.mp3", arena: "bossfight/boss-battle.mp3", duel: "bossfight/battle-theme-a.mp3" };
 export const LEAD = 0.25;
 /** Under the sounds, which are the ones that tell you something. */
 const VOLUME = 0.22;
@@ -32,7 +34,7 @@ let loaded: { mood: Mood; buffer: Promise<AudioBuffer> } | null = null;
 
 function load(c: AudioContext, mood: Mood): Promise<AudioBuffer> {
     if (loaded?.mood === mood) return loaded.buffer;
-    const buffer = fetch(asset(`/sounds/${mood}.mp3`)).then(async (r) => {
+    const buffer = fetch(asset(`/sounds/${FILES[mood]}`)).then(async (r) => {
         if (!r.ok) throw new Error(`music: ${r.status}`);
         return c.decodeAudioData(await r.arrayBuffer());
     });
