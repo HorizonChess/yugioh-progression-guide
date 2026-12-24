@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion, MotionConfig } from "framer-motion";
 import { PENDING_JOIN_KEY } from "@/lib/duo-client";
 import { asset } from '@/lib/utils';
 import { FAN_NOTICE, SOURCE_URL } from "@/lib/about";
@@ -19,6 +20,7 @@ import NewRunSetup from "@/components/menu/NewRunSetup";
 import { MenuBack } from "@/components/menu/MenuHead";
 
 type View = "menu" | "runs" | "new" | "signin" | "options";
+const GLIDE = { duration: 0.28, ease: [0.22, 0.8, 0.3, 1] } as const;
 
 /**
  * The main MENU (route: /menu), on the hieroglyph wall: slanted lacquer tablets on the
@@ -122,23 +124,25 @@ export default function Menu() {
     useWelcome("new-run", view === "new", who);
 
     return (
+        <MotionConfig reducedMotion="user">
         <main className="menu-screen">
             {/* No nav here: the menu is a front-end screen. */}
-            <div className={`menu-screen__body ${view !== "menu" ? "menu-screen__body--form" : ""}`}>
+            {/* Going from screen to screen, Yugi and the title glide to their new place (on a phone he makes room). */}
+            <motion.div layoutScroll className={`menu-screen__body ${view !== "menu" ? "menu-screen__body--form" : ""}`}>
                 {/* Yugi in the torchlight: cut out of his black, his own shadow on the wall */}
-                <div className="menu-yugi" aria-hidden="true">
+                <motion.div layout layoutDependency={view} transition={GLIDE} className="menu-yugi" aria-hidden="true">
                     <img src={asset("/sprites/yugi_menu.webp")} alt="" />
                     <span className="menu-yugi__glow" />
-                </div>
+                </motion.div>
 
                 {/* The menu, or the screen one of its tablets opens */}
                 <div className="menu-screen__left">
-                    <div className="menu-word">
+                    <motion.div layout="position" layoutDependency={view} transition={GLIDE} className="menu-word">
                         <small>The road through history</small>
                         <b>Progression Road</b>
-                    </div>
+                    </motion.div>
                     {view !== "menu" ? (
-                        <div className="menu-form animate-in slide-in-from-left-10 fade-in duration-300">
+                        <div key={view} className="menu-form menu-enter">
                             <MenuBack.Provider value={{ label: before === "runs" ? "Back to load game" : "Back to the menu", go: goBack }}>
                             {view === "runs" ? <SaveSlotList onNew={() => { setFromRuns(true); open("new"); }} />
                                 : view === "new" ? <NewRunSetup onCancel={goBack} />
@@ -147,7 +151,7 @@ export default function Menu() {
                             </MenuBack.Provider>
                         </div>
                     ) : (
-                        <div className="menu-items animate-in slide-in-from-left-10 fade-in duration-300">
+                        <div key="menu" className="menu-items menu-enter">
                             {menuItems.map((item, idx) =>
                                 item.href ? (
                                     <Link key={item.label} data-guide={item.guide} href={item.href} className="block group relative">
@@ -162,7 +166,7 @@ export default function Menu() {
                         </div>
                     )}
                 </div>
-            </div>
+            </motion.div>
 
             <div className="menu-screen__foot">
                 <span>System · Online</span>
@@ -177,5 +181,6 @@ export default function Menu() {
             {/* Just his tablet: he's already painted beside the menu. */}
             <GuideSprite bare />
         </main>
+        </MotionConfig>
     );
 }

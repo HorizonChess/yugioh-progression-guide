@@ -138,7 +138,7 @@ export default function Timeline() {
                 column spilled out above, under the top bar, and below, over the
                 buttons. There the page scrolls instead. */}
             <section className="relative flex flex-col items-center justify-center gap-[clamp(0.75rem,3vh,2rem)] py-[clamp(0.5rem,2vh,1.5rem)] min-w-0">
-                <div className="animate-in slide-in-from-top-10 duration-700">
+                <div>
                     <CartoucheButton href="/deck-builder" className="timeline-lead">
                         Prepare Your Deck
                     </CartoucheButton>
