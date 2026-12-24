@@ -1,5 +1,6 @@
 "use client";
 
+import MenuHead from "@/components/menu/MenuHead";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { PACKS_PER_SET_OPTIONS } from "@ygo/shared";
@@ -76,7 +77,7 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
     if (invite) {
         return (
             <div className="setup">
-                <h2>Your duo run is ready</h2>
+                <MenuHead>Your duo run is ready</MenuHead>
                 <div role="status" className="slots__note">
                     <p>{invite.note}</p>
                     <input readOnly value={invite.link} onFocus={(e) => e.target.select()} aria-label="Invite link" className="slots__field" />
@@ -91,7 +92,7 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
 
     return (
         <form onSubmit={begin} className="setup">
-            <h2>New run</h2>
+            <MenuHead>New run</MenuHead>
 
             <label className="slots__label" htmlFor="run-name">Name</label>
             <input id="run-name" type="text" value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} placeholder="Name your run" className="slots__field" maxLength={40} />

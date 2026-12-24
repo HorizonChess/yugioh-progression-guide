@@ -1,5 +1,6 @@
 "use client";
 
+import MenuHead from "@/components/menu/MenuHead";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
@@ -39,7 +40,7 @@ export default function MenuSignIn({ onDone }: { onDone: () => void }) {
 
     return (
         <form onSubmit={submit} aria-label={forgot ? "Forgot password" : "Sign in"} className="signin">
-            <h2>{forgot ? "Reset Password" : "Sign In"}</h2>
+            <MenuHead>{forgot ? "Reset Password" : "Sign In"}</MenuHead>
             <div>
                 <label className={label} htmlFor="menu-identifier">{forgot ? "Email" : "Email or duelist name"}</label>
                 <input
