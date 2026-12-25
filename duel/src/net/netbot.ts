@@ -3,6 +3,7 @@ import { heuristicAnswer } from '../bot';
 import type { DuelSession, Team } from '../session';
 import type { FeatureTable } from './data';
 import { applyChoice, netAnswers, newMemory, observe, type Pending, type PlayerMemory } from './obs';
+import { skipCancelled } from './cancelled';
 import { overlook } from './overlook';
 import { sample, type Policy } from './policy';
 import type { WinSearch } from './win-search';
@@ -64,7 +65,8 @@ export class NetBot {
             let index = 0;
             if (built.options.length > 1) {
                 const [ev] = await this.policy.evaluate([built.obs]);
-                const seen = overlook(ev!.logits, built.options, this.misses, this.salt + team, (duel as unknown as { turn: number }).turn, (code) => cardRows()[String(code)]?.type ?? 0);
+                const type = (code: number) => cardRows()[String(code)]?.type ?? 0;
+                const seen = overlook(skipCancelled(ev!.logits, built.options, duel.view(team), type), built.options, this.misses, this.salt + team, (duel as unknown as { turn: number }).turn, type);
                 index = sample(seen, this.rand, this.temperature, this.floor).index;
             }
             const r = applyChoice(m, built, index, pending, mem[team]);

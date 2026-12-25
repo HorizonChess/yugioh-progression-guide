@@ -2,7 +2,8 @@ import { OcgMessageType as M, type OcgMessage, type OcgResponse } from 'ocgcore-
 import { heuristicAnswer } from '../bot';
 import { beliefOf, guessScript, rng } from '../bot-belief';
 import type { DuelSession, Team } from '../session';
-import type { FeatureTable } from './data';
+import { skipCancelled } from './cancelled';
+import { cardRows, type FeatureTable } from './data';
 import { EventLog } from './events';
 import { Forks } from './forks';
 import type { NetBot } from './netbot';
@@ -113,7 +114,7 @@ export class LookAhead {
     private async choose(m: OcgMessage, duel: DuelSession, team: Team, root: ReturnType<typeof observe>, mem: PlayerMemory, pending: Pending | null, end: number): Promise<number> {
         this.stats.asked++;
         const [ev] = await this.policy.evaluate([root.obs]);
-        const lg = ev!.logits, order = [...lg.keys()].sort((a, b) => lg[b]! - lg[a]!), own = order[0]!;
+        const lg = skipCancelled(ev!.logits, root.options, duel.view(team), (code) => cardRows()[String(code)]?.type ?? 0), order = [...lg.keys()].sort((a, b) => lg[b]! - lg[a]!), own = order[0]!;
         const { k, minOdds, round, guesses, z, zStop } = this.opts;
         let rivals = order.slice(1, k).filter((i) => lg[i]! - lg[own]! >= Math.log(minOdds)), best = own;
         if (rivals.length && this.ready && performance.now() < end) {
