@@ -26,9 +26,6 @@
 .op .dl-row { flex-wrap: wrap; }
 .op-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 22px 22px 20px; overflow-y: auto; border-right: 1px solid rgba(255, 224, 138, 0.16); }
 .op-stage { display: flex; flex-direction: column; gap: 12px; }
-/* The launcher's deck field, notes and buttons (duel-launcher.css) grow with the board they stand on (cqi).
-   Here that is this panel: with no container of its own, they'd grow with the whole window, huge on a wide screen. */
-@media (min-width: 900px) { .op-side { container-type: inline-size; } }
 /* The door (a phone's): on a wider screen it's simply the stage, always open, with no lintel or handle. */
 .op-door { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .op-door__body { flex: 1; display: flex; flex-direction: column; gap: 12px; }

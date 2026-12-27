@@ -65,8 +65,9 @@
   .dl-slab span { font-size: 12.5px; }
 }
 /* On the wide board the launcher grows with it (cqi: a hundredth of the board's width), as the rest of
-   the board does; at fixed phone sizes it sat small in the middle of the right half. */
-@media (min-width: 900px) {
+   the board does; at fixed phone sizes it sat small in the middle of the right half. Only on that board (the
+   container named rm): elsewhere, as in the Bots Arena or before a duel, cqi would be the whole window's width. */
+@media (min-width: 900px) { @container rm (min-width: 1px) {
   .dl { width: min(100%, max(440px, 50cqi)); gap: max(10px, 1.5cqi); }
   .dl-card { gap: max(12px, 1.3cqi); padding: max(14px, 1.5cqi) max(16px, 1.8cqi); } .dl-card p { font-size: max(14px, 1.4cqi); }
   .dl-note { font-size: max(12px, 1.2cqi); }
@@ -75,7 +76,7 @@
   .dl-slab--main { padding: max(12px, 1.4cqi) max(16px, 1.8cqi); } .dl-slab--main svg { width: max(46px, 4.6cqi); }
   .dl-slab--main span { font-size: max(17px, 1.7cqi); } .dl-slab--main small { font-size: max(9.5px, .9cqi); }
   .dl .rm-ask { font-size: max(18px, 2.4cqi); }
-}
+} }
 /* ---- The versus plate: a basalt bed in a gold moulding, the two duelists on their medallions (you
    in gold and lapis, the rival in gold and red), the games of the match as gem sockets between them.
    The plate, rims, coin faces, "VS" and gems are rendered art (public/ui/versus; see web/README.md),
