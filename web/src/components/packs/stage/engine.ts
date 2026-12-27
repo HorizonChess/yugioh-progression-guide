@@ -20,6 +20,10 @@ export type StageOptions = {
     cardBack: string;
     /** Cards of this pack already face up (a resumed opening skips the tear). */
     flipped: number[];
+    /** The player comes back to a half-opened pack: its cards spread from the middle of the stage to their places. */
+    returning?: boolean;
+    /** Lands a pack flying in from another page on this one (which then makes no entrance of its own); null when none is. */
+    landing?: (pack: HTMLElement) => (() => void) | null;
     phone: boolean;
     onFlip: (index: number) => void;
     /** The cards are out and can be flipped. */
@@ -62,6 +66,12 @@ export function createPackStage(stage: HTMLElement, o: StageOptions): PackStage 
     const anims: gsap.core.Animation[] = [];
     const to = (t: gsap.TweenTarget, v: gsap.TweenVars) => (anims.push(gsap.to(t, v)), anims[anims.length - 1]!);
     const fromTo = (t: gsap.TweenTarget, a: gsap.TweenVars, b: gsap.TweenVars) => anims.push(gsap.fromTo(t, a, b));
+    let endLanding: (() => void) | null = null;
+    /** The pack comes in: as the one flying from the campaign, if there is one, else by `enter`. */
+    const bringIn = (pk: HTMLElement, enter: () => void) => {
+        endLanding = o.landing?.(pk) ?? null;
+        if (!endLanding) enter();
+    };
     const outside: HTMLElement[] = []; // overlays on <body>
     const toBody = <E extends HTMLElement>(el: E) => (document.body.appendChild(el), outside.push(el), el);
     const fx = createParticles();
@@ -234,7 +244,7 @@ export function createPackStage(stage: HTMLElement, o: StageOptions): PackStage 
         const top = (H - packH) / 2 - 20;
         Object.assign(pk.style, { width: packW + "px", height: packH + "px", left: (W - packW) / 2 + "px", top: top + "px" });
         stage.appendChild(pk);
-        anims.push(gsap.from(pk, { y: 60, opacity: 0, duration: 0.6, ease: "back.out(1.6)" }));
+        bringIn(pk, () => anims.push(gsap.from(pk, { y: 60, opacity: 0, duration: 0.6, ease: "back.out(1.6)" })));
         const idle = to(pk, { rotation: 1.4, yoyo: true, repeat: -1, duration: 1.7, ease: "sine.inOut" });
         setHint("Swipe across the top to tear it open");
 
@@ -333,7 +343,20 @@ export function createPackStage(stage: HTMLElement, o: StageOptions): PackStage 
 
         if (o.flipped.length) {
             to(halo, { opacity: 1, duration: 0.6 });
-            goReady();
+            if (!o.returning) goReady();
+            else {
+                // From a small stack in the middle the ring opens out, with a quarter turn.
+                const open = { p: 0 };
+                const draw = () => els.forEach((el, i) => {
+                    const p = open.p, at = pos(i, -(1 - p) * Math.PI * 0.5, R * p);
+                    gsap.set(el, { x: at.x, y: at.y, scale: 0.55 + (at.scale - 0.55) * p, opacity: Math.min(1, p * 4) * (0.35 + 0.65 * at.depth) });
+                    el.style.zIndex = String(Math.round(at.depth * 100));
+                    el.style.visibility = "visible";
+                });
+                draw();
+                Sfx.whoosh();
+                to(open, { p: 1, duration: 0.85, delay: 0.1, ease: "power2.inOut", onUpdate: draw, onComplete: goReady });
+            }
         } else {
             tearable(0.56, ({ pk, packW, top }) => {
                 const packH = packW / PACK_ASPECT, sb = stage.getBoundingClientRect();
@@ -537,20 +560,31 @@ export function createPackStage(stage: HTMLElement, o: StageOptions): PackStage 
                     turn(el);
                     if (s.tier !== "Common") el.classList.add("ps-card--revealed");
                 } else if (s.tier !== "Common") el.classList.add("ps-card--glowing");
-                gsap.set(el, { x: p.x - cw / 2, y: p.y - ch / 2 });
+                if (!o.returning) gsap.set(el, { x: p.x - cw / 2, y: p.y - ch / 2 });
+                else {
+                    // From a small stack in the middle, one after another, to their places.
+                    fromTo(el, { x: W / 2 - cw / 2, y: H * 0.47 - ch / 2, scale: 0.55, rotation: (i - (n - 1) / 2) * 2.4 },
+                        { x: p.x - cw / 2, y: p.y - ch / 2, scale: 1, rotation: 0, duration: 0.7, delay: 0.1 + i * 0.03, ease: "power2.inOut" });
+                    fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.22, delay: 0.05 });
+                }
                 stage.appendChild(el);
                 els.push(el);
                 place(el, i);
             });
-            goReady();
+            if (o.returning) {
+                Sfx.whoosh();
+                later(goReady, 800 + n * 30);
+            } else goReady();
         } else {
             const pk = packEl(), strip = pk.querySelector<HTMLElement>(".ps-pack-strip")!;
             const packH = Math.min(H * 0.6, (W * 0.5) / PACK_ASPECT), packW = packH * PACK_ASPECT;
             Object.assign(pk.style, { width: packW + "px", height: packH + "px", left: (W - packW) / 2 + "px", top: (H - packH) / 2 - 20 + "px", cursor: "pointer" });
             pk.tabIndex = 0;
             stage.appendChild(pk);
-            anims.push(gsap.from(pk, { y: -H * 0.6, rotation: -12, duration: 0.7, ease: "bounce.out" }));
-            later(Sfx.thump, 380);
+            bringIn(pk, () => {
+                anims.push(gsap.from(pk, { y: -H * 0.6, rotation: -12, duration: 0.7, ease: "bounce.out" }));
+                later(Sfx.thump, 380);
+            });
             setHint("Click the pack to open it");
             let opened = false;
             const open = () => {
@@ -669,6 +703,7 @@ export function createPackStage(stage: HTMLElement, o: StageOptions): PackStage 
         cardAt: (index) => [...stage.querySelectorAll<CardEl>(".ps-card")].find((el) => el.idx === index) ?? null,
         destroy() {
             alive = false;
+            endLanding?.();
             ac.abort();
             timers.forEach(clearTimeout);
             anims.forEach((a) => a.kill());

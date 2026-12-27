@@ -76,7 +76,7 @@ export function endFlights() {
 
 /**
  * The pack screen won't show its pack: it resumed a half-done opening, whose cards come up in its
- * place. The flying copy has nothing to land on, so it fades out where it is (it was left hovering
+ * place. The flying copy has nothing to land on, so it shrinks away where it is, as they spread from there (it was left hovering
  * in the middle of the screen, over the cards, until its 10 s timer: longer on a phone).
  */
 export function dropFlight() {
@@ -87,7 +87,7 @@ export function dropFlight() {
     f.tween?.kill();
     clearTimeout(f.timer);
     const gone = () => f.el.remove();
-    gsap.to(f.el, { opacity: 0, duration: 0.25, ease: "power1.out", onComplete: gone });
+    gsap.to(f.el, { opacity: 0, scale: 0.8, duration: 0.35, ease: "power1.out", onComplete: gone });
     // (A phone pauses frames in a hidden tab: the timer takes the copy off if they never come.)
     setTimeout(gone, 400);
 }

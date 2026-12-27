@@ -26,6 +26,12 @@
 .op .dl-row { flex-wrap: wrap; }
 .op-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 22px 22px 20px; overflow-y: auto; border-right: 1px solid rgba(255, 224, 138, 0.16); }
 .op-stage { display: flex; flex-direction: column; gap: 12px; }
+/* Wide: the portrait takes whatever height the rest leaves, so the button stands at the foot with no hole above it. */
+@media (min-width: 761px) {
+  .op-door__body > .op-stage { flex: 1 0 auto; }
+  .op-stage > .op-figure { flex: 1 0 220px; height: auto; position: relative; }
+  .ba-screen .op-stage > .op-figure > img { position: absolute; bottom: 0; height: 100%; }
+}
 /* The door (a phone's): on a wider screen it's simply the stage, always open, with no lintel or handle. */
 .op-door { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .op-door__body { flex: 1; display: flex; flex-direction: column; gap: 12px; }

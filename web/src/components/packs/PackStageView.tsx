@@ -30,6 +30,7 @@ export default function PackStageView({
     onOpenAll,
     onBack,
     backLabel = "Back to Campaign",
+    landing,
 }: {
     set: CardSet;
     pack: PulledCard[];
@@ -45,6 +46,8 @@ export default function PackStageView({
     onBack: () => void;
     /** The back button's words (wide screens). */
     backLabel?: string;
+    /** Lands a pack flying in from another page on the stage's own (lib/pack-flight), when there is one. */
+    landing?: (pack: HTMLElement) => (() => void) | null;
 }) {
     const isPhone = useIsPhone();
     const host = useRef<HTMLDivElement>(null);
@@ -54,9 +57,11 @@ export default function PackStageView({
     const [sound, setSound] = useState(soundOn);
     const [width, setWidth] = useState(0);
     // The engine keeps the callbacks it was made with; these always reach the latest props.
-    const latest = useRef({ onFlip, ownedBefore, flippedCards });
+    const latest = useRef({ onFlip, ownedBefore, flippedCards, landing });
+    // Once a pack's cards have been out here, a new stage (a resize) lays them straight down.
+    const beenOut = useRef(false);
     useLayoutEffect(() => {
-        latest.current = { onFlip, ownedBefore, flippedCards };
+        latest.current = { onFlip, ownedBefore, flippedCards, landing };
     });
     /** The card open in the close-up, by its place in the pack. */
     const [inspected, setInspected] = useState<number | null>(null);
@@ -94,9 +99,14 @@ export default function PackStageView({
             packName: set.set_name,
             cardBack: CARD_BACK,
             flipped: [...up],
+            returning: up.size > 0 && !beenOut.current && !matchMedia("(prefers-reduced-motion: reduce)").matches,
+            landing: (pk) => latest.current.landing?.(pk) ?? null,
             phone: isPhone,
             onFlip: (i) => latest.current.onFlip(i),
-            onReady: () => setReadyStage(key),
+            onReady: () => {
+                beenOut.current = true;
+                setReadyStage(key);
+            },
             onAllFlipped: () => undefined,
             onInspect: setInspected,
         });

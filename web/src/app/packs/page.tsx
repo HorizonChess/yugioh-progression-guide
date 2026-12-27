@@ -18,7 +18,7 @@ import { ownedCountsById } from "@/lib/collection";
 import OpeningSummary from "@/components/packs/OpeningSummary";
 import SetCardList from "@/components/packs/SetCardList";
 import { usePackOpening } from "@/hooks/usePackOpening";
-import { dropFlight } from "@/lib/pack-flight";
+import { dropFlight, landFlight } from "@/lib/pack-flight";
 import Loader from "@/components/ui/Loader";
 
 /**
@@ -125,8 +125,9 @@ function PacksPageContent() {
                 if (!live) return;
                 if (cards) setSetCards(cards);
                 if (unsaved && unsaved.setName === set?.set_name) {
-                    // The cards come back in the store's place: the campaign's flying pack has nowhere to land.
-                    dropFlight();
+                    // Some cards are out: they spread from the middle as the campaign's flying pack melts away.
+                    // (None yet: the flying pack lands as the one to tear.)
+                    if (unsaved.flipped.length) dropFlight();
                     startReveal(unsaved);
                 }
             } catch (e) {
@@ -239,6 +240,7 @@ function PacksPageContent() {
                     onNextPack={() => { guide.dropCards(); pack.handleNextPack(); }}
                     onOpenAll={() => { guide.dropCards(); pack.handleOpenAll(); }}
                     onBack={handleDiscardAndExit}
+                    landing={(pk) => landFlight(targetSetIndex, pk)}
                 />
             </div>
         );

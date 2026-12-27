@@ -23,6 +23,17 @@ await Promise.all([[412, 800], [1024, 768], [1440, 900], [1920, 1080], [2560, 14
     if (!ok) failures++;
     console.log(`${ok ? "PASS" : "FAIL"}  ${width}: ${JSON.stringify(r)}`);
     await page.screenshot({ path: outPath(`arena-type-${width}.png`) });
+    // Someone with less to say: the button has no hole above it, and the portrait fills its frame.
+    await page.getByRole("radio", { name: /^T.a / }).first().click();
+    await page.waitForTimeout(600);
+    const g = await page.evaluate(() => {
+        const row = document.querySelector(".op-door__body > .dl-row"), img = document.querySelector(".op-figure img").getBoundingClientRect(), fig = document.querySelector(".op-figure").getBoundingClientRect();
+        return { gap: Math.round(row.getBoundingClientRect().top - row.previousElementSibling.getBoundingClientRect().bottom), figure: Math.round(fig.height), image: Math.round(img.height), wide: Math.round(img.width - fig.width) };
+    });
+    const tidy = g.gap <= 24 && g.image >= g.figure * 0.8;
+    if (!tidy) failures++;
+    console.log(`${tidy ? "PASS" : "FAIL"}  ${width}, a short panel: ${JSON.stringify(g)}`);
+    await page.screenshot({ path: outPath(`arena-short-${width}.png`) });
 }));
 await browser.close();
 console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");

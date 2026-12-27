@@ -32,6 +32,7 @@ await page.addInitScript(() => {
             last.set(e.dataset.uid, { x, y });
             if (!p || Math.hypot(x - p.x, y - p.y) < 4 || e.closest(".df-rival-hand")) continue;
             for (const o of document.querySelectorAll("[data-uid], .df-pile")) {
+                if (e.closest(".df-hand") && (o.dataset.flying || o.querySelector("[data-flying]"))) continue; // (the hand closing up passes under the card played)
                 if (o === e || o.contains(e) || e.contains(o) || (e.closest(".df-hand") && o.closest(".df-hand"))) continue; // (cards in hand overlap in order)
                 const c = o.getBoundingClientRect(), l = Math.max(b.left, c.left), r = Math.min(b.right, c.right), t = Math.max(b.top, c.top), d = Math.min(b.bottom, c.bottom);
                 if (r - l < 12 || d - t < 12) continue;
