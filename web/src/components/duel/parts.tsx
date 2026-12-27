@@ -49,6 +49,16 @@ export interface CardMarks {
  */
 export const FLIGHT = { type: "tween", duration: 0.46, ease: [0.55, 0, 0.2, 1] } as const;
 
+/** While a card flies it's marked, so it passes over the others (duel-field.css, [data-flying]). */
+const lift = (uid: string) => {
+    for (const el of document.querySelectorAll<HTMLElement>(`[data-uid="${CSS.escape(uid)}"]`)) {
+        const mark = String(performance.now());
+        el.dataset.flying = mark;
+        // (By the clock: a flight cut short by the next one never says it's done.)
+        setTimeout(() => el.dataset.flying === mark && delete el.dataset.flying, FLIGHT.duration * 1000 + 40);
+    }
+};
+
 /** The pieces a destroyed card breaks into: where each flies, and how it turns. */
 const SHARDS = Array.from({ length: 9 }, (_, i) => {
     const angle = (i / 9) * Math.PI * 2 + 0.4;
@@ -89,6 +99,7 @@ export function FieldCard({ card, marks, onTap, onHover, side }: {
     return (
         <motion.button
             layoutId={card.uid}
+            onLayoutAnimationStart={() => lift(card.uid)}
             type="button"
             data-uid={card.uid}
             className={cls}
@@ -216,7 +227,7 @@ export function Pile({ label, count, top, back, face, onTap, onHover, small, pil
         >
             {back && count > 0 && <img className="df-pile__back" src={face ? cardImage(face) : CARD_BACK} alt="" />}
             {top && (
-                <motion.span layoutId={top.uid} className="df-pile__top" data-uid={top.uid} transition={FLIGHT}>
+                <motion.span layoutId={top.uid} onLayoutAnimationStart={() => lift(top.uid)} className="df-pile__top" data-uid={top.uid} transition={FLIGHT}>
                     <img src={top.code ? cardImage(top.code) : CARD_BACK} alt="" />
                 </motion.span>
             )}
@@ -282,6 +293,7 @@ export function Hand({ cards, marks, onTap, onHover }: { cards: DuelCardView[]; 
                 <motion.button
                     key={c.uid}
                     layoutId={c.uid}
+                    onLayoutAnimationStart={() => lift(c.uid)}
                     type="button"
                     data-uid={c.uid}
                     className={`df-hand__card ${marks.glow.has(c.uid) ? "is-glow" : ""} ${marks.picked.has(c.uid) ? "is-picked" : ""} ${marks.raised === c.uid ? "is-raised" : ""}`}

@@ -113,6 +113,9 @@ export async function rivalDuel(browser, { you: yourDeck, rival: theirDeck, view
     const { code } = await you.api("POST", `/api/series/${seriesId}/invites`);
     await rival.api("POST", "/api/invites/accept", { code });
     for (const [p, main] of [[you, yourDeck], [rival, theirDeck]]) {
+        // (A duel against a friend needs both to have saved the set's packs.)
+        const opened = await p.api("POST", `/api/series/${seriesId}/packs/open`, {});
+        await p.api("POST", `/api/series/${seriesId}/packs/${(opened.session ?? opened).id}/save`);
         await p.api("POST", `/api/series/${seriesId}/collection/import`, { cardIds: main, mode: "replace" });
         await p.api("PUT", `/api/series/${seriesId}/decks/main`, { name: "Main", mainDeck: main, extraDeck: [], sideDeck: [] });
     }

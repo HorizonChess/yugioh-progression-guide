@@ -122,7 +122,15 @@
 .df-zone.is-preview:not(.is-side)::before, .df-zone.is-preview.is-side::after { border-color: rgba(245, 197, 66, 0.8); box-shadow: 0 0 0 1px rgba(245, 197, 66, 0.45), 0 0 10px rgba(212, 175, 55, 0.35); z-index: 1; }
 .df-zone.is-chosen:not(.is-side)::before, .df-zone.is-chosen.is-side::after { border-color: #8dff8d; box-shadow: 0 0 0 2px #8dff8d, 0 0 16px #8dff8d; }
 .df-zone__pick { position: absolute; inset: 0; z-index: 4; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 6px; }
-.df-zone__pick:hover { background: rgba(245, 197, 66, 0.12); }
+.df-zone__pick:focus-visible { outline: none; }
+/* Pointed at: the card's own frame lights up, filled with gold from within. (The button is the whole
+   square cell, wider than the card: it shows nothing itself.) */
+.df-arena .df-zone.is-offered:not(.is-side):has(.df-zone__pick:is(:hover, :focus-visible))::before,
+.df-arena .df-zone.is-offered.is-side:has(.df-zone__pick:is(:hover, :focus-visible))::after {
+    animation: none; border-color: #ffe9a6; transition: border-color 0.14s, box-shadow 0.14s;
+    background: radial-gradient(ellipse at 50% 50%, rgba(255, 214, 110, 0.34), rgba(245, 197, 66, 0.1) 72%);
+    box-shadow: 0 0 0 1px #ffe08a, 0 0 18px rgba(255, 205, 90, 0.75), inset 0 0 22px rgba(255, 214, 110, 0.45);
+}
 
 /* ---------------------------------------------------------------- cards */
 .df-card {
@@ -351,6 +359,12 @@
 }
 
 /* A card back in flight from a deck (see deal() in useDuel). */
+/* A card on the move is over every card it passes, whichever zone, pile or hand it's going to (lift, parts.tsx). */
+[data-flying] { z-index: 43 !important; }
+/* (The hand closing up after it stays under the card that left.) */
+.df-hand__card[data-flying]:not(.is-raised) { z-index: 42 !important; }
+/* (A mat dimmed while it's the other's turn is a layer of its own: it comes up with its card.) */
+.df-mat:not(.is-turn):has([data-flying]) { z-index: 42; }
 .df-ghost { position: absolute; z-index: 44; border-radius: 4px; pointer-events: none; object-fit: cover; transform-origin: 50% 50%; }
 
 /* Where a blow lands: a flash, a shock ring, and sparks flying off. */
@@ -377,8 +391,18 @@
 }
 
 .df-hand { display: flex; justify-content: center; align-items: flex-end; container-type: inline-size; }
-.df-hand__card { position: relative; flex: none; width: var(--hw); aspect-ratio: 59 / 86; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 120%; }
-.df-hand__card:not(.is-raised):hover { translate: 0 -10px; }
+.df-hand__card { position: relative; flex: none; width: var(--hw); aspect-ratio: 59 / 86; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 50%; }
+/* (The tilt turns on the card's middle, as framer-motion sets it on every card it has moved: with another
+   point here, a card just drawn stood apart from the rest until the hand next changed.) */
+/* Pointed at, a card in hand rises (its foot stays in reach, so it can't slip from under the pointer). */
+@media (hover: hover) {
+    .df-hand__card:not(.is-raised):hover { translate: 0 -10px; }
+    .df-hand__card:not(.is-raised):hover::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 12px; }
+    .df-hand__card:hover img { filter: brightness(1.07); }
+    /* Cards and piles on the field: a touch brighter, with a thin gold edge. */
+    .df-card__turn img, .df-pile__back, .df-pile__top { transition: filter 0.14s; }
+    .df-card:hover .df-card__turn img, .df-pile:not(:disabled):hover :is(.df-pile__back, .df-pile__top) { filter: brightness(1.1) drop-shadow(0 0 1.5px #ffe08a) drop-shadow(0 0 5px rgba(245, 197, 66, 0.5)); }
+}
 .df-rival-hand { display: flex; justify-content: center; overflow: hidden; }
 .df-rival-hand__card { width: calc(var(--cw) * 0.8); height: auto; aspect-ratio: 59 / 86; margin: 0 calc(var(--cw) * -0.1); transform: translateY(-40%); }
 
@@ -423,7 +447,8 @@
 .df-phases__pills { display: flex; flex: 1; gap: 3px; }
 .df-phase { flex: 1; min-height: 32px; border-radius: 7px; border: 1px solid #5a4630; background: rgba(26, 18, 11, 0.85); font: 11px/1 var(--font-techno); color: rgba(201, 188, 154, 0.55); }
 .df-phase.is-next { color: #f0e6d2; border-color: #b8860b; cursor: pointer; }
-.df-phase.is-next:hover { background: #3a2c17; }
+.df-phase.is-next { transition: background 0.14s, border-color 0.14s, box-shadow 0.14s, color 0.14s; }
+.df-phase.is-next:hover { background: linear-gradient(#4b3a1e, #2c2010); border-color: #f5c542; color: #ffe9a6; box-shadow: 0 0 10px rgba(245, 197, 66, 0.35); }
 .df-phase.is-on { color: #1a120b; background: linear-gradient(#f5c542, #b8860b); border-color: #f5c542; box-shadow: 0 0 12px rgba(212, 175, 55, 0.55); }
 .df-menu-btn { width: 32px; height: 32px; flex: none; border-radius: 50%; border: 1px solid #5a4630; background: rgba(26, 18, 11, 0.85); color: #d4af37; font-size: 16px; cursor: pointer; }
 
