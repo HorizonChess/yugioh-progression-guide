@@ -48,6 +48,13 @@ const button = (name) => page.getByRole("button", { name, exact: true });
 const item = (label) => page.getByRole("button", { name: new RegExp(`^${label}`) }).or(page.getByRole("link", { name: new RegExp(`^${label}`) }));
 const notice = () => page.getByRole("status");
 const signedInAs = () => page.getByText(`Signed in as ${NAME}`);
+/** On the menu, signed in. (With no run yet, the letter leads to the new run's setup: the menu is one step back.) */
+const atMenu = async () => {
+    const back = page.getByRole("button", { name: /Back to the menu/ });
+    await signedInAs().or(back).first().waitFor({ timeout: 10000 });
+    if (await back.count()) await back.click();
+    await signedInAs().waitFor({ timeout: 8000 });
+};
 const me = async () => (await (await context.request.get(`${API}/api/auth/me`)).json()).user;
 const onTitle = () => button("Press Start").waitFor({ timeout: 8000 });
 
@@ -71,10 +78,11 @@ async function signOut() {
 try {
     await fetch(`${API}/__test/mail`, { method: "DELETE" });
 
-    // 1. Signed out, the title leads to the envelope, which offers sign up, sign in and guest play.
+    // 1. Signed out, the title leads to the menu; SIGN UP there brings the envelope, which offers sign up, sign in and guest play.
     await page.goto(TITLE, { waitUntil: "networkidle" });
     await page.screenshot({ path: outPath("auth-1-title.png") });
     await button("Press Start").click();
+    await item("SIGN UP").click();
     for (const label of ["Break the seal", "I already have an invitation", "Play as a guest"]) {
         await button(label).waitFor({ timeout: 15000 });
         check(true, `signed out: the envelope offers "${label}"`);
@@ -95,8 +103,9 @@ try {
     await page.waitForTimeout(1800);
     await page.screenshot({ path: outPath("auth-3-cuff.png") });
     await button("Enter the Kingdom").click();
-    await signedInAs().waitFor({ timeout: 8000 });
+    await atMenu();
     check(true, "sign up: on to the menu, signed in as the new duelist");
+    const mailed = Date.now();
     check((await me())?.emailVerified === false, "sign up: the email starts unconfirmed");
 
     // 3. The confirmation email's link lands on the title and confirms the address.
@@ -111,7 +120,7 @@ try {
     await page.getByText(`Welcome back, ${NAME}`).waitFor();
     check(true, "title: greets the signed-in duelist");
     await button("Press Start").click();
-    await signedInAs().waitFor({ timeout: 8000 });
+    await atMenu();
     check(true, "title: Press Start takes a signed-in duelist to the menu");
 
     // 4. Sign out stays on the menu; back to the title; a taken name is flagged; sign in by name and by email.
@@ -120,6 +129,7 @@ try {
     await item("BACK TO TITLE").click();
     await onTitle();
     await button("Press Start").click();
+    await item("SIGN UP").click();
     await button("Break the seal").click();
     await page.getByLabel("Duelist name", { exact: true }).fill(` ${NAME.toLowerCase()} `);
     await page.getByText("✗ Already taken").waitFor({ timeout: 5000 });
@@ -131,10 +141,10 @@ try {
     await notice().getByText(/Wrong email, duelist name or password/).waitFor({ timeout: 5000 });
     check(true, "sign in: a wrong password is refused with one generic message");
     await signInWith(NAME, PASSWORD);
-    await signedInAs().waitFor({ timeout: 8000 });
+    await atMenu();
     check(true, "sign in: works with the duelist name");
     await page.reload({ waitUntil: "networkidle" });
-    await signedInAs().waitFor({ timeout: 8000 });
+    await atMenu();
     check(true, "session: still signed in after a reload (the cookie persists)");
     await item("BACK TO TITLE").click();
     await onTitle();
@@ -143,11 +153,14 @@ try {
     await signOut();
     await toSignIn();
     await signInWith(EMAIL.toUpperCase(), PASSWORD);
-    await signedInAs().waitFor({ timeout: 8000 });
+    await atMenu();
     check(true, "sign in: works with the email, in any case");
     await signOut();
 
     // 5. Forgot password -> link -> new password.
+    // (One address gets one email every two minutes (MAIL_COOLDOWN_SECONDS), and the confirmation was the last.)
+    console.log("      (waiting two minutes for the next email to be allowed)");
+    await page.waitForTimeout(Math.max(0, 123_000 - (Date.now() - mailed)));
     await fetch(`${API}/__test/mail`, { method: "DELETE" });
     await toSignIn();
     await button("Forgot password?").click();
@@ -178,7 +191,7 @@ try {
     await notice().getByText(/Wrong email, duelist name or password/).waitFor({ timeout: 5000 });
     check(true, "reset: the old password no longer works");
     await signInWith(NAME, NEW_PASSWORD);
-    await signedInAs().waitFor({ timeout: 8000 });
+    await atMenu();
     check(true, "reset: the new password signs in");
 
     // 6. A bad confirmation link says so.
@@ -196,9 +209,6 @@ try {
 
     // 8. Guests go from the letter to the menu.
     await button("Play as a guest").click();
-    // With no run yet, a guest lands on the new run's setup; the menu is one step back.
-    await button("Begin ›").waitFor({ timeout: 8000 }).catch(() => undefined);
-    await page.getByRole("button", { name: /Back to the menu/ }).click();
     await item("SIGN IN").waitFor({ timeout: 8000 });
     check(await item("NEW GAME").isVisible(), "guest: the menu offers New Game and Sign In");
 } catch (error) {

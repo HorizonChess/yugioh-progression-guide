@@ -62,7 +62,7 @@ npm run sync-cards -w @ygo/api   # mirror YGOPRODeck sets and cards into MongoDB
 npm run dev -w @ygo/api          # the API at http://localhost:4000
 ```
 
-The title screen at `/` is where you sign up or sign in (or play as a guest).
+The title screen at `/` leads straight to the main menu, as a guest; sign up or sign in from there.
 Google sign-in and outgoing email are optional and switched on by the `GOOGLE_*`
 and `SMTP_*` settings in `api/.env.example`. Mail goes over Gmail SMTP; where the
 host blocks the mail ports (Render's free plan does), it falls back to the same

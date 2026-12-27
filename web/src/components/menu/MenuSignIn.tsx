@@ -11,7 +11,7 @@ const field = "slots__field";
 const label = "slots__label block";
 const link = "slots__quiet";
 
-/** The menu's own sign-in (and forgot-password) box; signing up still happens on the title screen's letter. */
+/** The menu's own sign-in (and forgot-password) box; signing up happens on the invitation letter (/?invite). */
 export default function MenuSignIn({ onDone }: { onDone: () => void }) {
     const { signedIn } = useAuth();
     const [forgot, setForgot] = useState(false);

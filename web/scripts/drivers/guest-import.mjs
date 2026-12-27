@@ -56,15 +56,15 @@ try {
     await seedStorage(page, {
         [STORE_KEY]: JSON.stringify({ saves: [guestSave("guest-a", "Toon World"), guestSave("guest-b", "Second Run", { collection: {} })], activeSaveId: "guest-a" }),
     });
-    await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Press Start", exact: true }).click();
+    await page.goto(`${BASE}/menu/`, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: /^SIGN UP/ }).click();
     await page.getByRole("button", { name: "Break the seal", exact: true }).click({ timeout: 15000 });
     await page.getByLabel("Duelist name", { exact: true }).fill(NAME);
     await page.getByText("✓ Available").waitFor({ timeout: 5000 });
     await page.getByLabel("Email", { exact: true }).fill(`${NAME.toLowerCase()}@example.com`);
     await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
     await page.getByRole("button", { name: "Accept the Invitation", exact: true }).click();
-    const bring = page.getByLabel("Bring the 2 guest saves on this device into your account");
+    const bring = page.getByLabel("Bring the 2 guest runs on this device into your account");
     await bring.waitFor({ timeout: 8000 });
     check(await bring.isChecked(), "sign-up: the letter offers to bring both guest saves, ticked");
     await page.waitForTimeout(1800);

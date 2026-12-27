@@ -27,8 +27,8 @@ const GLIDE = { duration: 0.28, ease: [0.22, 0.8, 0.3, 1] } as const;
  * left, Yugi in the torchlight on the right (above the menu on phones), and a status
  * footer. The golden tablet is always the way to play: CONTINUE goes straight back onto
  * the last run's road, or NEW GAME opens the run setup when there's no run yet. LOAD GAME
- * lists them all. SIGN IN and SIGN OUT stay here; BACK TO TITLE goes to the title screen
- * (/), where new players sign up. Arriving from the title with no run (/menu/?start)
+ * lists them all. A visitor is a guest: SIGN UP opens the invitation letter (/?invite), SIGN IN
+ * and SIGN OUT stay here. Coming from the letter with an account and no run (/menu/?start)
  * opens the setup at once.
  */
 export default function Menu() {
@@ -69,7 +69,7 @@ export default function Menu() {
         if (code) router.replace(`/join/?code=${encodeURIComponent(code)}`);
     }, [loading, user, router]);
 
-    // Straight from the title with nothing to continue: the first thing to do is start a run.
+    // Straight from the letter with nothing to continue: the first thing to do is start a run.
     const nothingYet = seriesList.length === 0 && invites.length === 0;
     useEffect(() => {
         if (!ready || !new URLSearchParams(window.location.search).has("start")) return;
@@ -103,7 +103,10 @@ export default function Menu() {
         ? [{ label: "NEW GAME", action: () => { setFromRuns(false); open("new"); }, description: "Start another run from scratch" }]
         : [];
     const account: MenuItemData[] = !user
-        ? [{ label: "SIGN IN", action: () => open("signin"), description: "Keep your progress in an account", guide: "account" }]
+        ? [
+              { label: "SIGN UP", href: "/?invite", description: "Keep your progress, and play with a friend", guide: "account" },
+              { label: "SIGN IN", action: () => open("signin"), description: "Already have an account" },
+          ]
         : [{ label: "SIGN OUT", action: () => void signOut(), description: `Signed in as ${user.duelistName}`, guide: "account" }];
     const menuItems: MenuItemData[] = !ready
         ? []
@@ -113,7 +116,7 @@ export default function Menu() {
               ...runs,
               { label: "OPTIONS", action: () => open("options"), description: "Sound and the guide", guide: "options" },
               ...account,
-              { label: "BACK TO TITLE", href: "/", description: user ? "Return to the title screen" : "Return to the title screen, to sign up or play as a guest" },
+              { label: "BACK TO TITLE", href: "/", description: "Return to the title screen" },
           ];
 
     // Yugi's hello wherever the player starts, then a word on the screen in front of them.

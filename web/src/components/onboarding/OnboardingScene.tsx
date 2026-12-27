@@ -31,13 +31,14 @@ const textures = {
 } as React.CSSProperties;
 
 /**
- * The title screen and onboarding (route: /). A candlelit desk: press start, and a sealed
- * invitation lands on it; breaking the seal unfolds the letter the account forms are written on.
- * Leaving goes to the menu, which opens the new-run setup for a player with no run yet.
+ * The title screen and the invitation (route: /). A candlelit desk: Press Start goes straight to the
+ * main menu, as a guest unless signed in. Signing up is the menu's (/?invite): a sealed invitation
+ * lands on the desk, and breaking the seal unfolds the letter the account forms are written on.
+ * Leaving the letter with an account goes to the menu, which opens the new-run setup if there's no run yet.
  * BACK TO TITLE comes back here; email links and the Google redirect land here too.
  */
 export default function OnboardingScene() {
-    const { user, loading } = useAuth();
+    const { user } = useAuth();
     const router = useRouter();
     const root = useRef<HTMLDivElement>(null);
     const [reduce, setReduce] = useState(false);
@@ -79,20 +80,26 @@ export default function OnboardingScene() {
         if (scene) context.add(() => gsap.to(root.current, { "--lamp": scene.title ? 0.45 : 1, duration: reduce ? 0 : 1.4, ease: "power2.inOut" }));
     }, [scene, context, reduce]);
 
-    const exit = () =>
-        context.add(() => {
-            gsap.to(".ob-stage", { autoAlpha: 0, y: -16, duration: reduce ? 0 : 0.5, ease: "power2.in" });
-            gsap.to(root.current, { "--lamp": 0, duration: reduce ? 0 : 0.9, ease: "power2.inOut", onComplete: () => router.push("/menu/?start") });
-        });
+    // The menu is where everyone goes next: have it at hand.
+    useEffect(() => router.prefetch("/menu/"), [router]);
 
+    const leaving = useRef(false);
+    const leave = (to: string, seconds: number) => {
+        if (leaving.current) return;
+        leaving.current = true;
+        context.add(() => {
+            gsap.to(".ob-stage", { autoAlpha: 0, y: -16, duration: reduce ? 0 : seconds * 0.6, ease: "power2.in" });
+            gsap.to(root.current, { "--lamp": 0, duration: reduce ? 0 : seconds, ease: "power2.inOut", onComplete: () => router.push(to) });
+        });
+    };
+    const enter = () => leave("/menu/?start", 0.9);
+    const asGuest = () => leave("/menu/", 0.9);
+
+    // Straight to the menu, without waiting to hear who's signed in (the menu does): a visitor is a guest.
     const start = () => {
-        if (!scene?.title || loading) return;
+        if (!scene?.title || leaving.current) return;
         uiMoment("start");
-        if (user) {
-            exit();
-            return;
-        }
-        context.add(() => gsap.to(".ob-title", { autoAlpha: 0, scale: 1.06, duration: reduce ? 0 : 0.6, ease: "power2.in", onComplete: () => setScene({ title: false, envelope: true, letter: null }) }));
+        leave("/menu/", 0.4);
     };
 
     return (
@@ -121,14 +128,14 @@ export default function OnboardingScene() {
                         reduce={reduce}
                         onLetterOut={(from) => setScene({ title: false, envelope: true, letter: { view: "invite", from } })}
                         onSignIn={() => setScene({ title: false, envelope: false, letter: { view: "signin", from: "below" } })}
-                        onGuest={exit}
+                        onGuest={asGuest}
                     />
                 </div>
             )}
             {scene?.letter && (
                 <div className="ob-stage">
                     <Letter from={scene.letter.from} reduce={reduce}>
-                        <LetterForms start={scene.letter.view} landing={scene.letter.landing} reduce={reduce} onEnter={exit} onGuest={exit} />
+                        <LetterForms start={scene.letter.view} landing={scene.letter.landing} reduce={reduce} onEnter={enter} onGuest={asGuest} />
                     </Letter>
                 </div>
             )}
