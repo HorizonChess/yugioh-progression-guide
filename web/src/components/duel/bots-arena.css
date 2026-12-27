@@ -3,7 +3,7 @@
    edge (as its dialogs, game-dialog.css). */
 .ba-screen { height: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .op {
-  position: relative; display: grid; grid-template-columns: minmax(300px, 380px) 1fr; width: min(100%, 1040px); height: min(100%, 720px);
+  position: relative; display: grid; grid-template-columns: minmax(300px, 380px) 1fr; width: min(100%, 1040px); height: min(100%, 860px);
   border-radius: 4px; color: #f1e7cc; overflow: hidden;
   background: radial-gradient(120% 90% at 30% 0%, rgba(120, 80, 20, 0.42), transparent 62%), linear-gradient(170deg, rgba(40, 28, 14, 0.98), rgba(14, 10, 6, 0.97));
   box-shadow:
@@ -26,6 +26,9 @@
 .op .dl-row { flex-wrap: wrap; }
 .op-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 22px 22px 20px; overflow-y: auto; border-right: 1px solid rgba(255, 224, 138, 0.16); }
 .op-stage { display: flex; flex-direction: column; gap: 12px; }
+/* The launcher's deck field, notes and buttons (duel-launcher.css) grow with the board they stand on (cqi).
+   Here that is this panel: with no container of its own, they'd grow with the whole window, huge on a wide screen. */
+@media (min-width: 900px) { .op-side { container-type: inline-size; } }
 /* The door (a phone's): on a wider screen it's simply the stage, always open, with no lintel or handle. */
 .op-door { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .op-door__body { flex: 1; display: flex; flex-direction: column; gap: 12px; }
