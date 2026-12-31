@@ -17,6 +17,7 @@ import { useWelcome } from "@/lib/guide/welcome";
 import Dropdown, { type DropdownOption } from "@/components/ui/Dropdown";
 import { faceStyle, sprite } from "./duelist-face";
 import { BotGlyph, HandGlyph } from "./DuelGlyphs";
+import Loader from "@/components/ui/Loader";
 import "./duel-launcher.css";
 import "./bots-arena.css";
 
@@ -240,8 +241,9 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
                     carryGuestToken(duel.id, duel.next);
                     duel = (await getDuel(duel.next).catch(() => null))?.duel;
                 }
-                setOpen(duel?.status === "active" || duel?.status === "pregame" ? duel : null);
                 const mine = await guestPracticeStanding();
+                // Set together with the record: the screen shows once the match still on is known.
+                setOpen(duel?.status === "active" || duel?.status === "pregame" ? duel : null);
                 setRecord(mine.record);
                 setBeaten(mine.beaten);
                 react(mine);
@@ -319,7 +321,10 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
 
     return (
         <div className="ba-screen" data-theme={THEME} style={themeStyle(THEME)}>
-            <div className="op" aria-label="Bots Arena">
+            {/* Nothing shows until it's known whether a match is still on, so the side panel doesn't change under your eyes.
+                (The screen is laid out meanwhile, hidden: the door's listeners need it there.) */}
+            {!ready && <div className="ba-wait"><Loader label="Entering the arena" /></div>}
+            <div className={`op ${ready ? "" : "is-waiting"}`} aria-label="Bots Arena">
                 <div ref={sideEl} className={`op-side ${door ? "is-open" : ""}`} {...doorDrag}>
                     {/* A match still going comes first: one at a time. */}
                     {open && (
