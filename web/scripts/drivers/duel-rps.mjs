@@ -25,10 +25,10 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const btn = (name) => page.getByRole("button", { name, exact: true });
 const shot = (n) => page.screenshot({ path: outPath(`duel-rps-${n}-${phone ? "phone" : "desktop"}.png`) });
-const seen = { win: false, lose: false, tie: false };
+const seen = { win: false, lose: false, tie: false, again: false };
 try {
     await seedStorage(page, { [STORE_KEY]: JSON.stringify({ saves: [save], activeSaveId: save.id }), "ygo-guide": "off" });
-    for (let attempt = 0; attempt < 12 && !(seen.win && seen.lose); attempt++) {
+    for (let attempt = 0; attempt < 20 && !(seen.win && seen.lose && seen.again); attempt++) {
         await openBotsArena(page);
         await practiceAgainstBot(page);
         await page.waitForURL(/duel/, { timeout: 30000 });
@@ -58,6 +58,17 @@ try {
                 }
                 seen.tie = true;
                 await rock.waitFor({ timeout: 6000 });
+                if (!seen.again) {
+                    // The next throw, held on its way: the tie just shown must not play again meanwhile.
+                    const slow = async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); };
+                    await page.route("**/pregame", slow);
+                    await rock.click();
+                    await page.waitForTimeout(700);
+                    check((await page.locator(".rps--tie").count()) === 0, "throwing again doesn't replay the last tie");
+                    await page.waitForTimeout(1500);
+                    await page.unroute("**/pregame", slow);
+                    seen.again = true;
+                }
                 continue;
             }
             if (await page.locator(".rps--win").count()) {
@@ -76,6 +87,7 @@ try {
         }
     }
     check(seen.win && seen.lose, `both outcomes seen (win ${seen.win}, lose ${seen.lose}, tie ${seen.tie})`);
+    check(seen.again, "a second round was thrown after a tie");
     check(errors.length === 0, `no page errors ${errors.join(" | ")}`);
 } finally {
     await browser.close();

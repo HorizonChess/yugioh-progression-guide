@@ -64,6 +64,8 @@ export interface PreGame {
     rps: [RpsHand | null, RpsHand | null];
     /** The hand both threw last round. */
     tied?: RpsHand;
+    /** How many rounds of this game's rock-paper-scissors were ties. */
+    ties?: number;
     /** The hands that decided it. */
     hands?: [RpsHand, RpsHand];
     /** The seat that chooses who goes first, and why it's theirs to choose. */
@@ -522,6 +524,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             if (pre.chooser !== null || !a || !b) break;
             if (a === b) {
                 pre.tied = a;
+                pre.ties = (pre.ties ?? 0) + 1;
                 pre.rps = [null, null];
                 continue;
             }
@@ -1038,7 +1041,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 games: m.games ?? 3,
                 score: [m.wins[seat], m.wins[other]],
                 rival: { name: rival.name, bot: rival.bot },
-                ...(pre.chooser === null ? { rps: { mine: pre.rps[seat], ...(pre.tied ? { tied: pre.tied } : {}) } } : {
+                ...(pre.chooser === null ? { rps: { mine: pre.rps[seat], ...(pre.tied ? { tied: pre.tied, ties: pre.ties } : {}) } } : {
                     chooser: { side: side(pre.chooser), why: pre.why, ...(pre.hands ? { hands: { mine: pre.hands[seat], theirs: pre.hands[other] } } : {}), chosen: pre.first !== null },
                 }),
                 // Side decking, from game 2 on: your deck as it stands, never the rival's.
