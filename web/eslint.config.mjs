@@ -43,6 +43,8 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    // Third-party runtime files the build copies in (scripts/copy-ort.mjs).
+    "public/bot/**",
     "build/**",
     "next-env.d.ts",
     // Local screenshot / driver output.
