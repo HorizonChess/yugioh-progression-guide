@@ -229,7 +229,7 @@ function forkOf(duel: DuelSession): Fork | null {
     else load(core, pristine.get(core)!);
     const table = internals(core).callbacks, before = new Set(table.keys());
     const options: SessionOptions = { pauseForBot: true, unwatched: true };
-    const engine: Engine = Object.create(duel.engine, { core: { value: core } });
+    const engine: Engine = Object.create(duel.engine, { core: { value: core } }) as Engine;
     const copy = new DuelSession(engine, { ...duel.setup, bots: [true, true], solo: false }, options);
     copy.start(duel.answers);
     const callbacks = [...table.keys()].filter((k) => !before.has(k));

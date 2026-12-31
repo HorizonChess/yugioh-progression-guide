@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import createCore from 'ocgcore-wasm';
-import { createEngine, type CardRow, type Engine } from '@ygo/duel/engine';
+import { createEngine, type CardRow, type Engine, type EngineData } from '@ygo/duel/engine';
 
 /*
  * The engine on the server, from the card scripts, card data and system strings that
@@ -53,7 +53,7 @@ async function build(): Promise<Engine> {
         newCore: () => createCore({ sync: true }),
         version: readFileSync(path.join(dir, 'version.json'), 'utf-8'),
         rows: JSON.parse(readFileSync(path.join(dir, 'cards.json'), 'utf-8')) as Record<string, CardRow>,
-        strings: JSON.parse(readFileSync(path.join(dir, 'strings.json'), 'utf-8')),
+        strings: JSON.parse(readFileSync(path.join(dir, 'strings.json'), 'utf-8')) as EngineData['strings'],
         readFile(name) {
             const file = scriptFile(scriptsDir, name);
             return file ? readFileSync(file, 'utf-8') : null;

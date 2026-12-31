@@ -33,7 +33,7 @@ consent.search = new URLSearchParams({
     ...(process.env.SMTP_USER ? { login_hint: process.env.SMTP_USER } : {}),
 }).toString();
 
-const server = createServer(async (req, res) => {
+const server = createServer((req, res) => void (async () => {
     const url = new URL(req.url ?? '/', redirectUri);
     if (url.pathname !== '/api/auth/google/callback') return res.writeHead(404).end();
     const code = url.searchParams.get('code');
@@ -57,7 +57,7 @@ const server = createServer(async (req, res) => {
         console.log('Add it in the Render dashboard (Environment), and to api/.env if you want the fallback locally.');
     }
     server.close();
-});
+})());
 
 server.listen(port, () => {
     console.log(`Open this link and sign in as the Gmail account the app sends from:\n\n${consent}\n`);

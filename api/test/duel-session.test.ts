@@ -142,7 +142,7 @@ describe.skipIf(!engineDataAvailable())('duel session', () => {
             let a = humanAnswer(prompt!);
             if (prompt!.kind === 'actions') {
                 const eq = prompt!.actions.find((x) => x.verb === 'activate' && x.code === EKIBYO);
-                if (eq) (a = { kind: 'choice', id: eq.id }), equipped++;
+                if (eq) { a = { kind: 'choice', id: eq.id }; equipped++; }
             }
             duel.answer(0, seq, a);
         }

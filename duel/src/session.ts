@@ -84,7 +84,6 @@ const STAT_FLAGS = (Q.ATTACK | Q.DEFENSE | Q.POSITION | Q.CODE) as OcgQueryFlags
 const LINK_FLAGS = (Q.CODE | Q.POSITION | Q.EQUIP_CARD | Q.TARGET_CARD | Q.COUNTERS | Q.STATUS) as OcgQueryFlags;
 /** ocgcore's STATUS_DISABLED: the card's effects are negated. */
 const STATUS_DISABLED = 0x0001;
-type MessageOf<T extends M> = Extract<OcgMessage, { type: T }>;
 /**
  * Question: "your opponent declares the first monster in your Graveyard" from memory. While one is
  * on the chain, its controller's Graveyard is closed to the rival.
@@ -270,12 +269,12 @@ function copyOf<T>(v: T, seen = new Map<unknown, unknown>()): T {
     if (seen.has(v)) return seen.get(v) as T;
     let out: unknown;
     if (v instanceof Map) {
-        const m = new Map();
+        const m = new Map<unknown, unknown>();
         seen.set(v, m);
         for (const [k, x] of v) m.set(copyOf(k, seen), copyOf(x, seen));
         out = m;
     } else if (v instanceof Set) {
-        const s = new Set();
+        const s = new Set<unknown>();
         seen.set(v, s);
         for (const x of v) s.add(copyOf(x, seen));
         out = s;
@@ -287,7 +286,7 @@ function copyOf<T>(v: T, seen = new Map<unknown, unknown>()): T {
     } else if (ArrayBuffer.isView(v)) {
         out = (v as unknown as Uint8Array).slice();
     } else {
-        const o = Object.create(Object.getPrototypeOf(v)) as Record<PropertyKey, unknown>;
+        const o = Object.create(Object.getPrototypeOf(v) as object | null) as Record<PropertyKey, unknown>;
         seen.set(v, o);
         for (const k of Reflect.ownKeys(v)) o[k] = copyOf((v as Record<PropertyKey, unknown>)[k], seen);
         out = o;
@@ -314,7 +313,7 @@ export class DuelSession {
      * field or in a pile both players see, activated, or revealed to the rival. Never a card the rival
      * only saw the back of. The bot side decks from what its rival showed (side.ts, `shown`).
      */
-    private shownBy: [Map<string, number>, Map<string, number>] = [new Map(), new Map()];
+    private shownBy: [Map<string, number>, Map<string, number>] = [new Map<string, number>(), new Map<string, number>()];
     private handle: OcgDuelHandle | null = null;
     private tracker = new Tracker();
     private question: Question | null = null;
@@ -1228,7 +1227,7 @@ export class DuelSession {
     }
 
     private sideView(t: Team, viewer: Team): DuelSideView {
-        const empty: DuelSideView = { name: this.setup.names[t], lp: this.lp[t], hand: [], monsters: Array(5).fill(null), spells: Array(5).fill(null), field: null, pendulum: [null, null], grave: [], banished: [], deck: 0, extra: 0 };
+        const empty: DuelSideView = { name: this.setup.names[t], lp: this.lp[t], hand: [], monsters: Array<null>(5).fill(null), spells: Array<null>(5).fill(null), field: null, pendulum: [null, null], grave: [], banished: [], deck: 0, extra: 0 };
         if (!this.handle) return empty;
         const core = this.core;
         const query = (location: number) => core.duelQueryLocation(this.handle!, { flags: CARD_FLAGS, controller: t, location: location as never });

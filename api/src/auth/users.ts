@@ -52,7 +52,7 @@ export async function insertUser(db: Db, user: NewUser): Promise<UserDoc> {
         return { ...doc, _id: insertedId };
     } catch (error) {
         if (error instanceof MongoServerError && error.code === 11000) {
-            const key = Object.keys(error.keyPattern ?? {})[0];
+            const key = Object.keys((error.keyPattern ?? {}) as Record<string, unknown>)[0];
             throw new AccountTakenError(key === 'email' ? 'email' : key === 'googleSub' ? 'google' : 'duelistName');
         }
         throw error;

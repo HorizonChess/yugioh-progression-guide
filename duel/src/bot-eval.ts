@@ -188,7 +188,7 @@ export function features(view: DuelView, engine: Engine, turnEnd = false): Recor
             f.hiddenBonus += sign * st.hiddenBonus;
             if (m.faceUp && !m.defense) f.pressure += sign * pressure(st.atk, ahead, open);
         }
-        for (const c of [...s.spells, s.field]) if (c) c.faceUp ? (f.faceUp += sign) : (f.set += sign);
+        for (const c of [...s.spells, s.field]) if (c) f[c.faceUp ? 'faceUp' : 'set'] += sign;
     };
     side(view.me, 1, true, myTurn && battleAhead, empty(view.opp));
     side(view.opp, -1, false, !myTurn && battleAhead, empty(view.me));

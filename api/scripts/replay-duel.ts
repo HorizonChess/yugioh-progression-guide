@@ -38,7 +38,7 @@ while (hi - lo > 1) {
 const session = new DuelSession(engine, record.setup);
 session.start(answers.slice(0, lo));
 const team = session.waitingFor();
-const show = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? `${x}n` : x));
+const show = (v: unknown) => JSON.stringify(v, (_k, x: unknown) => (typeof x === 'bigint' ? `${x}n` : x));
 console.log(`Answers 1-${lo} rebuild. Answer ${lo + 1} doesn't fit.`);
 console.log(`Turn ${session.state(0, 'replay').view.turn}, waiting for team ${team}`);
 if (team !== null) console.log('Question:', show(session.state(team, 'replay').prompt).slice(0, 1500));

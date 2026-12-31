@@ -206,7 +206,9 @@ export async function buildApp({ config, logger, googleFetch, mailer, pushDelive
             // the 206 gets compressed and Chrome caches it as the whole page (blank screen).
             acceptRanges: false,
             cacheControl: false,
-            setHeaders: (reply, filePath) => reply.header('cache-control', cacheControlFor(filePath)),
+            setHeaders: (reply, filePath) => {
+                void reply.header('cache-control', cacheControlFor(filePath));
+            },
         });
     }
 

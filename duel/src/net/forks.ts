@@ -66,7 +66,7 @@ export class Forks {
         to.module.stackRestore(from.module.stackSave());
         to.callbacks.clear();
         for (const [k, v] of from.callbacks) to.callbacks.set(k, v);
-        const copy = new DuelSession(Object.create(duel.engine, { core: { value: core } }), { ...duel.setup, bots: [true, true], solo: false }, options);
+        const copy = new DuelSession(Object.create(duel.engine, { core: { value: core } }) as typeof duel.engine, { ...duel.setup, bots: [true, true], solo: false }, options);
         copy.loadState(Object.fromEntries(Object.entries(duel).filter(([k]) => !NOT_COPIED.has(k))));
         for (const a of duel.answers) copy.answers.push(a);
         // (The question in words is for people: nobody reads it in a copy, and it took 8% of the time.)

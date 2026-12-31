@@ -135,7 +135,7 @@ export class WinSearch {
     /** The question as it stands, whatever order of moves led there. */
     private key(duel: DuelSession, team: Team, w: { m: OcgMessage }): string {
         const v = duel.view(team), side = (s: typeof v.me) => [s.lp, s.hand.map((c) => c.code).sort(), s.monsters.map((c) => c && [c.code, c.atk, c.defense, c.faceUp]), s.spells.map((c) => c && [c.code, c.faceUp]), s.grave.length];
-        return JSON.stringify([w.m, side(v.me), side(v.opp)], (_k, x) => (typeof x === 'bigint' ? `${x}` : x));
+        return JSON.stringify([w.m, side(v.me), side(v.opp)], (_k, x: unknown) => (typeof x === 'bigint' ? `${x}` : x));
     }
 
     /** What the player can answer here (a pick of several cards as one), each with how promising it looks. */
