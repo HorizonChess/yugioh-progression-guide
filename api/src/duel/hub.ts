@@ -1,11 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { MongoServerError, ObjectId, type Db } from 'mongodb';
+import { randomBytes } from 'node:crypto';
+import { MongoServerError, ObjectId } from 'mongodb';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
-import {
-    BOT_NAMES, DUEL_MAX_ANSWERS, DUEL_MAX_ANSWER_BYTES, DuelClientMessageSchema, cardVersionAt, duelistById, duelistDeck, ruleEraFor, resolveSetIndex,
-    type BotLevel, type DeviceAnswers, type DuelMatchView, type DuelOnDevice, type DuelModeId, type DuelPregameView, type DuelServerMessage, type DuelState, type MatchDeck, type PregameAction, type RpsHand,
-} from '@ygo/shared';
+import { BOT_NAMES, DUEL_MAX_ANSWERS, DUEL_MAX_ANSWER_BYTES, DuelClientMessageSchema, cardVersionAt, duelistById, duelistDeck, ruleEraFor, resolveSetIndex, type BotLevel, type DuelModeId, type DuelServerMessage, type DuelState, type MatchDeck, type RpsHand } from '@ygo/shared';
 import { confirmReport, dropPendingReport, findPendingReport, playableSet, reportDuoMatch } from '../game/matches';
 import { findSeries } from '../game/series';
 import { notificationsCollection } from '../game/notifications';
@@ -13,6 +10,12 @@ import { engineDataId } from '@ygo/duel/engine';
 import { engineFaulted, loadEngine } from './engine';
 import { DUEL_RULES, DuelSession, type DuelSetup, type Team } from '@ygo/duel/session';
 import { WS_TRY_AGAIN_LATER, hangUp, messageBudget } from '../ws-limits';
+import { decodeAnswer as decode, encodeAnswer as encode } from '@ygo/duel/answers';
+import { sideDeck } from '@ygo/duel/side';
+import { duelsCollection, type DuelDoc, type DuelPlayer, type MatchGames, type MatchInfo, type Seat } from './hub-doc';
+import { DUEL_MESSAGES, DUEL_MESSAGES_WAITING, DUEL_SOCKETS_PER_PLAYER, GUEST_DUEL_MS, GUEST_KEPT_BYTES, GUEST_OPEN_DUELS, GUEST_STORED_DUELS, OPEN, USER_OPEN_PRACTICE, hashGuestToken } from './hub-limits';
+import type { Deck, DuelHub, DuelProblem, Opponent, PracticeDuelist } from './hub-types';
+import { matchView, openMatch, pregameView, seatOfTeam, seated, settle, sidedFrom } from './hub-rules';
 
 /*
  * Duels: stored in Mongo as their setup and every answer (enough to rebuild one exactly),
@@ -35,210 +38,15 @@ import { WS_TRY_AGAIN_LATER, hangUp, messageBudget } from '../ws-limits';
  * goes first (a coin, after a drawn game). The series is booked once, when the match is decided.
  */
 
-export type MatchGames = 1 | 3;
-
-/** A player's place in a match: fixed for all its games (the team, who goes first, changes). */
-export type Seat = 0 | 1;
-
-export interface MatchInfo {
-    /** The match's id: its first game's. */
-    id: ObjectId;
-    game: number;
-    /** The most games it's played over: 3 (best of 3), or 1 (a single game, against the bot). Absent: 3. */
-    games?: MatchGames;
-    /** Games won, by seat. */
-    wins: [number, number];
-    /** The decks as registered for the match, by seat: side decking only moves cards within one. */
-    registered: [MatchDeck, MatchDeck];
-    /** The decks as last played, by seat: where the next side decking starts from. */
-    current: [MatchDeck, MatchDeck];
-    over?: boolean;
-    /** The seat that won the match (null: drawn, or called off). */
-    winner?: Seat | null;
-    /** The cards each seat has shown its rival in the match's games so far: the bot side decks from them. */
-    shown?: [number[], number[]];
-}
-
-export interface PreGame {
-    /** Rock-paper-scissors, by seat: the hands thrown this round. */
-    rps: [RpsHand | null, RpsHand | null];
-    /** The hand both threw last round. */
-    tied?: RpsHand;
-    /** How many rounds of this game's rock-paper-scissors were ties. */
-    ties?: number;
-    /** The hands that decided it. */
-    hands?: [RpsHand, RpsHand];
-    /** The seat that chooses who goes first, and why it's theirs to choose. */
-    chooser: Seat | null;
-    why: 'rps' | 'lost' | 'coin';
-    /** The chooser goes first (true) or second. */
-    first: boolean | null;
-    /** The decks handed in for this game, by seat. */
-    decks: [MatchDeck | null, MatchDeck | null];
-}
-
-export interface DuelPlayer {
-    userId: ObjectId | null;
-    name: string;
-    deckId: string | null;
-    bot: boolean;
-    /** The bot's: how well it plays (missing: normal). */
-    level?: BotLevel;
-    /** The bot as a duelist from the anime (shared/src/duel/duelists.ts), and the era of their deck. */
-    duelist?: string;
-    era?: string;
-}
-
-export interface DuelDoc {
-    _id: ObjectId;
-    /** Null for a guest's practice duel. */
-    seriesId: ObjectId | null;
-    setIndex: number;
-    setName: string;
-    kind: 'practice' | 'rival';
-    /** `pregame`: a game of a match about to start. `cancelled`: both players agreed to call it off; nothing was recorded. */
-    status: 'waiting' | 'pregame' | 'active' | 'finished' | 'declined' | 'cancelled';
-    /** The match this duel is a game of. */
-    match?: MatchInfo;
-    pre?: PreGame;
-    /** Once active: the seat of team 0 and of team 1. (Before that, `players` is in seat order.) */
-    seats?: [Seat, Seat];
-    /** The next game of the match, once this one is over. */
-    next?: ObjectId;
-    /** Game 1, once started: the rock-paper-scissors hands by team, and the team that won it. */
-    rps?: { hands: [RpsHand, RpsHand]; winner: Team };
-    /** The team that asked to call the duel off, while the other hasn't answered. */
-    callOffBy?: Team;
-    /** Set while the duel is open, so a series has one open rival duel (and a player one practice duel). */
-    openKey?: string;
-    /** By team: team 0 goes first. While waiting, only the challenger (team 0 for now) is known. */
-    players: DuelPlayer[];
-    /** Null for a guest's practice duel. */
-    challengerId: ObjectId | null;
-    /** A guest's duel: the hash of the token that opens it. */
-    guestTokenHash?: string;
-    /** A guest's duel: where it was started from (a hash of the address), to count how many one place has going. */
-    guestKey?: string;
-    /** A guest's duel is removed after this (a TTL index). */
-    expiresAt?: Date;
-    mode: DuelModeId;
-    /** While waiting: the challenger's deck, until the rival accepts and the setup is made. */
-    challengerDeck?: { main: number[]; extra: number[]; side?: number[] };
-    setup: DuelSetup | null;
-    /** The pinned engine data the duel was played with. */
-    engineVersion: string;
-    /** Every engine response in order (JSON, bigints kept). */
-    answers: string[];
-    winner: Team | null;
-    reason: string | null;
-    createdAt: Date;
-    updatedAt: Date;
-}
-
-export const duelsCollection = (db: Db) => db.collection<DuelDoc>('duels');
-
-export async function ensureDuelIndexes(db: Db): Promise<void> {
-    await duelsCollection(db).createIndex({ openKey: 1 }, { unique: true, partialFilterExpression: { openKey: { $exists: true } } });
-    await duelsCollection(db).createIndex({ seriesId: 1, createdAt: -1 });
-    // A player's practice record (GET /duels/practice/record).
-    await duelsCollection(db).createIndex({ challengerId: 1, kind: 1 });
-    await duelsCollection(db).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-    // The guest duels started from one place (see GUEST_OPEN_DUELS), and the games of one match.
-    await duelsCollection(db).createIndex({ guestKey: 1, updatedAt: 1 }, { partialFilterExpression: { guestKey: { $exists: true } } });
-    await duelsCollection(db).createIndex({ 'match.id': 1 }, { partialFilterExpression: { 'match.id': { $exists: true } } });
-}
-
-import { decodeAnswer as decode, encodeAnswer as encode } from '@ygo/duel/answers';
-import { sideDeck } from '@ygo/duel/side';
 export { encode, decode };
+export * from './hub-doc';
+export { DUEL_SOCKETS_PER_PLAYER, GUEST_KEPT_BYTES, GUEST_OPEN_DUELS, GUEST_STORED_DUELS, USER_OPEN_PRACTICE, hashGuestToken } from './hub-limits';
+export * from './hub-types';
 const newSeed = (): DuelSetup['seed'] => {
     const b = randomBytes(32);
     // Xoshiro256** must not be seeded with all zeros.
     return [0, 8, 16, 24].map((o) => (b.readBigUInt64LE(o) | (o === 0 ? 1n : 0n)).toString()) as DuelSetup['seed'];
 };
-
-export const hashGuestToken = (token: string) => createHash('sha256').update(token).digest('hex');
-const GUEST_DUEL_MS = 24 * 60 * 60_000;
-
-/*
- * How much one player can have going, so duels can't be used to fill the database or the server's
- * memory. All far above what playing takes.
- */
-/** Guest duels open at once from one address: starting another drops the one left alone the longest. */
-export const GUEST_OPEN_DUELS = 5;
-/** Guest duels started from one address in a day: past this, no more are started for now. */
-export const GUEST_STORED_DUELS = 80;
-/**
- * A guest's finished duel is kept for good (the bots learn from played games), if it is the size
- * of a played game: the longest of 40 measured games took 33 KB. Anything bigger goes after a day
- * like an unfinished one, so finishing duels can't be used to fill the database.
- */
-export const GUEST_KEPT_BYTES = 200_000;
-/** Practice duels a signed-in player has open at once, over all their series (each series has one at most). */
-export const USER_OPEN_PRACTICE = 10;
-/** Live sockets one player has on one duel (tabs, a phone and a computer). */
-export const DUEL_SOCKETS_PER_PLAYER = 4;
-/**
- * A duel socket's messages. A player sends one per choice, and the next once the board has
- * answered. An answer the duel takes is a move played, and a game has only so many; what's held
- * to a budget is everything else: messages that make no sense, answers the duel refuses (not
- * your turn, the wrong question), and the ones that cost the server or the rival something
- * whether they come to anything or not (taking a move back rebuilds the duel; asking to call it
- * off rings the rival). And no socket has more than so many messages waiting their turn.
- */
-const DUEL_MESSAGES = { burst: 60, perSecond: 15 };
-const DUEL_MESSAGES_WAITING = 30;
-const OPEN = ['waiting', 'pregame', 'active'] as const;
-
-export type Deck = MatchDeck;
-export type Opponent = 'bot' | 'solo';
-/** Practice against a duelist from the anime: who, and the era of their deck (their first if missing). */
-export interface PracticeDuelist { id: string; era?: string }
-
-export type DuelProblem = 'no-set' | 'no-deck' | 'deck-illegal' | 'unknown-card' | 'busy' | 'finished' | 'no-rival' | 'not-yours' | 'not-waiting' | 'not-now' | 'bad-side' | 'too-many' | 'too-long' | 'not-saved' | 'rival-not-saved' | 'report-pending';
-
-export interface DuelHub {
-    /** Takes away the series' challenge to the rival, if it's for a set the series has moved past. */
-    closeStale(seriesId: ObjectId): Promise<void>;
-    /** Whether the two players of a series are in the middle of a match. */
-    inMatch(seriesId: ObjectId): Promise<boolean>;
-    /** Starts a practice duel or challenges the rival. */
-    create(input: { seriesId: ObjectId; userId: ObjectId; name: string; deck: Deck; deckId: string; against: Opponent | 'rival'; level?: BotLevel; duelist?: PracticeDuelist; games?: MatchGames }): Promise<DuelDoc | DuelProblem>;
-    /** A guest's practice duel at a set of the timeline, opened later with the returned token. `from`: the address asking. */
-    createGuest(input: { deck: Deck; setName: string; against: Opponent; level?: BotLevel; duelist?: PracticeDuelist; games?: MatchGames; from?: string }): Promise<{ duel: DuelDoc; token: string } | DuelProblem>;
-    accept(input: { duel: DuelDoc; userId: ObjectId; name: string; deck: Deck; deckId: string }): Promise<DuelDoc | DuelProblem>;
-    /** Before a game: a hand thrown, who goes first chosen, or a side-decked deck handed in. */
-    pregame(duel: DuelDoc, seat: Seat, action: PregameAction): Promise<DuelDoc | DuelProblem>;
-    pregameView(duel: DuelDoc, seat: Seat): DuelPregameView;
-    /** The match as a player of this duel sees it (their seat while it's a pregame, their team after). */
-    matchView(duel: DuelDoc, team: Team): DuelMatchView | undefined;
-    /** Gives the match up before a game starts. */
-    forfeit(duel: DuelDoc, seat: Seat): Promise<void>;
-    decline(duel: DuelDoc, userId: ObjectId): Promise<boolean>;
-    find(id: ObjectId): Promise<DuelDoc | null>;
-    teamOf(duel: DuelDoc, userId: ObjectId | null, guestToken?: string): Team | null;
-    stateFor(duel: DuelDoc, team: Team): Promise<DuelServerMessage>;
-    /** `wholeMatch`: the match is given up with the game (ending a practice match to start another). */
-    concede(duel: DuelDoc, team: Team, wholeMatch?: boolean): Promise<void>;
-    /** `after`: where the page was (its last cursor), so a reconnect is shown what it missed. */
-    connect(duel: DuelDoc, team: Team, socket: WebSocket, after?: string): void;
-    /** How many live sockets this player has on the duel (at most DUEL_SOCKETS_PER_PLAYER). */
-    watching(duel: DuelDoc, team: Team): number;
-    /**
-     * Whether everything is decided: the duel is over and so is the match it's a game of. Until
-     * then what it's stored with (both decks, the seed) is not for a player to see.
-     */
-    settled(duel: DuelDoc): Promise<boolean>;
-    /** Rule check before a duel: are these all cards the engine knows? */
-    unknownCards(codes: number[]): Promise<number[]>;
-    /** A game played on the player's device: what their page needs to play it, or pick it up again. */
-    onDevice(duel: DuelDoc, team: Team): Promise<DuelOnDevice>;
-    /**
-     * Keeps the answers of a game played on the device; at its end, books the result it's told
-     * (the duel as it then stands, for the match's next step).
-     */
-    record(duel: DuelDoc, team: Team, input: DeviceAnswers): Promise<DuelDoc | DuelProblem>;
-}
 
 const IDLE_MS = 30 * 60_000;
 
@@ -477,25 +285,6 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
 
     // ---- matches ------------------------------------------------------------------------------
 
-    /** The players in seat order, whatever the duel's stage. */
-    const seated = (duel: DuelDoc): DuelPlayer[] => (duel.seats ? [duel.players[duel.seats.indexOf(0)]!, duel.players[duel.seats.indexOf(1)]!] : duel.players);
-    /** The seat a team sits in (while a duel is a pregame, `players` is in seat order: team is the seat). */
-    const seatOfTeam = (duel: DuelDoc, team: Team): Seat => (duel.seats ? duel.seats[team] : team);
-
-    function matchView(duel: DuelDoc, team: Team): DuelMatchView | undefined {
-        const m = duel.match;
-        if (!m) return undefined;
-        const mine = seatOfTeam(duel, team), theirs = (1 - mine) as Seat;
-        return {
-            game: m.game,
-            games: m.games ?? 3,
-            score: [m.wins[mine], m.wins[theirs]],
-            over: !!m.over,
-            ...(m.over ? { winner: m.winner === undefined || m.winner === null ? null : m.winner === mine ? ('me' as const) : ('opp' as const) } : {}),
-            ...(duel.next ? { next: duel.next.toHexString() } : {}),
-            ...(duel.rps ? { rps: { mine: duel.rps.hands[team], theirs: duel.rps.hands[1 - team]!, won: duel.rps.winner === team } } : {}),
-        };
-    }
     const stateOf = (duel: DuelDoc, session: DuelSession, team: Team): DuelState => {
         const match = matchView(duel, team);
         return { ...session.state(team, duel._id.toHexString()), ...(match ? { match } : {}) };
@@ -503,45 +292,6 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
 
     /** Duels whose surrender gives up the match too (by id), until the game is closed. */
     const givenUp = new Set<string>();
-    const BEATS: Record<RpsHand, RpsHand> = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
-    const randomHand = (): RpsHand => (['rock', 'paper', 'scissors'] as const)[randomBytes(1)[0]! % 3]!;
-
-    /**
-     * Moves a pregame as far as it goes by itself: the bot throws its hand, chooses to go first and
-     * keeps its deck; two hands thrown decide rock-paper-scissors (or tie, and are thrown again).
-     * True once everything is in and the game can start.
-     */
-    function settle(duel: DuelDoc): boolean {
-        const pre = duel.pre!, m = duel.match!;
-        for (;;) {
-            for (const s of [0, 1] as const) {
-                if (!duel.players[s]!.bot) continue;
-                if (pre.chooser === null && !pre.rps[s]) pre.rps[s] = randomHand();
-                if (pre.chooser === s && pre.first === null) pre.first = true;
-                pre.decks[s] ??= m.current[s];
-            }
-            const [a, b] = pre.rps;
-            if (pre.chooser !== null || !a || !b) break;
-            if (a === b) {
-                pre.tied = a;
-                pre.ties = (pre.ties ?? 0) + 1;
-                pre.rps = [null, null];
-                continue;
-            }
-            pre.hands = [a, b];
-            pre.chooser = BEATS[a] === b ? 0 : 1;
-            delete pre.tied;
-        }
-        return pre.chooser !== null && pre.first !== null && !!pre.decks[0] && !!pre.decks[1];
-    }
-
-    /** A side-decked deck is the registered one with cards moved between its parts, each part the size it was. */
-    async function sidedFrom(registered: MatchDeck, deck: MatchDeck): Promise<boolean> {
-        const engine = await loadEngine();
-        const all = (d: MatchDeck) => [...d.main, ...d.extra, ...d.side].sort((x, y) => x - y).join(',');
-        return all(registered) === all(deck) && deck.main.length === registered.main.length && deck.extra.length === registered.extra.length
-            && deck.extra.every((c) => engine.isExtra(c)) && !deck.main.some((c) => engine.isExtra(c));
-    }
 
     /**
      * Calling a match off before one of its games starts (a rival who never throws a hand or hands
@@ -578,19 +328,6 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         if (!done) return 'not-now';
         tell(true);
         return done;
-    }
-
-    /** The first pregame of a match between two seated players, with the decks they registered. */
-    function openMatch(id: ObjectId, players: DuelPlayer[], decks: [MatchDeck, MatchDeck], games: MatchGames = 3): Pick<DuelDoc, 'status' | 'players' | 'match' | 'pre'> {
-        const duel = {
-            status: 'pregame' as const,
-            players,
-            match: { id, game: 1, ...(games !== 3 ? { games } : {}), wins: [0, 0] as [number, number], registered: decks, current: decks },
-            // Game 1 is played with the decks as registered.
-            pre: { rps: [null, null], chooser: null, why: 'rps', first: null, decks: [decks[0], decks[1]] } as PreGame,
-        };
-        settle(duel as DuelDoc);
-        return duel;
     }
 
     /** Everything is in: the game is set up (the chooser's pick decides the teams) and dealt. */
@@ -1032,23 +769,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 return fresh;
             });
         },
-        pregameView(duel, seat) {
-            const pre = duel.pre!, m = duel.match!;
-            const other = (1 - seat) as Seat, rival = duel.players[other]!;
-            const side = (s: Seat) => (s === seat ? ('me' as const) : ('opp' as const));
-            return {
-                game: m.game,
-                games: m.games ?? 3,
-                score: [m.wins[seat], m.wins[other]],
-                rival: { name: rival.name, bot: rival.bot },
-                ...(pre.chooser === null ? { rps: { mine: pre.rps[seat], ...(pre.tied ? { tied: pre.tied, ties: pre.ties } : {}) } } : {
-                    chooser: { side: side(pre.chooser), why: pre.why, ...(pre.hands ? { hands: { mine: pre.hands[seat], theirs: pre.hands[other] } } : {}), chosen: pre.first !== null },
-                }),
-                // Side decking, from game 2 on: your deck as it stands, never the rival's.
-                ...(m.game > 1 ? { siding: { deck: pre.decks[seat] ?? m.current[seat], done: !!pre.decks[seat], rivalDone: !!pre.decks[other] } } : {}),
-                ...(duel.callOffBy === seat ? { callOff: 'asked' as const } : duel.callOffBy === other ? { callOff: 'asking' as const } : {}),
-            };
-        },
+        pregameView,
         matchView,
         forfeit(duel, seat) {
             return serial(duel._id.toHexString(), async () => {
