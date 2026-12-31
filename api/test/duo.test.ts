@@ -7,6 +7,7 @@ import { invitesCollection } from '../src/game/invites';
 import { packSessions } from '../src/game/packs';
 import { seriesPlayersCollection } from '../src/game/series';
 import { startMongo, testApp } from './helpers';
+import type { BinderReply, ErrorReply, InviteByNameReply, InviteCodeReply, InviteLinkReply, InvitesReply, NewSeriesReply, NotificationsReply, ReportReply, RewardReply, RivalRewardsReply, SeriesListReply, SeriesReply } from './replies';
 
 let mongo: MongoMemoryReplSet;
 let app: FastifyInstance;
@@ -41,7 +42,7 @@ async function player(name: string) {
         app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
     const notifications = async () => {
         await app.settleBackground();
-        return (await call('GET', '/api/notifications')).json().notifications as { type: string; payload: Record<string, unknown> }[];
+        return (await call('GET', '/api/notifications')).json<NotificationsReply>().notifications;
     };
     return { name, call, notifications };
 }
@@ -51,7 +52,7 @@ type Player = Awaited<ReturnType<typeof player>>;
 async function duo(owner: Player, startSetIndex = 0): Promise<string> {
     const res = await owner.call('POST', '/api/series', { name: 'Battle City', mode: 'duo', startSetIndex, packsPerSet: 12 });
     expect(res.statusCode).toBe(201);
-    return res.json().series.id;
+    return res.json<NewSeriesReply>().series.id;
 }
 
 describe('duo series invites', () => {
@@ -59,38 +60,38 @@ describe('duo series invites', () => {
         const yami = await player('Yami');
         const kaiba = await player('Kaiba');
         const id = await duo(yami);
-        expect((await yami.call('GET', `/api/series/${id}`)).json().series).toMatchObject({ mode: 'duo', status: 'awaiting_rival' });
+        expect((await yami.call('GET', `/api/series/${id}`)).json<SeriesReply>().series).toMatchObject({ mode: 'duo', status: 'awaiting_rival' });
 
         const invited = await yami.call('POST', `/api/series/${id}/invites`, { duelistName: 'kaiba' });
-        expect(invited.json()).toMatchObject({ invite: { to: 'Kaiba' } });
+        expect(invited.json<InviteByNameReply>()).toMatchObject({ invite: { to: 'Kaiba' } });
         expect((await kaiba.notifications())[0]).toMatchObject({ type: 'invite', payload: { seriesName: 'Battle City', from: 'Yami' } });
 
-        const [invite] = (await kaiba.call('GET', '/api/invites')).json().invites;
+        const [invite] = (await kaiba.call('GET', '/api/invites')).json<InvitesReply>().invites;
         expect(invite).toMatchObject({ from: 'Yami', series: { id, name: 'Battle City', startSetName: TIMELINE[0] } });
         // Nobody else can use an invite by name.
         const joey = await player('Joey');
-        expect((await joey.call('POST', '/api/invites/accept', { inviteId: invite.id })).statusCode).toBe(404);
+        expect((await joey.call('POST', '/api/invites/accept', { inviteId: invite!.id })).statusCode).toBe(404);
 
-        expect((await kaiba.call('POST', '/api/invites/accept', { inviteId: invite.id })).json()).toEqual({ seriesId: id });
-        const { series, me } = (await kaiba.call('GET', `/api/series/${id}`)).json();
+        expect((await kaiba.call('POST', '/api/invites/accept', { inviteId: invite!.id })).json()).toEqual({ seriesId: id });
+        const { series, me } = (await kaiba.call('GET', `/api/series/${id}`)).json<SeriesReply>();
         expect(series.status).toBe('active');
         expect(series.members.map((m: { duelistName: string }) => m.duelistName)).toEqual(['Yami', 'Kaiba']);
         expect(me).toEqual({ collection: {}, savedDecks: [], rewards: [], ydkImportUsed: false, marks: [] });
         expect((await yami.notifications())[0]).toMatchObject({ type: 'invite-accepted', payload: { from: 'Kaiba' } });
-        expect((await kaiba.call('GET', '/api/invites')).json().invites).toEqual([]);
+        expect((await kaiba.call('GET', '/api/invites')).json<InvitesReply>().invites).toEqual([]);
     });
 
     it('shares a link anyone can open, and only the newest link works', async () => {
         const yami = await player('Yami');
         const id = await duo(yami, 1);
-        const old: string = (await yami.call('POST', `/api/series/${id}/invites`)).json().code;
-        const code: string = (await yami.call('POST', `/api/series/${id}/invites`)).json().code;
+        const old: string = (await yami.call('POST', `/api/series/${id}/invites`)).json<InviteCodeReply>().code;
+        const code: string = (await yami.call('POST', `/api/series/${id}/invites`)).json<InviteCodeReply>().code;
 
         const preview = await app.inject({ url: `/api/invites/link?code=${code}` });
-        expect(preview.json().invite).toMatchObject({ from: 'Yami', series: { name: 'Battle City', rules: { startSetIndex: 1, packsPerSet: 12 }, startSetName: TIMELINE[1] } });
+        expect(preview.json<InviteLinkReply>().invite).toMatchObject({ from: 'Yami', series: { name: 'Battle City', rules: { startSetIndex: 1, packsPerSet: 12 }, startSetName: TIMELINE[1] } });
         expect((await app.inject({ url: `/api/invites/link?code=${old}` })).statusCode).toBe(404);
 
-        expect((await yami.call('POST', '/api/invites/accept', { code })).json().error).toMatch(/your own/);
+        expect((await yami.call('POST', '/api/invites/accept', { code })).json<ErrorReply>().error).toMatch(/your own/);
         const kaiba = await player('Kaiba');
         expect((await kaiba.call('POST', '/api/invites/accept', { code: old })).statusCode).toBe(404);
         expect((await kaiba.call('POST', '/api/invites/accept', { code })).statusCode).toBe(201);
@@ -108,7 +109,7 @@ describe('duo series invites', () => {
         expect((await yami.call('POST', `/api/series/${id}/invites`, { duelistName: 'Yami' })).statusCode).toBe(400);
         expect((await kaiba.call('POST', `/api/series/${id}/invites`)).statusCode).toBe(403);
 
-        const solo = (await yami.call('POST', '/api/series', { name: 'Alone', mode: 'solo', startSetIndex: 0, packsPerSet: 12 })).json().series.id;
+        const solo = (await yami.call('POST', '/api/series', { name: 'Alone', mode: 'solo', startSetIndex: 0, packsPerSet: 12 })).json<NewSeriesReply>().series.id;
         expect((await yami.call('POST', `/api/series/${solo}/invites`, { duelistName: 'Kaiba' })).statusCode).toBe(409);
     });
 
@@ -116,7 +117,7 @@ describe('duo series invites', () => {
         const yami = await player('Yami');
         const kaiba = await player('Kaiba');
         const id = await duo(yami);
-        const { invite } = (await yami.call('POST', `/api/series/${id}/invites`, { duelistName: 'Kaiba' })).json();
+        const { invite } = (await yami.call('POST', `/api/series/${id}/invites`, { duelistName: 'Kaiba' })).json<InviteByNameReply>();
         expect((await yami.call('POST', `/api/invites/${invite.id}/decline`)).statusCode).toBe(404);
         expect((await kaiba.call('POST', `/api/invites/${invite.id}/decline`)).statusCode).toBe(204);
         expect((await yami.notifications())[0]).toMatchObject({ type: 'invite-declined', payload: { from: 'Kaiba' } });
@@ -129,7 +130,7 @@ async function pair() {
     const yami = await player('Yami');
     const kaiba = await player('Kaiba');
     const id = await duo(yami);
-    const { code } = (await yami.call('POST', `/api/series/${id}/invites`)).json();
+    const { code } = (await yami.call('POST', `/api/series/${id}/invites`)).json<InviteCodeReply>();
     await kaiba.call('POST', '/api/invites/accept', { code });
     const members = await seriesPlayersCollection(app.db).find({}).toArray();
     /** Stands in for opening and saving the current set's packs. */
@@ -138,7 +139,7 @@ async function pair() {
             _id: new ObjectId(), seriesId: new ObjectId(id), userId: members[who === 'Yami' ? 0 : 1]!.userId, setIndex, setName: TIMELINE[setIndex]!,
             source: 'set', packs: [], flipped: [], stage: 'saved', active: true, createdAt: new Date(),
         });
-    const series = async (as: Player = yami) => (await as.call('GET', `/api/series/${id}`)).json();
+    const series = async (as: Player = yami) => (await as.call('GET', `/api/series/${id}`)).json<SeriesReply>();
     return { yami, kaiba, id, saveSet, series };
 }
 
@@ -147,27 +148,27 @@ describe('duo match results', () => {
         const { yami, kaiba, id, saveSet, series } = await pair();
         const report = (who: Player, result: 'win' | 'loss') => who.call('POST', `/api/series/${id}/matches`, { result });
 
-        expect((await report(yami, 'win')).json().error).toMatch(/^Save this set/);
+        expect((await report(yami, 'win')).json<ErrorReply>().error).toMatch(/^Save this set/);
         await saveSet('Yami');
-        expect((await report(yami, 'win')).json().error).toMatch(/rival hasn't saved/);
+        expect((await report(yami, 'win')).json<ErrorReply>().error).toMatch(/rival hasn't saved/);
         await saveSet('Kaiba');
         expect((await series()).series.openingsSaved).toHaveLength(2);
 
         const reported = await report(yami, 'win');
         expect(reported.statusCode).toBe(202);
-        const { report: pending } = reported.json();
+        const { report: pending } = reported.json<ReportReply>();
         expect((await kaiba.notifications())[0]).toMatchObject({ type: 'report', payload: { from: 'Yami', setName: TIMELINE[0], reportId: pending.id, youWon: false } });
         expect((await series(kaiba)).series.pendingReport).toMatchObject({ id: pending.id, setName: TIMELINE[0] });
-        expect((await report(kaiba, 'loss')).json().error).toMatch(/already waiting/);
-        expect((await yami.call('POST', `/api/series/${id}/matches/${pending.id}/confirm`)).json().error).toMatch(/Your rival confirms/);
+        expect((await report(kaiba, 'loss')).json<ErrorReply>().error).toMatch(/already waiting/);
+        expect((await yami.call('POST', `/api/series/${id}/matches/${pending.id}/confirm`)).json<ErrorReply>().error).toMatch(/Your rival confirms/);
 
         const confirmed = await kaiba.call('POST', `/api/series/${id}/matches/${pending.id}/confirm`);
-        expect(confirmed.json().reward).toMatchObject({ prizeId: 'pity-packs', wonFromPackName: TIMELINE[0] });
+        expect(confirmed.json<RewardReply>().reward).toMatchObject({ prizeId: 'pity-packs', wonFromPackName: TIMELINE[0] });
         expect((await kaiba.call('POST', `/api/series/${id}/matches/${pending.id}/confirm`)).statusCode).toBe(409);
 
         const after = await series();
         expect(after.series).toMatchObject({ currentSetIndex: 1, pendingReport: null, openingsSaved: [] });
-        expect(after.series.matchHistory[0]).toMatchObject({ setName: TIMELINE[0], winnerId: after.series.members[0].id, loserId: after.series.members[1].id });
+        expect(after.series.matchHistory[0]).toMatchObject({ setName: TIMELINE[0], winnerId: after.series.members[0]!.id, loserId: after.series.members[1]!.id });
         expect(after.me.rewards).toEqual([expect.objectContaining({ prizeId: 'wheel-spin', status: 'available' })]);
         expect((await yami.notifications())[0]).toMatchObject({ type: 'report-confirmed', payload: { from: 'Kaiba', youWon: true } });
     });
@@ -176,7 +177,7 @@ describe('duo match results', () => {
         const { yami, kaiba, id, saveSet, series } = await pair();
         await saveSet('Yami');
         await saveSet('Kaiba');
-        const { report } = (await kaiba.call('POST', `/api/series/${id}/matches`, { result: 'win' })).json();
+        const { report } = (await kaiba.call('POST', `/api/series/${id}/matches`, { result: 'win' })).json<ReportReply>();
         expect((await kaiba.call('POST', `/api/series/${id}/matches/${report.id}/reject`)).statusCode).toBe(409);
         expect((await yami.call('POST', `/api/series/${id}/matches/${report.id}/reject`)).statusCode).toBe(204);
         expect((await kaiba.notifications())[0]).toMatchObject({ type: 'report-rejected', payload: { from: 'Yami' } });
@@ -193,7 +194,7 @@ describe('duo match results', () => {
 
         const joey = await player('Joey');
         const waiting = await duo(joey);
-        expect((await joey.call('POST', `/api/series/${waiting}/matches`, { result: 'win' })).json().error).toMatch(/no rival/);
+        expect((await joey.call('POST', `/api/series/${waiting}/matches`, { result: 'win' })).json<ErrorReply>().error).toMatch(/no rival/);
     });
 });
 
@@ -215,7 +216,7 @@ describe('rival rewards', () => {
 
         expect((await yami.call('GET', `/api/series/${id}/rival-binder`)).statusCode).toBe(409);
         const reward = await give(id, me!, 'snatch-steal');
-        expect((await yami.call('GET', `/api/series/${id}/rival-binder`)).json().collection).toEqual({ '100_LOB-EN100_Ultra Rare': 2, '101_LOB-EN101_Common': 1 });
+        expect((await yami.call('GET', `/api/series/${id}/rival-binder`)).json<BinderReply>().collection).toEqual({ '100_LOB-EN100_Ultra Rare': 2, '101_LOB-EN101_Common': 1 });
         expect((await kaiba.call('GET', `/api/series/${id}/rival-binder`)).statusCode).toBe(409);
 
         const claim = (printing?: string) => yami.call('POST', `/api/series/${id}/rewards/${reward}/claim`, printing ? { printing } : {});
@@ -237,14 +238,14 @@ describe('rival rewards', () => {
         await seriesPlayersCollection(app.db).updateOne({ userId: rival }, { $set: { collection: { '101_LOB-EN101_Common': 1 } } });
         await give(id, rival!, 'ban');
         const snatch = await give(id, me!, 'snatch-steal');
-        expect((await kaiba.call('GET', `/api/series/${id}/rival-rewards`)).json().rewards).toEqual([]);
+        expect((await kaiba.call('GET', `/api/series/${id}/rival-rewards`)).json<RivalRewardsReply>().rewards).toEqual([]);
         expect((await yami.call('POST', `/api/series/${id}/rewards/${snatch}/claim`, { printing: '101_LOB-EN101_Common' })).statusCode).toBe(201);
 
-        const seen = (await kaiba.call('GET', `/api/series/${id}/rival-rewards`)).json().rewards;
+        const seen = (await kaiba.call('GET', `/api/series/${id}/rival-rewards`)).json<RivalRewardsReply>().rewards;
         expect(seen).toEqual([expect.objectContaining({ id: snatch, prizeId: 'snatch-steal', wonFromPackName: TIMELINE[0], cardId: 101 })]);
-        expect(seen[0].claimedDate).toBeTruthy();
+        expect(seen[0]!.claimedDate).toBeTruthy();
         expect(seen[0]).not.toHaveProperty('status');
-        expect((await yami.call('GET', `/api/series/${id}/rival-rewards`)).json().rewards).toEqual([]);
+        expect((await yami.call('GET', `/api/series/${id}/rival-rewards`)).json<RivalRewardsReply>().rewards).toEqual([]);
     });
 
     it('a ban applies to both players, and the rival is told', async () => {
@@ -266,12 +267,12 @@ describe('leaving a duo series', () => {
         const yami = await player('Yami');
         const kaiba = await player('Kaiba');
         const id = await duo(yami);
-        const { code } = (await yami.call('POST', `/api/series/${id}/invites`)).json();
+        const { code } = (await yami.call('POST', `/api/series/${id}/invites`)).json<InviteCodeReply>();
         await kaiba.call('POST', '/api/invites/accept', { code });
 
         expect((await kaiba.call('DELETE', `/api/series/${id}`)).statusCode).toBe(204);
-        expect((await kaiba.call('GET', '/api/series')).json().series).toEqual([]);
-        const { series } = (await yami.call('GET', `/api/series/${id}`)).json();
+        expect((await kaiba.call('GET', '/api/series')).json<SeriesListReply>().series).toEqual([]);
+        const { series } = (await yami.call('GET', `/api/series/${id}`)).json<SeriesReply>();
         expect(series).toMatchObject({ status: 'paused', members: [{ duelistName: 'Yami' }] });
         expect((await yami.notifications())[0]).toMatchObject({ type: 'rival-left', payload: { from: 'Kaiba' } });
 

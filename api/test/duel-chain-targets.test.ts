@@ -8,7 +8,7 @@ const generic = (p: DuelPrompt): DuelAnswer => {
     if (p.kind === 'cards') return p.step ? (p.step.canFinish && p.step.chosen.length >= p.min ? { kind: 'done' } : { kind: 'choice', id: p.cards[0]!.id }) : { kind: 'many', ids: p.cards.slice(0, Math.max(p.min, 1)).map((c) => c.id) };
     if (p.kind === 'place') return { kind: 'many', ids: p.zones.slice(0, p.count).map((z) => z.id) };
     if (p.kind === 'yesno') return { kind: 'choice', id: 1 };
-    return { kind: 'choice', id: (p as any).options[0].id };
+    return { kind: 'choice', id: (p as Extract<DuelPrompt, { options: unknown }>).options[0]!.id };
 };
 
 // You activate Change of Heart on your rival's Gemini Elf; your rival, with a Set Waboku, is asked to
@@ -17,7 +17,7 @@ describe.skipIf(!engineDataAvailable())('a chain link that targets', () => {
     it('names its targets in the view of the player asked to respond', async () => {
         const engine = await loadEngine();
         const rival = Array.from({ length: 40 }, (_, i) => (i % 2 ? WABOKU : GEMINI_ELF));
-        const duel = new DuelSession(engine, { seed: ['1', '2', '3', '4'], mode: 'MR1', decks: [{ main: Array(40).fill(CHANGE_OF_HEART), extra: [] }, { main: rival, extra: [] }], names: ['A', 'B'], bots: [false, false], rules: 2 });
+        const duel = new DuelSession(engine, { seed: ['1', '2', '3', '4'], mode: 'MR1', decks: [{ main: Array<number>(40).fill(CHANGE_OF_HEART), extra: [] }, { main: rival, extra: [] }], names: ['A', 'B'], bots: [false, false], rules: 2 });
         duel.start();
         let seen: DuelView | null = null;
         for (let i = 0; i < 400 && !duel.result && !seen; i++) {

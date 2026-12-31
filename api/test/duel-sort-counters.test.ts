@@ -10,7 +10,7 @@ const generic = (p: DuelPrompt): DuelAnswer => {
     if (p.kind === 'cards') return p.step ? (p.step.canFinish && p.step.chosen.length >= p.min ? { kind: 'done' } : { kind: 'choice', id: p.cards[0]!.id }) : { kind: 'many', ids: p.cards.slice(0, Math.max(p.min, 1)).map((c) => c.id) };
     if (p.kind === 'place') return { kind: 'many', ids: p.zones.slice(0, p.count).map((z) => z.id) };
     if (p.kind === 'yesno') return { kind: 'choice', id: 1 };
-    return { kind: 'choice', id: (p as any).options[0].id };
+    return { kind: 'choice', id: (p as Extract<DuelPrompt, { options: unknown }>).options[0]!.id };
 };
 
 // Spellbook Organization: "place the top 3 cards of your Deck in any order". You're asked, and the
@@ -19,7 +19,7 @@ describe.skipIf(!engineDataAvailable())('ordering the top of the Deck', () => {
     it('asks the player, and the first card chosen goes on top', async () => {
         const engine = await loadEngine();
         const main = Array.from({ length: 40 }, (_, i) => (i % 4 === 0 ? SPELLBOOK_ORGANIZATION : NORMALS[i % NORMALS.length]!));
-        const duel = new DuelSession(engine, { seed: ['3', '1', '4', '1'], mode: 'MR1', decks: [{ main, extra: [] }, { main: Array(40).fill(GEMINI_ELF), extra: [] }], names: ['A', 'B'], bots: [false, true], rules: 4 });
+        const duel = new DuelSession(engine, { seed: ['3', '1', '4', '1'], mode: 'MR1', decks: [{ main, extra: [] }, { main: Array<number>(40).fill(GEMINI_ELF), extra: [] }], names: ['A', 'B'], bots: [false, true], rules: 4 });
         duel.start();
         let first: number | null = null, sortedOn = 0, played = false;
         for (let i = 0; i < 400 && !duel.result; i++) {
@@ -30,7 +30,7 @@ describe.skipIf(!engineDataAvailable())('ordering the top of the Deck', () => {
                 // The card drawn this turn is the newest in hand.
                 expect(s.view.me.hand.at(-1)!.code).toBe(first);
                 // The answers go to storage as plain data, and the duel rebuilds from them to the same place.
-                const stored = JSON.parse(JSON.stringify(duel.answers));
+                const stored = JSON.parse(JSON.stringify(duel.answers)) as DuelSession['answers'];
                 const rebuilt = new DuelSession(engine, duel.setup);
                 rebuilt.start(stored);
                 expect(rebuilt.state(0, 'd').view).toEqual(s.view);

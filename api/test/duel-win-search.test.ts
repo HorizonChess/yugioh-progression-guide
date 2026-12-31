@@ -25,7 +25,7 @@ describe.skipIf(!engineDataAvailable())('the trained bot looking for a win this 
         const bin = readFileSync(path.resolve(__dirname, '../../web/public/bot/taught-00240.bin'));
         const data = loadNetData(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
         useNetData(data);
-        setNetCardRows(JSON.parse(readFileSync(path.join(findDataDir(), 'cards.json'), 'utf-8')));
+        setNetCardRows(JSON.parse(readFileSync(path.join(findDataDir(), 'cards.json'), 'utf-8')) as Parameters<typeof setNetCardRows>[0]);
         table = data.table;
     });
 

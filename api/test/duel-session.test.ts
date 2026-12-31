@@ -114,7 +114,7 @@ describe.skipIf(!engineDataAvailable())('duel session', () => {
             duel.answer(0, s.seq, humanAnswer(s.prompt!));
         }
         const resumed = new DuelSession(engine, setup([false, true], 5));
-        resumed.start(JSON.parse(JSON.stringify(duel.answers, (_k, v) => (typeof v === 'bigint' ? `${v}n` : v)), (_k, v) => (typeof v === 'string' && /^\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v)));
+        resumed.start(JSON.parse(JSON.stringify(duel.answers, (_k, v: unknown) => (typeof v === 'bigint' ? `${v}n` : v)), (_k, v: unknown) => (typeof v === 'string' && /^\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v)) as DuelSession['answers']);
         const a = duel.state(0, 'd'), b = resumed.state(0, 'd');
         expect(b.seq).toBe(a.seq);
         expect(b.prompt).toEqual(a.prompt);

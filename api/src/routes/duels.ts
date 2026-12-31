@@ -348,3 +348,6 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
         app.duels.connect(duel, team, socket, typeof after === 'string' ? after : undefined);
     });
 }
+
+/** The shape replies carry, for the tests to read them by. */
+export type DuelSummary = ReturnType<typeof summary>;

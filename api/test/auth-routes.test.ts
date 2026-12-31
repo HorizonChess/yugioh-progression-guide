@@ -4,6 +4,7 @@ import type { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { requireAdmin, requireAuth } from '../src/middleware/requireAuth';
 import { startMongo, testApp } from './helpers';
+import type { ErrorReply, MeReply, NameCheckReply, UserReply } from './replies';
 
 let mongo: MongoMemoryReplSet;
 let app: FastifyInstance;
@@ -39,14 +40,14 @@ describe('POST /api/auth/signup', () => {
     it('creates the account, starts a session and sets a hardened cookie', async () => {
         const res = await post('/api/auth/signup', yami);
         expect(res.statusCode).toBe(201);
-        expect(res.json().user).toMatchObject({
+        expect(res.json<UserReply>().user).toMatchObject({
             email: 'yami@example.com',
             duelistName: 'Yami',
             role: 'user',
             emailVerified: false,
             hasPassword: true,
         });
-        expect(JSON.stringify(res.json())).not.toContain('passwordHash');
+        expect(JSON.stringify(res.json<UserReply>())).not.toContain('passwordHash');
 
         const sid = res.cookies.find(c => c.name === 'sid');
         expect(sid).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/' });
@@ -54,7 +55,7 @@ describe('POST /api/auth/signup', () => {
 
         const me = await app.inject({ url: '/api/auth/me', headers: { cookie: sessionCookie(res) } });
         expect(me.statusCode).toBe(200);
-        expect(me.json().user.duelistName).toBe('Yami');
+        expect(me.json<MeReply>().user!.duelistName).toBe('Yami');
     });
 
     it('rejects a taken email or duelist name, ignoring case and spacing', async () => {
@@ -62,17 +63,17 @@ describe('POST /api/auth/signup', () => {
 
         const sameEmail = await post('/api/auth/signup', { ...yami, email: 'yami@example.com', duelistName: 'Other' });
         expect(sameEmail.statusCode).toBe(409);
-        expect(sameEmail.json().field).toBe('email');
+        expect(sameEmail.json<ErrorReply>().field).toBe('email');
 
         const sameName = await post('/api/auth/signup', { ...yami, email: 'other@example.com', duelistName: '  yAMI ' });
         expect(sameName.statusCode).toBe(409);
-        expect(sameName.json().field).toBe('duelistName');
+        expect(sameName.json<ErrorReply>().field).toBe('duelistName');
     });
 
     it('validates input and rejects unknown keys, including a self-assigned role', async () => {
         const weak = await post('/api/auth/signup', { ...yami, password: 'short' });
         expect(weak.statusCode).toBe(400);
-        expect(weak.json().issues[0].path).toBe('password');
+        expect(weak.json<ErrorReply>().issues![0]!.path).toBe('password');
 
         const admin = await post('/api/auth/signup', { ...yami, role: 'admin' });
         expect(admin.statusCode).toBe(400);
@@ -93,7 +94,7 @@ describe('POST /api/auth/login', () => {
 
         const byName = await post('/api/auth/login', { identifier: 'yami', password: yami.password });
         expect(byName.statusCode).toBe(200);
-        expect(byName.json().user.email).toBe('yami@example.com');
+        expect(byName.json<UserReply>().user.email).toBe('yami@example.com');
     });
 
     it('answers a wrong password, an unknown email and an unknown name identically', async () => {
@@ -105,8 +106,8 @@ describe('POST /api/auth/login', () => {
             expect(res.statusCode).toBe(401);
             expect(res.cookies.find(c => c.name === 'sid')).toBeUndefined();
         }
-        expect(unknownEmail.json()).toEqual(wrongPassword.json());
-        expect(unknownName.json()).toEqual(wrongPassword.json());
+        expect(unknownEmail.json<UserReply>()).toEqual(wrongPassword.json<UserReply>());
+        expect(unknownName.json<UserReply>()).toEqual(wrongPassword.json<UserReply>());
     });
 
     it('rate-limits repeated attempts', async () => {
@@ -129,14 +130,14 @@ describe('POST /api/auth/logout and GET /api/auth/me', () => {
         expect(out.statusCode).toBe(204);
 
         const me = await app.inject({ url: '/api/auth/me', headers: { cookie: sid } });
-        expect(me.json().user).toBeNull();
+        expect(me.json<MeReply>().user).toBeNull();
     });
 
     it('me answers null without a valid session', async () => {
         for (const headers of [{}, { cookie: 'sid=forged' }]) {
             const res = await app.inject({ url: '/api/auth/me', headers });
             expect(res.statusCode).toBe(200);
-            expect(res.json()).toEqual({ user: null });
+            expect(res.json<MeReply>()).toEqual({ user: null });
         }
     });
 });
@@ -144,7 +145,7 @@ describe('POST /api/auth/logout and GET /api/auth/me', () => {
 describe('GET /api/auth/duelist-name-available', () => {
     it('reports free, taken and invalid names', async () => {
         await post('/api/auth/signup', yami);
-        const check = async (name: string) => (await app.inject({ url: '/api/auth/duelist-name-available', query: { name } })).json();
+        const check = async (name: string) => (await app.inject({ url: '/api/auth/duelist-name-available', query: { name } })).json<NameCheckReply>();
 
         expect(await check('Kaiba')).toEqual({ available: true });
         expect(await check(' yami')).toMatchObject({ available: false, reason: 'Already taken' });

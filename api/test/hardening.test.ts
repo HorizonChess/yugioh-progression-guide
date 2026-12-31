@@ -9,6 +9,7 @@ import { loggedUrl, logRequest } from '../src/logging';
 import type { Mail } from '../src/mail/mailer';
 import { nextSegmentRewrite } from '../src/static-site';
 import { startMongo, testApp } from './helpers';
+import type { ErrorReply, UserReply } from './replies';
 
 /*
  * The guards against abuse that aren't part of any one feature: what the server refuses, holds
@@ -152,7 +153,7 @@ describe('a failure inside the server', () => {
         ({ app } = await testApp(mongo));
         const badJson = await app.inject({ method: 'POST', url: '/api/auth/login', headers: { 'content-type': 'application/json' }, payload: '{nope' });
         expect(badJson.statusCode).toBe(400);
-        expect(badJson.json()).toMatchObject({ statusCode: 400, error: 'Bad Request' });
+        expect(badJson.json<UserReply>()).toMatchObject({ statusCode: 400, error: 'Bad Request' });
         const tries = [];
         for (let i = 0; i < 7; i++) tries.push(await post('/api/auth/password/forgot', { email: 'nobody@example.com' }));
         expect(tries.at(-1)!.statusCode).toBe(429);
@@ -178,7 +179,7 @@ describe('email to one address', () => {
         // Asked again at once by the account itself: told to wait, and the link already sent still works.
         const again = await post('/api/auth/verify/send', undefined, cookie);
         expect(again.statusCode).toBe(429);
-        expect(again.json().error).toMatch(/moment ago/);
+        expect(again.json<ErrorReply>().error).toMatch(/moment ago/);
         // "Forgot password" from anyone: the same 204 as ever, and no second message.
         expect((await post('/api/auth/password/forgot', { email: yami.email })).statusCode).toBe(204);
         expect((await post('/api/auth/password/forgot', { email: 'nobody@example.com' })).statusCode).toBe(204);

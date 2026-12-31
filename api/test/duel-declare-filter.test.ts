@@ -69,7 +69,7 @@ describe.skipIf(!engineDataAvailable())('the card the bot names', () => {
     it('names a card the rival showed when it springs Mind Crush', async () => {
         const engine = await loadEngine();
         const me = Array.from({ length: 40 }, (_, i) => (i % 2 ? CELTIC : MYSTICAL_ELF));
-        const duel = new DuelSession(engine, { seed: ['3', '1', '4', '1'], mode: 'MR1', decks: [{ main: me, extra: [] }, { main: Array(40).fill(MIND_CRUSH), extra: [] }], names: ['A', 'B'], bots: [false, true], rules: 2 });
+        const duel = new DuelSession(engine, { seed: ['3', '1', '4', '1'], mode: 'MR1', decks: [{ main: me, extra: [] }, { main: Array<number>(40).fill(MIND_CRUSH), extra: [] }], names: ['A', 'B'], bots: [false, true], rules: 2 });
         duel.start();
         const answer = (p: DuelPrompt): DuelAnswer => {
             if (p.kind === 'actions') {

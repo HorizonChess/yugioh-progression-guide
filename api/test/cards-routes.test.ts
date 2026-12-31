@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cardSetsCollection, cardsCollection } from '../src/cards/sync';
 import { MAX_IDS } from '../src/routes/cards';
 import { startMongo, testApp } from './helpers';
+import type { CardSetsReply, CardsReply } from './replies';
 
 let mongo: MongoMemoryReplSet;
 let client: MongoClient;
@@ -42,22 +43,22 @@ describe('card data routes', () => {
     it('lists every set, unfiltered, like cardsets.php', async () => {
         const res = await app.inject({ method: 'GET', url: '/api/cards/sets' });
         expect(res.statusCode).toBe(200);
-        expect(res.json().map((s: { set_code: string }) => s.set_code).sort()).toEqual(['LOB', 'TP1']);
+        expect(res.json<CardSetsReply>().map((s: { set_code: string }) => s.set_code).sort()).toEqual(['LOB', 'TP1']);
         expect(res.headers['cache-control']).toContain('max-age');
     });
 
     it('answers cardinfo.php queries by id, set and name, without Mongo ids', async () => {
         const byId = await app.inject({ method: 'GET', url: '/api/cards?id=89631139,38033121,1' });
-        expect(byId.json().data.map((c: { id: number }) => c.id).sort()).toEqual([38033121, 89631139]);
-        expect(byId.json().data[0]).not.toHaveProperty('_id');
+        expect(byId.json<CardsReply>().data.map((c: { id: number }) => c.id).sort()).toEqual([38033121, 89631139]);
+        expect(byId.json<CardsReply>().data[0]).not.toHaveProperty('_id');
 
         const bySet = await app.inject({ method: 'GET', url: `/api/cards?set=${encodeURIComponent('Legend of Blue Eyes White Dragon')}` });
-        expect(bySet.json().data).toHaveLength(2);
+        expect(bySet.json<CardsReply>().data).toHaveLength(2);
 
         const byName = await app.inject({ method: 'GET', url: '/api/cards?fname=dark%20MAGICIAN' });
-        expect(byName.json().data.map((c: { name: string }) => c.name)).toEqual(['Dark Magician', 'Dark Magician Girl']);
+        expect(byName.json<CardsReply>().data.map((c: { name: string }) => c.name)).toEqual(['Dark Magician', 'Dark Magician Girl']);
         // Regex characters are matched literally.
-        expect((await app.inject({ method: 'GET', url: '/api/cards?fname=.*' })).json().data).toEqual([]);
+        expect((await app.inject({ method: 'GET', url: '/api/cards?fname=.*' })).json<CardsReply>().data).toEqual([]);
     });
 
     it('rejects a missing or malformed query and over-long id lists', async () => {

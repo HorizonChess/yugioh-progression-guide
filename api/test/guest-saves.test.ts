@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { cardSetsCollection, cardsCollection } from '../src/cards/sync';
 import { seriesCollection } from '../src/game/series';
 import { startMongo, testApp } from './helpers';
+import type { ImportReply, SeriesReply } from './replies';
 
 let mongo: MongoMemoryReplSet;
 let app: FastifyInstance;
@@ -66,25 +67,25 @@ describe('POST /api/series/import', () => {
         const yami = await player('Yami');
         const res = await move(yami, guestSave());
         expect(res.statusCode).toBe(201);
-        const { series, dropped } = res.json();
+        const { series, dropped } = res.json<ImportReply>();
         expect(dropped).toBe(3);
         expect(series).toMatchObject({ name: 'Old Run', mode: 'solo', status: 'active', currentSetIndex: 2, currentSetName: 'Spell Ruler', bannedCardIds: [100] });
         expect(series.matchHistory.map((m: { winnerId: string | null }) => m.winnerId)).toEqual([series.ownerId, null]);
         expect((await seriesCollection(app.db).findOne({}))?.legacy).toBe(true);
 
-        const { me } = (await app.inject({ url: `/api/series/${series.id}`, headers: { cookie: yami } })).json();
+        const { me } = (await app.inject({ url: `/api/series/${series.id}`, headers: { cookie: yami } })).json<SeriesReply>();
         expect(me.collection).toEqual({ '100_LOB-EN001_Ultra Rare': 2, '101_UNKNOWN_Common': 1 });
         expect(me.savedDecks[0]).toMatchObject({ id: 'deck-1', mainDeck: [100, 100], sideDeck: [101] });
         expect(me.rewards[0]).toMatchObject({ prizeId: 'wildcard-rare', wonFromSetIndex: 0, status: 'available' });
-        expect(me.rewards[0].id).toMatch(/^[0-9a-f-]{36}$/);
+        expect(me.rewards[0]!.id).toMatch(/^[0-9a-f-]{36}$/);
     });
 
     it('moves a save in only once', async () => {
         const yami = await player('Yami');
-        const first = (await move(yami, guestSave())).json();
+        const first = (await move(yami, guestSave())).json<ImportReply>();
         const again = await move(yami, guestSave());
         expect(again.statusCode).toBe(200);
-        expect(again.json().series.id).toBe(first.series.id);
+        expect(again.json<ImportReply>().series.id).toBe(first.series.id);
         expect(await seriesCollection(app.db).countDocuments()).toBe(1);
         // The same save is a different series in someone else's account.
         expect((await move(await player('Kaiba'), guestSave())).statusCode).toBe(201);

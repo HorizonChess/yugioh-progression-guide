@@ -12,7 +12,7 @@ import { usersCollection, type UserDoc } from './users';
 export const SESSION_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-interface SessionDoc {
+export interface SessionDoc {
     /** sha256(token), hex. */
     _id: string;
     userId: ObjectId;

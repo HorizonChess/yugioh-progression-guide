@@ -12,6 +12,7 @@ import {
 } from '../src/auth/sessions';
 import { AccountTakenError, ensureUserIndexes, findUserByDuelistName, findUserByEmail, insertUser } from '../src/auth/users';
 import { startMongo } from './helpers';
+import type { SessionDoc } from '../src/auth/sessions';
 
 let mongo: MongoMemoryReplSet;
 let client: MongoClient;
@@ -112,7 +113,7 @@ describe('sessions', () => {
         await db.collection('sessions').updateOne({ _id: hashToken(token) as never }, { $set: { lastSeenAt: twoDaysAgo, expiresAt: new Date(Date.now() + 60_000) } });
 
         await resolveSession(db, token);
-        const session = await db.collection('sessions').findOne({ _id: hashToken(token) as never });
+        const session = await db.collection('sessions').findOne<SessionDoc>({ _id: hashToken(token) as never });
         expect(session?.expiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60 * 1000);
     });
 });

@@ -25,7 +25,7 @@ describe.skipIf(!engineDataAvailable())('the trained bot looking ahead', () => {
         const bin = readFileSync(path.resolve(__dirname, '../../web/public/bot/taught-00240.bin'));
         const data = loadNetData(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
         useNetData(data);
-        setNetCardRows(JSON.parse(readFileSync(path.join(findDataDir(), 'cards.json'), 'utf-8')));
+        setNetCardRows(JSON.parse(readFileSync(path.join(findDataDir(), 'cards.json'), 'utf-8')) as Parameters<typeof setNetCardRows>[0]);
         table = data.table;
     });
     /** A duel some turns in, played on by `bot` (both seats) for `questions` of its questions. */
@@ -37,7 +37,7 @@ describe.skipIf(!engineDataAvailable())('the trained bot looking ahead', () => {
             { pauseForBot: true, unwatched: true, answerer: () => { const x = next!; next = null; return x; } });
         EventLog.attach(duel);
         duel.start();
-        const see = () => JSON.stringify([duel.view(0), duel.view(1), duel.answers.length], (_, v) => (typeof v === 'bigint' ? String(v) : v));
+        const see = () => JSON.stringify([duel.view(0), duel.view(1), duel.answers.length], (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v));
         for (let n = 0; n < 60 && duel.botToThink && duel.view(0).turn < 4; n++) {
             const q = duel.botQuestion!;
             next = heuristicAnswer(q.m, duel, q.team);
