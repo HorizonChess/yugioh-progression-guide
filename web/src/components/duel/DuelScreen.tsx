@@ -1,34 +1,35 @@
 "use client";
 
-import { isValidElement, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { clearDuelPushes } from "@/lib/push-client";
-import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
+import { LayoutGroup, AnimatePresence, motion } from "framer-motion";
 import DuelResult from "./DuelResult";
-import { loneMust, zoneKey, type ActionVerb, type DuelCardView, type DuelEvent, type DuelPrompt, type DuelView, type Phase, type PlaceZone, type PromptCard, type Side, type Zone } from "@ygo/shared";
+import { zoneKey, type ActionVerb, type DuelCardView, type DuelEvent, type DuelPrompt, type DuelView, type Phase, type PlaceZone, type Side, type Zone } from "@ygo/shared";
 import { CardCloseUp, CardPlate } from "@/components/card/CardPlate";
 import { printedIn, type StageCard } from "@/components/packs/stage/plate";
-import { fetchCardsByIds, type Card } from "@/lib/api";
 import { useIsPhone } from "@/lib/useIsPhone";
 import { rpsSeenKey } from "./PreGame";
 import RpsShowdown from "./RpsShowdown";
 
 import { DesktopBoard, PhoneBoard } from "./Boards";
-import { NameDeclare } from "./NameDeclare";
 import FieldScene, { fieldCode } from "./FieldScene";
 import { cardImage, type CardMarks, type Pose } from "./parts";
-import { DUEL_ASKS, DUEL_MATS, setDuelPrefs, useDuelPrefs } from "./duel-prefs";
+import { useDuelPrefs } from "./duel-prefs";
 import { asset } from "@/lib/utils";
 import { sfx } from "./sfx";
-import { musicOn, musicPlays, onSoundChange, setMusicOn, soundOn } from "@/components/packs/stage/fx";
+import { musicPlays, onSoundChange } from "@/components/packs/stage/fx";
 import { useDuel, type LocalGame } from "./useDuel";
-import { useSteady } from "./useSteady";
-import { clearRecorder, noteEvent, noteRecorder, recorderLog, recorderOn, recorderText, useDuelRecorder } from "./recorder";
+import { noteEvent } from "./recorder";
+import { DuelBanner } from "./DuelBanner";
+import { duelMenuSheet, type LogLine } from "./duel-menu";
+import { codesOf, describe } from "./duel-words";
+import { ON_BOARD, promptQuestion } from "./prompt-question";
+import { STEADY, SteadyQuestion, listPickMaker, option, sheetMaker } from "./sheets";
+import { useDuelCards } from "./useDuelCards";
+import { useRecorderNotes } from "./useRecorderNotes";
 import "./duel-field.css";
 import "./duel-mats.css";
 
-/** The coin a card flips and the die it rolls (tools/blender/render_props.py, packed by scripts/images/prop-art.mjs). */
-const COIN = { heads: { backgroundImage: `url('${asset("/ui/duel/coin-heads.webp")}')` }, tails: { backgroundImage: `url('${asset("/ui/duel/coin-tails.webp")}')` } };
-const DIE = [1, 2, 3, 4, 5, 6].map((n) => `url('${asset(`/ui/duel/die-${n}.webp`)}')`);
 /** The art the mats' looks use, handed to their CSS through asset() (which knows the base path). */
 const MAT_ART = { "--mat-stone": `url('${asset("/ui/record-match/stone.webp")}')`, "--mat-eye": `url('${asset("/ui/millennium-eye.webp")}')` } as React.CSSProperties;
 
@@ -38,79 +39,10 @@ const VERB: Record<ActionVerb, string> = {
     summon: "Normal Summon", special: "Special Summon", set: "Set", "set-spell": "Set", reposition: "Change battle position",
     activate: "Activate", attack: "Attack", "attack-direct": "Attack",
 };
-const ON_BOARD: Zone[] = ["hand", "monster", "spell", "field", "pendulum"];
-
-/** Card data (names, text) for the codes on screen, fetched as new ones appear. */
-function useCards(codes: number[]) {
-    const [cards, setCards] = useState<Map<number, Card>>(new Map());
-    const asked = useRef(new Set<number>());
-    const key = [...new Set(codes.filter((c) => c > 0))].sort((a, b) => a - b).join(",");
-    useEffect(() => {
-        const ids = key ? key.split(",").map(Number).filter((id) => !asked.current.has(id)) : [];
-        if (!ids.length) return;
-        ids.forEach((id) => asked.current.add(id));
-        fetchCardsByIds(ids).then((list) => {
-            // Ids that didn't come back may be asked again, the next time the cards on screen change.
-            const got = new Set(list.map((c) => c.id));
-            ids.forEach((id) => !got.has(id) && asked.current.delete(id));
-            setCards((m) => new Map([...m, ...list.map((c) => [c.id, c] as const)]));
-        });
-    }, [key]);
-    return cards;
-}
-
-const codesOf = (view: DuelView | null, prompt: DuelPrompt | null) => {
-    if (!view) return [];
-    const all = (["me", "opp"] as const).flatMap((s) => {
-        const v = view[s];
-        return [...v.hand, ...v.monsters, ...v.spells, v.field, ...v.pendulum, ...v.grave, ...v.banished, ...(v.extraCards ?? [])];
-    });
-    const fromPrompt = prompt && "cards" in prompt ? prompt.cards.map((c) => c.code) : prompt?.kind === "chain" ? prompt.options.map((o) => o.code) : [];
-    return [...all.flatMap((c) => (c?.code ? [c.code] : [])), ...view.chain.map((c) => c.code), ...fromPrompt];
-};
-
-/** Every card on the view by uid, to name the cards an event is about. */
-const byUid = (view: DuelView) => {
-    const map = new Map<string, DuelCardView>();
-    for (const s of ["me", "opp"] as const) {
-        const v = view[s];
-        for (const c of [...v.hand, ...v.monsters, ...v.spells, v.field, ...v.pendulum, ...v.grave, ...v.banished]) if (c) map.set(c.uid, c);
-    }
-    return map;
-};
-
-/** Whose a card on the board is, by its uid. */
-const sideOf = (view: DuelView, uid: string): Side | null => {
-    for (const s of ["me", "opp"] as const) {
-        const v = view[s];
-        if ([...v.hand, ...v.monsters, ...v.spells, v.field, ...v.pendulum, ...v.grave, ...v.banished].some((c) => c?.uid === uid)) return s;
-    }
-    return view.extraMonsters.find((z) => z?.card.uid === uid)?.side ?? null;
-};
-
-/** "your Dark Magician and Rival's Set card": the cards a chain link targets, in words. */
-const targetsInWords = (view: DuelView, uids: readonly string[], name: (code: number) => string, rival: string) => {
-    const cards = byUid(view);
-    view.extraMonsters.forEach((z) => z && cards.set(z.card.uid, z.card));
-    const words = uids.flatMap((uid) => {
-        const c = cards.get(uid);
-        if (!c) return [];
-        const what = c.faceUp && c.code > 0 ? name(c.code) : "Set card";
-        return [`${sideOf(view, uid) === "me" ? "your" : `${rival}'s`} ${what}`];
-    });
-    return words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words[0] ?? "";
-};
 
 type Action = Extract<DuelPrompt, { kind: "actions" }>["actions"][number];
 /** Verbs that put a card from the hand onto the field. */
 const PLACES: ReadonlySet<ActionVerb> = new Set(["summon", "special", "set", "set-spell", "activate"]);
-
-/**
- * Fades are run frame by frame, not handed to the browser: a browser-run opacity animation (framer's
- * "accelerated" path) drops its end value for one frame as it finishes, so a menu fading in blinks
- * out and one fading out blinks back. An `onUpdate` handler keeps framer on its own frame loop.
- */
-const STEADY = { onUpdate: () => {} };
 
 export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
     duelId: string;
@@ -126,7 +58,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
     const isPhone = useIsPhone();
     // A log line is worded when it's drawn, so a card whose name arrives later (one an effect
     // shows from a hidden hand) gets named once it's known.
-    const [log, setLog] = useState<{ key: number; say: (name: (code: number) => string) => string; side?: Side }[]>([]);
+    const [log, setLog] = useState<LogLine[]>([]);
     // Cards the view doesn't hold that events show (revealed from a hand or the Deck): their names are fetched too.
     const [shown, setShown] = useState<number[]>([]);
     const namesRef = useRef<(code: number) => string>(() => "a card");
@@ -142,7 +74,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
     const [holdOpening] = useState(() => typeof window !== "undefined" && !!duelId && !sessionStorage.getItem(rpsSeenKey(duelId)));
     const duel = useDuel(duelId, onEvent, local, holdOpening);
     const { state, view, prompt, effects } = duel;
-    const cards = useCards([...codesOf(view, prompt), ...shown]);
+    const cards = useDuelCards([...codesOf(view, prompt), ...shown]);
     // Tokens aren't in the card catalog: their names come with them, and are kept once seen (a
     // destroyed token leaves the field for good, but the log still names it).
     const tokenNames = useRef(new Map<number, string>());
@@ -387,27 +319,8 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
     // Game 1's rock-paper-scissors, when you didn't see it decided (your rival or the bot won and
     // chose at once): its showdown opens the board, and the duel starts when you close it (Duel!),
     // as it does when you won and chose. Once per duel in this browser.
-    // The recorder (off unless switched on): cards that move, vanish or are drawn twice, with what led up to it.
-    const [recording] = useState(recorderOn);
-    // Cards meant to move where they are: the one held up (and, for a hand card, the hand making room),
-    // one breaking, ones being dealt (hidden until their card lands).
-    const recQuiet = useMemo(() => [...(held ? [held.card.uid] : []), ...(held?.zone === "hand" && view ? view.me.hand.map((c) => c.uid) : []), ...effects.destroying, ...effects.dealing], [held, view, effects.destroying, effects.dealing]);
-    useDuelRecorder(recording, view, recQuiet);
-    useEffect(() => {
-        if (recording) noteRecorder("question", prompt ? { seq: state?.seq, kind: prompt.kind } : null);
-    }, [recording, promptKey]); // eslint-disable-line react-hooks/exhaustive-deps -- noted per question
-    useEffect(() => {
-        if (recording) noteRecorder("held", held ? { uid: held.card.uid, zone: held.zone } : null);
-    }, [recording, held]);
-    useEffect(() => {
-        if (recording) noteRecorder("detail", detail);
-    }, [recording, detail]);
-    useEffect(() => {
-        if (recording) noteRecorder("dealing", effects.dealing);
-    }, [recording, effects.dealing]);
-    useEffect(() => {
-        if (recording) noteRecorder("playing", duel.playing);
-    }, [recording, duel.playing]);
+
+    const recording = useRecorderNotes({ view, held, detail, effects, playing: duel.playing, prompt, promptKey, seq: state?.seq });
 
     const [rpsChecked, setRpsChecked] = useState(false);
     const [rpsOpen, setRpsOpen] = useState(false);
@@ -467,77 +380,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
     // a Quick-Play to chain): its bar sits above the hand, which a phone's bar would otherwise cover.
     const handPick = prompt?.kind === "cards" ? prompt.cards.some((c) => c.side === "me" && c.where === "hand")
         : prompt?.kind === "chain" ? prompt.options.some((o) => o.where === "hand") : false;
-    const sheet = (title: string, body: ReactNode, opts: { text?: string; code?: number; compact?: boolean; onSwipe?: () => void } = {}) => (
-        !opts.onSwipe && tucked === promptKey ? (
-            <motion.button key="tab" type="button" className="df-tab" {...STEADY} onClick={() => setTucked(null)}
-                initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }}>
-                <span aria-hidden>▲</span> {title}
-            </motion.button>
-        ) : (
-        // A question is keyed "sheet" (it stays up through the gap to the next one); something you
-        // opened yourself (the duel menu, a list of cards) is "menu", and goes as soon as you close it.
-        <motion.div key={opts.onSwipe ? "menu" : "sheet"} {...STEADY} className={`df-sheet ${opts.compact ? "df-sheet--compact" : ""} ${opts.compact && handPick ? "df-sheet--over-hand" : ""}`}
-            initial={{ y: "70%", opacity: 1 }} animate={{ y: 0, opacity: 1 }} exit={{ y: "70%", opacity: 0 }} transition={{ type: "spring", stiffness: 420, damping: 36 }}
-            drag={isPhone ? "y" : false} dragDirectionLock dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.9 }}
-            onDragEnd={(_, info) => {
-                if (info.offset.y > 70 || info.velocity.y > 500) (opts.onSwipe ?? (() => setTucked(promptKey)))();
-            }}>
-            <div className="df-sheet__grip" />
-            <div className="df-sheet__head">
-                {opts.code ? <img className="df-sheet__thumb" src={cardImage(opts.code)} alt="" onClick={() => look(opts.code!)} /> : null}
-                <div>
-                    <h2 className="df-sheet__title">{title}</h2>
-                    {opts.text && <p className="df-sheet__text">{opts.text}</p>}
-                </div>
-            </div>
-            {body}
-        </motion.div>
-        )
-    );
-    const option = (label: string, run: () => void, extra: { note?: string; disabled?: boolean; quiet?: boolean } = {}) => (
-        <button key={label + (extra.note ?? "")} type="button" className={`df-opt ${extra.quiet ? "df-opt--quiet" : ""}`} disabled={extra.disabled} onClick={run}>
-            <span>{label}</span>{extra.note && <small>{extra.note}</small>}
-        </button>
-    );
-    // Taking back the move being set up (its zone, position or Tributes), when the question allows it.
-    const backOption = (p: { back?: boolean }) => p.back && option("Back", () => duel.back(), { quiet: true });
-    // `ordered`: the order they're picked in counts (the first goes on top), so each picked card shows its place.
-    // Cards chosen from a list (a Deck, a Graveyard, a hand shown): each can be read before it's
-    // chosen. A wide screen shows the card you point at in the detail panel, and a tap chooses. A
-    // phone has no pointing: the first tap asks "Select" or "Details" on the card itself.
-    const listPick = (list: PromptCard[], selected: number[], onTap: (id: number) => void, ordered?: boolean) => (
-        <div className="df-sheet__list">
-            {list.map((c) => {
-                const on = selected.includes(c.id);
-                const body = <>
-                    <img src={c.code ? cardImage(c.code) : cardImage(0)} alt="" />
-                    {ordered && on && <b className="df-listcard__order">{selected.indexOf(c.id) + 1}</b>}
-                    <span>{c.code ? name(c.code) : c.where === "hand" ? "A card in their hand" : "Face-down card"}</span>
-                    <small>{c.side === "opp" ? `${view.opp.name}'s ` : ""}{c.where === "grave" ? "Graveyard" : c.where === "banished" ? "banished" : c.where === "deck" ? "Deck" : c.where === "extra" ? "Extra Deck" : c.where}</small>
-                </>;
-                if (isPhone && c.code > 0 && eyed?.key === promptKey && eyed.id === c.id) return (
-                    <div key={c.id} className={`df-listcard is-eyed ${on ? "is-picked" : ""}`}>
-                        {body}
-                        <div className="df-listcard__ask">
-                            <button type="button" className="df-pop__btn" onClick={() => (setEyed(null), onTap(c.id))}>{on ? "Unselect" : "Select"}</button>
-                            <button type="button" className="df-pop__btn df-pop__btn--quiet" onClick={() => look(c.code)}>Details</button>
-                        </div>
-                    </div>
-                );
-                return (
-                    <button key={c.id} type="button" className={`df-listcard ${on ? "is-picked" : ""}`}
-                        onMouseEnter={() => !isPhone && c.code > 0 && setDetail(c.code)}
-                        onClick={() => (isPhone && c.code > 0 ? setEyed({ key: promptKey, id: c.id }) : onTap(c.id))}>
-                        {body}
-                    </button>
-                );
-            })}
-        </div>
-    );
-
-    // The card that's asking, when one is: the chain link being activated or resolved.
-    const askingLink = view.chain[view.chain.length - 1];
-    const askedBy = askingLink ? { code: askingLink.code, text: `For ${name(askingLink.code)}` } : {};
+    const sheet = sheetMaker({ tucked, setTucked, promptKey, isPhone, handPick, look });
     // While the rival's Question is being resolved their Graveyard is shut, and so is the list of what went there.
     const logShut = !!view.opp.graveHidden;
 
@@ -576,149 +419,11 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
         question = sheet(browse.title, <><div className="df-sheet__list">{browse.cards.map((c) => (
             <button key={c.uid} type="button" className="df-listcard" onClick={() => look(c.code)}><img src={cardImage(c.code)} alt="" /><span>{name(c.code)}</span></button>
         ))}</div>{option("Close", () => setBrowse(null), { quiet: true })}</>, { onSwipe: () => setBrowse(null) });
-    } else if (duelMenu === "surrender") {
-        question = sheet("Surrender this duel?", <div className="df-sheet__options">{option("Surrender", () => (setDuelMenu("closed"), duel.concede()))}{option("Keep dueling", () => setDuelMenu("closed"), { quiet: true })}</div>, { text: state.match && state.match.games > 1 ? `${state.rival.name} takes game ${state.match.game} of the match${state.rival.bot ? ". It's only practice." : ", which counts for the series."}` : state.rival.bot ? "It's only practice." : `${state.rival.name} wins the duel, and the result counts for the series.`, onSwipe: () => setDuelMenu("closed") });
-    } else if (duelMenu === "log") {
-        // Phones have no room for the log beside the board: it's here, the latest first.
-        question = sheet("What happened", <>
-            {logShut ? <p className="df-sheet__text">Closed while Question is being resolved: its answer is in here.</p>
-                : <ol className="df-log__list df-log__list--sheet" onPointerDown={(e) => e.stopPropagation() /* scrolls; doesn't drag the sheet */}>{[...log].reverse().map((l) => <li key={l.key} className={l.side ? `is-${l.side}` : ""}>{l.say(name)}</li>)}</ol>}
-            <div className="df-sheet__options">{option("Back to the duel", () => setDuelMenu("closed"), { quiet: true })}</div>
-        </>, { onSwipe: () => setDuelMenu("closed") });
-    } else if (duelMenu === "open") {
-        question = sheet("Duel menu", <div className="df-sheet__options">
-            {option(prefs.sound ? "Sound: on" : "Sound: off", () => setDuelPrefs({ sound: !prefs.sound }), { note: "The duel's sound effects" })}
-            {/* (With all sound off in the menu's Options there's no music to switch.) */}
-            {soundOn() && option(music ? "Music: on" : "Music: off", () => setMusicOn(!musicOn()), { note: "Music in the background" })}
-            {/* When to be asked to respond: each tap steps to the next setting. */}
-            {(() => {
-                const at = Math.max(0, DUEL_ASKS.findIndex((a) => a.id === prefs.chain));
-                return option(`Ask me to respond: ${DUEL_ASKS[at]!.name}`, () => setDuelPrefs({ chain: DUEL_ASKS[(at + 1) % DUEL_ASKS.length]!.id }), { note: `${DUEL_ASKS[at]!.note}. Tap for the next` });
-            })()}
-            {/* The mat's look: each tap steps to the next, and the board behind the menu changes at once. */}
-            {(() => {
-                const at = Math.max(0, DUEL_MATS.findIndex((m) => m.id === prefs.mat));
-                return option(`Mat: ${DUEL_MATS[at]!.name}`, () => setDuelPrefs({ mat: DUEL_MATS[(at + 1) % DUEL_MATS.length]!.id }), { note: `${DUEL_MATS[at]!.note}. Tap for the next` });
-            })()}
-            {isPhone && option("What happened", () => setDuelMenu("log"), { note: "The duel so far, move by move" })}
-            {/* Against a rival, stopping without a winner takes both players. */}
-            {!state.rival.bot && (state.callOff === "asked"
-                ? option("Take back your request", () => (setDuelMenu("closed"), duel.callOff(false)), { note: `You asked to call the duel off; ${state.rival.name} hasn't answered` })
-                : option("Call the duel off", () => (setDuelMenu("closed"), duel.callOff(true)), { note: `Nobody wins and nothing is recorded, if ${state.rival.name} agrees` }))}
-            {recording && option(`Copy the recorder log (${recorderLog().incidents.length})`, () => void navigator.clipboard?.writeText(recorderText()), { note: "Cards that moved, vanished or were drawn twice, for a bug report" })}
-            {recording && recorderLog().incidents.length > 0 && option("Clear the recorder log", () => (clearRecorder(), setDuelMenu("closed")), { quiet: true })}
-            {option("Surrender", () => setDuelMenu("surrender"))}
-            {option("Back to the duel", () => setDuelMenu("closed"), { quiet: true })}
-        </div>, { text: "Dueling in the app is experimental: if something looks wrong, tell us what happened.", onSwipe: () => setDuelMenu("closed") });
+    } else if (duelMenu !== "closed") {
+        question = duelMenuSheet({ duelMenu, setDuelMenu, sheet, state, duel, prefs, music, isPhone, recording, log, logShut, name });
     } else if (prompt) {
-        switch (prompt.kind) {
-            case "actions":
-                // Nothing on screen: glowing cards can be used, and the phase bar moves the turn on.
-                break;
-            case "chain": {
-                const last = view.chain[view.chain.length - 1];
-                // First a plain yes or no. "Yes": the cards you can use now glow, and you pick one up like
-                // on your own turn (its details a tap away). Forced effects (several that must happen at
-                // once) skip the yes or no: only their order is yours.
-                // On top of a card of your own (your rival let it be): another card of yours can join the chain.
-                // One effect that must happen, with cards you could use before it (seen only when you
-                // asked to be stopped at every chance, or in a Draw or Standby Phase when asked then): say which one it is, and that the rest can wait.
-                const musts = [...new Set(prompt.options.filter((o) => o.must).map((o) => name(o.code)))];
-                const lone = loneMust(prompt) !== null, extras = prompt.forced && prompt.options.some((o) => !o.must);
-                const forcedHint = lone ? "Tap it to go on, or use another glowing card first"
-                    : extras ? `${musts.join(" and ")} can't be skipped; the one you pick first resolves last. Your other glowing cards are optional`
-                    : "None can be skipped; the one you pick first resolves last. Tap a glowing card";
-                const title = prompt.forced ? (lone ? `${musts[0]}'s effect happens now` : "These all happen: which goes on the chain first?") : !last ? (prompt.ask ?? "Activate a card?") : last.side === "me" ? "Chain another card?" : `Respond to ${name(last.code)}?`;
-                const aimed = last?.targets?.length ? targetsInWords(view, last.targets, name, view.opp.name) : "";
-                const said = last ? `${last.side === "me" ? "You" : view.opp.name} activated it as chain link ${view.chain.length}${aimed ? `, targeting ${aimed}` : ""}.` : undefined;
-                // One of your cards' optional triggers (Black Luster Soldier's second attack): asked as
-                // that card's effect, whatever else is on the chain; yes uses it.
-                const trigger = prompt.trigger !== undefined ? prompt.options.find((o) => o.id === prompt.trigger) : undefined;
-                if (!choosing && !prompt.forced && trigger) {
-                    question = sheet(`Use ${name(trigger.code)}'s effect${trigger.text ? `: ${trigger.text}` : ""}?`, (
-                        <div className="df-sheet__options df-sheet__options--row">
-                            {option("Yes", () => (prompt.options.length > 1 ? setChoosing(true) : answer({ kind: "choice", id: trigger.id })))}
-                            {prompt.pass !== null && option("No", () => answer({ kind: "choice", id: prompt.pass! }), { quiet: true })}
-                        </div>
-                    ), { text: last ? `${last.side === "me" ? "You" : view.opp.name} activated ${name(last.code)} first${aimed ? `, targeting ${aimed}` : ""}.` : undefined, code: trigger.code });
-                    break;
-                }
-                if (!choosing && !prompt.forced) {
-                    question = sheet(title, (
-                        <div className="df-sheet__options df-sheet__options--row">
-                            {option("Yes", () => setChoosing(true))}
-                            {prompt.pass !== null && option("No", () => answer({ kind: "choice", id: prompt.pass! }), { quiet: true })}
-                        </div>
-                    ), { text: said, code: last?.code });
-                    break;
-                }
-                // Cards that can't be tapped where they lie (in a Graveyard, banished, in a Deck): buttons.
-                const seen = new Set<string>(), shown = byUid(view);
-                const offBoard = prompt.options.filter((o) => {
-                    if (o.uid && ON_BOARD.includes(o.where) && shown.has(o.uid)) return false;
-                    const k = `${o.code}:${o.text ?? ""}:${o.where}`;
-                    return seen.has(k) ? false : (seen.add(k), true);
-                });
-                question = sheet(title, (
-                    <div className="df-sheet__bar">
-                        <span>{prompt.forced ? forcedHint : "Tap a glowing card to use it"}</span>
-                        {offBoard.map((o) => option(name(o.code), () => answer({ kind: "choice", id: o.id }), { note: o.text }))}
-                        {!prompt.forced && option("Back", () => (setHeld(null), setChoosing(false)), { quiet: true })}
-                    </div>
-                ), { compact: true });
-                break;
-            }
-            case "cards": {
-                const ready = picked.length >= prompt.min && picked.length <= prompt.max;
-                const confirm = !prompt.step && !(prompt.max === 1 && prompt.min === 1) && option(`Confirm (${picked.length}/${prompt.max})`, () => answer({ kind: "many", ids: picked }), { disabled: !ready });
-                const finish = prompt.step?.canFinish && option("Done", () => answer({ kind: "done" }));
-                const cancel = prompt.cancel ? option("Cancel", () => answer({ kind: "cancel" }), { quiet: true }) : backOption(prompt);
-                const asking = !prompt.tribute ? askingLink : undefined;
-                const about = asking ? askedBy : {};
-                question = boardPick && prompt.attack ? null : boardPick
-                    ? sheet(prompt.title, <div className="df-sheet__bar"><span>{asking ? `For ${name(asking.code)}: tap` : "Tap"} the glowing cards{prompt.sum ? ` (total ${prompt.sum})` : ""}</span>{confirm}{finish}{cancel}</div>, { compact: true })
-                    : sheet(prompt.title, <>{listPick(prompt.cards, prompt.step ? prompt.step.chosen.map((c) => c.id) : picked, (id) => togglePick(id, prompt.max, prompt.min), prompt.ordered)}<div className="df-sheet__options df-sheet__options--row">{confirm}{finish}{cancel}</div></>, about);
-                break;
-            }
-            case "yesno":
-                question = sheet(prompt.title, <div className="df-sheet__options df-sheet__options--row">{option("Yes", () => answer({ kind: "choice", id: 1 }))}{option("No", () => answer({ kind: "choice", id: 0 }), { quiet: true })}</div>, prompt.code ? { code: prompt.code } : askedBy);
-                break;
-            case "option":
-            case "number":
-                question = sheet(prompt.title, <div className="df-sheet__options">{prompt.options.map((o) => option("text" in o ? o.text : o.label, () => answer({ kind: "choice", id: o.id })))}</div>, askedBy);
-                break;
-            case "position":
-                question = sheet(`${name(prompt.code)}: which position?`, <div className="df-sheet__options">{prompt.options.map((o) => option(o.label, () => answer({ kind: "choice", id: o.id })))}{backOption(prompt)}</div>, { code: prompt.code });
-                break;
-            case "declare":
-                question = sheet(prompt.title, <>
-                    <div className="df-sheet__chips">{prompt.options.map((o) => (
-                        <button key={o.id} type="button" className={`df-chip ${picked.includes(o.id) ? "is-on" : ""}`} onClick={() => setPicked((p) => (p.includes(o.id) ? p.filter((x) => x !== o.id) : p.length < prompt.count ? [...p, o.id] : p))}>{o.label}</button>
-                    ))}</div>
-                    <div className="df-sheet__options">{option("Declare", () => answer({ kind: "many", ids: picked }), { disabled: picked.length !== prompt.count })}</div>
-                </>, askedBy);
-                break;
-            case "place": {
-                // The zones glow, and a tap on one puts the card there. For one zone that's all
-                // (see quietPlace); several zones, or zones to disable, keep a bar with the count.
-                if (quietPlace) break;
-                question = sheet(prompt.title, (
-                    <div className="df-sheet__bar">
-                        <span>Tap a glowing zone</span>
-                        {prompt.count > 1 && option(`Confirm (${picked.length}/${prompt.count})`, () => answer({ kind: "many", ids: picked }), { disabled: picked.length !== prompt.count })}
-                        {backOption(prompt)}
-                    </div>
-                ), { compact: true });
-                break;
-            }
-            case "card-name":
-                // Typed, then picked from the matches. For Question the rival's Graveyard is shut: say so.
-                question = sheet(prompt.title, <NameDeclare key={promptKey} only={prompt.only} disabled={duel.answered} onDeclare={(text, code) => answer({ kind: "name", name: text, ...(code ? { code } : {}) })} />, {
-                    code: askingLink?.code,
-                    text: view.opp.graveHidden ? `For ${name(askingLink?.code ?? 0)}: name the first monster in ${view.opp.name}'s Graveyard (the one at the bottom). You can't look.` : askedBy.text,
-                });
-                break;
-        }
+        const listPick = listPickMaker({ isPhone, eyed, setEyed, setDetail, promptKey, look, name, view });
+        question = promptQuestion({ prompt, view, duel, name, sheet, listPick, picked, setPicked, choosing, setChoosing, dropHeld: () => setHeld(null), togglePick, boardPick, quietPlace, promptKey });
     } else if (waiting && slow) {
         question = (
             <motion.div key="wait" {...STEADY} className="df-hint df-hint--wait" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -742,71 +447,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
                     ))}
                 </div>
             )}
-            <AnimatePresence>
-                {effects.banner && (
-                    <motion.div key={effects.banner.key} {...STEADY} className={`df-banner df-banner--${"side" in effects.banner ? effects.banner.side : "me"} df-banner--${effects.banner.kind}`}
-                        initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.08 }} transition={{ type: "spring", stiffness: 380, damping: 26 }}>
-                        {effects.banner.kind === "activate" && <>
-                            <img src={cardImage(effects.banner.code)} alt="" />
-                            <div><h3>{name(effects.banner.code)}</h3><p>Chain link {effects.banner.link} · {effects.banner.side === "me" ? "you" : view.opp.name}</p></div>
-                        </>}
-                        {effects.banner.kind === "turn" && <div><h3>{effects.banner.side === "me" ? "Your turn" : `${view.opp.name}'s turn`}</h3><p>Turn {effects.banner.turn}</p></div>}
-                        {effects.banner.kind === "coin" && (() => {
-                            const b = effects.banner;
-                            const who = (side: Side) => (side === "me" ? "You" : view.opp.name);
-                            const word = (r: "heads" | "tails") => (r === "heads" ? "Heads" : "Tails");
-                            return (
-                                <div className="df-toss">
-                                    <p>{b.call ? `${who(b.call.side)} call${b.call.side === "me" ? "" : "s"} ${b.call.heads ? "Heads" : "Tails"}` : `${who(b.side)} toss${b.side === "me" ? "" : "es"} a coin`}</p>
-                                    <div className="df-toss__coins">
-                                        {b.results.map((r, i) => (
-                                            <span key={i} className={`df-coin is-${r}`} style={{ animationDelay: `${i * 0.15}s` }}>
-                                                <i className="df-coin__face df-coin__face--heads" style={COIN.heads} />
-                                                <i className="df-coin__face df-coin__face--tails" style={COIN.tails} />
-                                            </span>
-                                        ))}
-                                    </div>
-                                    <h3 className="df-toss__result">
-                                        {b.results.map(word).join(", ")}
-                                        {b.call && b.results.length === 1 ? ((b.results[0] === "heads") === b.call.heads ? " · called right" : " · called wrong") : ""}
-                                    </h3>
-                                </div>
-                            );
-                        })()}
-                        {effects.banner.kind === "declare" && (
-                            <div className="df-declare">
-                                <p>{effects.banner.side === "me" ? "You declare" : `${view.opp.name} declares`}</p>
-                                <b>{effects.banner.code ? name(effects.banner.code) : effects.banner.text}</b>
-                            </div>
-                        )}
-                        {effects.banner.kind === "reveal" && (
-                            <div className="df-reveal">
-                                <p>{revealWords(effects.banner, view.opp.name)}</p>
-                                {effects.banner.codes.length > 0 && (
-                                    <div className="df-reveal__cards">
-                                        {effects.banner.codes.map((c, i) => <img key={i} src={cardImage(c)} alt={name(c)} style={{ animationDelay: `${i * 0.08}s` }} />)}
-                                    </div>
-                                )}
-                                {/* Up until you've had a look. */}
-                                {effects.banner.ack && (
-                                    <button type="button" className="df-reveal__ok" autoFocus onClick={duel.acknowledge}>
-                                        Got it
-                                    </button>
-                                )}
-                            </div>
-                        )}
-                        {effects.banner.kind === "dice" && (
-                            <div className="df-toss">
-                                <p>{effects.banner.side === "me" ? "You roll" : `${view.opp.name} rolls`}</p>
-                                <div className="df-toss__coins">
-                                    {effects.banner.results.map((r, i) => <span key={i} className="df-die" role="img" aria-label={String(r)} style={{ animationDelay: `${i * 0.15}s`, backgroundImage: DIE[r - 1] }} />)}
-                                </div>
-                                <h3 className="df-toss__result">{effects.banner.results.join(", ")}</h3>
-                            </div>
-                        )}
-                    </motion.div>
-                )}
-            </AnimatePresence>
+            <DuelBanner banner={effects.banner} view={view} name={name} onAck={duel.acknowledge} />
             {/* Cards on their way from a deck stay hidden where they'll land until they arrive. */}
             {effects.dealing.length > 0 && <style>{`${effects.dealing.map((u) => `[data-uid="${u}"]`).join(",")}{opacity:0 !important}`}</style>}
             {/* Held only while your answer is on its way (a moment): a question waiting behind the reply's
@@ -892,75 +533,4 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
             })()}
         </div>
     );
-}
-
-/** One line of the duel log, from the player's side of the table. */
-/**
- * The question on screen. A sheet stays up, inert, through the moment between one question and
- * the next (see useSteady): the next one takes its place where it stands, so menus never blink.
- */
-function SteadyQuestion({ question, hold }: { question: ReactNode; hold: boolean }) {
-    const sheet = isValidElement(question) && question.key === "sheet";
-    const { value, lingering } = useSteady(question ? { node: question, linger: sheet } : null, 450, hold);
-    return (
-        <div className={`df-question ${lingering ? "is-lingering" : ""}`}>
-            <AnimatePresence>{value?.node}</AnimatePresence>
-        </div>
-    );
-}
-
-function describe(e: DuelEvent, view: DuelView, name: (code: number) => string): string | null {
-    const who = (s: Side | null) => (s === "me" ? "You" : view.opp.name);
-    const cards = byUid(view);
-    switch (e.k) {
-        case "turn": return `Turn ${e.turn}: ${e.side === "me" ? "your" : `${view.opp.name}'s`} turn`;
-        case "draw": return `${who(e.side)} drew ${e.count === 1 ? "a card" : `${e.count} cards`}`;
-        case "hand-shuffle": return `${e.side === "me" ? "Your" : `${view.opp.name}'s`} hand was shuffled`;
-        case "summon": return `${who(e.side)} ${e.how === "normal" ? "Normal" : e.how === "flip" ? "Flip" : "Special"} Summoned ${name(e.code)}`;
-        case "set": return `${who(e.side)} Set a card`;
-        case "activate": return `${who(e.side)} activated ${name(e.code)} (chain link ${e.link})`;
-        case "negated": return `Chain link ${e.link} was negated`;
-        case "attack": {
-            const a = e.attacker ? cards.get(e.attacker) : undefined, t = e.target ? cards.get(e.target) : undefined;
-            return `${a?.code ? name(a.code) : "A monster"} attacked ${t ? (t.code ? name(t.code) : "a Set monster") : "directly"}`;
-        }
-        case "declare": {
-            const what = e.code ? name(e.code) : e.text;
-            return `${e.side === "me" ? "You declared" : `${view.opp.name} declared`} ${e.what === "number" ? `the number ${what}` : what}`;
-        }
-        case "reveal": {
-            const list = e.codes.length ? `: ${e.codes.map(name).join(", ")}` : "";
-            return `${revealWords(e, view.opp.name)}${list}`;
-        }
-        case "random": {
-            const picked = e.uids.map((u) => cards.get(u)).filter((c): c is NonNullable<typeof c> => !!c);
-            return `Picked at random: ${picked.length ? picked.map((c) => (c.code ? name(c.code) : "a card")).join(", ") : `${e.uids.length} card${e.uids.length === 1 ? "" : "s"}`}`;
-        }
-        case "attack-negated": {
-            const a = e.attacker ? cards.get(e.attacker) : undefined;
-            return `${a?.code ? `${name(a.code)}'s` : "The"} attack was negated`;
-        }
-        case "destroyed": return `${name(e.code)} was ${e.how === "tribute" ? "Tributed" : e.how === "material" ? "used as material" : e.how === "sent" ? "sent to the Graveyard" : "destroyed"}`;
-        case "move":
-            if (e.to === "hand" && e.from !== "deck") return `${e.code ? name(e.code) : "A card"} went back to ${e.side === "me" ? "your" : "their"} hand`;
-            if (e.to === "hand") return e.code ? `${name(e.code)} was added to ${e.side === "me" ? "your" : "their"} hand` : null;
-            if (e.to === "banished") return `${e.code ? name(e.code) : "A card"} was banished`;
-            if (e.to === "grave" && (e.from === "hand" || e.from === "deck")) return `${name(e.code)} was sent to the Graveyard`;
-            return null;
-        case "damage": return `${who(e.side)} took ${e.amount} damage`;
-        case "pay": return `${who(e.side)} paid ${e.amount} LP`;
-        case "recover": return `${who(e.side)} gained ${e.amount} LP`;
-        case "lp": return `${e.side === "me" ? "Your" : `${view.opp.name}'s`} Life Points became ${e.lp} (from ${e.was})`;
-        case "win": return e.side ? `${who(e.side)} won: ${e.reason}` : `A draw: ${e.reason}`;
-        default: return null;
-    }
-}
-
-/** What a reveal is, in words: who shows what to whom ("Practice Bot reveals from the top of the Deck"). */
-function revealWords(r: { side: Side; by: Side | null; from: string; count: number }, rival: string): string {
-    const n = `${r.count} card${r.count === 1 ? "" : "s"}`;
-    const deck = r.from === "deck" ? " from the top of the Deck" : r.from === "hand" ? " from the hand" : "";
-    if (r.by === null) return `${r.side === "me" ? "You reveal" : `${rival} reveals`} ${n}${deck}`;
-    if (r.by === r.side) return r.side === "me" ? `You look at ${n}${deck}` : `${rival} looks at ${n} of their own`;
-    return r.by === "me" ? `${rival} shows you ${n}${deck}` : `You show ${rival} ${n}${deck}`;
 }
