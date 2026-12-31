@@ -7,6 +7,7 @@ import { usersCollection } from '../src/auth/users';
 import { NOTIFICATION_SOCKETS_PER_USER } from '../src/game/notifications';
 import { pushSender, pushSubscriptions } from '../src/game/push';
 import { startMongo, testApp } from './helpers';
+import type { NotificationMessage, NotificationsReply, PushMessage, PushKeyReply } from './replies';
 
 let mongo: MongoMemoryReplSet;
 let app: FastifyInstance;
@@ -18,7 +19,7 @@ afterAll(async () => {
     await mongo.stop();
 });
 /** What reached the devices' push services: by endpoint, the message. A device listed in `gone` has unsubscribed. */
-let pushed: { endpoint: string; message: Record<string, string> }[] = [];
+let pushed: { endpoint: string; message: PushMessage }[] = [];
 const gone = new Set<string>();
 beforeEach(async () => {
     pushed = [];
@@ -26,7 +27,7 @@ beforeEach(async () => {
     ({ app } = await testApp(mongo, {}, {
         pushDelivery: async (device, body) => {
             if (gone.has(device.endpoint)) throw new WebPushError('Gone', 410, {}, '', device.endpoint);
-            pushed.push({ endpoint: device.endpoint, message: JSON.parse(body) });
+            pushed.push({ endpoint: device.endpoint, message: JSON.parse(body) as PushMessage });
         },
     }));
 });
@@ -58,20 +59,20 @@ describe('notifications', () => {
         await app.notifier.send(yami.id, 'snatched', SERIES, { from: 'Kaiba', cardId: 46986414 });
         await app.notifier.send(kaiba.id, 'invite', SERIES, { from: 'Yami' });
 
-        const mine = (await list(yami.cookie)).json();
+        const mine = (await list(yami.cookie)).json<NotificationsReply>();
         expect(mine.unread).toBe(2);
         expect(mine.notifications.map((n: { type: string }) => n.type)).toEqual(['snatched', 'invite']);
         expect(mine.notifications[0]).toMatchObject({ seriesId: SERIES.toHexString(), payload: { cardId: 46986414 }, read: false });
 
-        const first = mine.notifications[0].id;
+        const first = mine.notifications[0]!.id;
         await app.inject({ method: 'POST', url: '/api/notifications/read', headers: { cookie: yami.cookie }, payload: { ids: [first] } });
-        expect((await list(yami.cookie)).json().unread).toBe(1);
+        expect((await list(yami.cookie)).json<NotificationsReply>().unread).toBe(1);
         // Someone else's id marks nothing of theirs.
-        const theirs = (await list(kaiba.cookie)).json().notifications[0].id;
+        const theirs = (await list(kaiba.cookie)).json<NotificationsReply>().notifications[0]!.id;
         await app.inject({ method: 'POST', url: '/api/notifications/read', headers: { cookie: yami.cookie }, payload: { ids: [theirs] } });
-        expect((await list(kaiba.cookie)).json().unread).toBe(1);
+        expect((await list(kaiba.cookie)).json<NotificationsReply>().unread).toBe(1);
         await app.inject({ method: 'POST', url: '/api/notifications/read', headers: { cookie: yami.cookie } });
-        expect((await list(yami.cookie)).json().unread).toBe(0);
+        expect((await list(yami.cookie)).json<NotificationsReply>().unread).toBe(0);
         expect((await list('')).statusCode).toBe(401);
     });
 
@@ -86,7 +87,7 @@ describe('notifications', () => {
 
         await app.notifier.send(yami.id, 'report', SERIES, { from: 'Kaiba', setName: 'Metal Raiders' });
         for (const message of await Promise.all(received)) {
-            expect(JSON.parse(message).notification).toMatchObject({ type: 'report', payload: { setName: 'Metal Raiders' } });
+            expect((JSON.parse(message) as NotificationMessage).notification).toMatchObject({ type: 'report', payload: { setName: 'Metal Raiders' } });
         }
         expect(kaibaGotOne).toBe(false);
         for (const ws of [...tabs, other]) ws.terminate();
@@ -112,7 +113,7 @@ describe('notifications', () => {
         // The rest still hear what happens.
         const heard = new Promise<string>((resolve) => tabs[1]!.once('message', (data) => resolve(String(data))));
         await app.notifier.send(yami.id, 'invite', SERIES, { from: 'Kaiba' });
-        expect(JSON.parse(await heard).notification).toMatchObject({ type: 'invite' });
+        expect((JSON.parse(await heard) as NotificationMessage).notification).toMatchObject({ type: 'invite' });
         for (const ws of [...tabs, other]) ws.terminate();
     });
 
@@ -127,7 +128,7 @@ describe('notifications', () => {
         const kaiba = await player('Kaiba');
         const subscribe = (cookie: string, endpoint: string) =>
             app.inject({ method: 'POST', url: '/api/push/subscriptions', headers: { cookie }, payload: { endpoint, keys: { p256dh: 'BPk3', auth: 'a1' }, expirationTime: null } });
-        expect((await app.inject({ url: '/api/push/key' })).json().key).toMatch(/^[A-Za-z0-9_-]{80,}$/);
+        expect((await app.inject({ url: '/api/push/key' })).json<PushKeyReply>().key).toMatch(/^[A-Za-z0-9_-]{80,}$/);
         expect((await subscribe('', 'https://fcm.googleapis.com/fcm/send/none')).statusCode).toBe(401);
         expect((await subscribe(yami.cookie, 'http://fcm.googleapis.com/fcm/send/plain')).statusCode).toBe(400);
         for (const endpoint of ['https://fcm.googleapis.com/fcm/send/phone', 'https://fcm.googleapis.com/fcm/send/laptop']) expect((await subscribe(yami.cookie, endpoint)).statusCode).toBe(204);
@@ -135,7 +136,7 @@ describe('notifications', () => {
 
         await app.notifier.send(yami.id, 'duel-challenge', SERIES, { from: 'Kaiba', setName: 'Metal Raiders', duelId: 'd1' });
         expect(pushed.map((p) => p.endpoint).sort()).toEqual(['https://fcm.googleapis.com/fcm/send/laptop', 'https://fcm.googleapis.com/fcm/send/phone']);
-        const id = (await list(yami.cookie)).json().notifications[0].id;
+        const id = (await list(yami.cookie)).json<NotificationsReply>().notifications[0]!.id;
         expect(pushed[0]!.message).toEqual({ id, title: 'Duel challenge', body: 'Kaiba challenges you to a duel on Metal Raiders!', tag: 'duel:d1', url: `?notification=${id}` });
 
         // The laptop unsubscribed in the browser: the push service says so, and it's dropped.

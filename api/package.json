@@ -5,6 +5,7 @@
   "description": "Game server: auth, series state and server-side pack rolls, backed by MongoDB",
   "type": "module",
   "scripts": {
+    "lint": "eslint .",
     "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
     "build": "tsup",
     "start": "node dist/index.js",

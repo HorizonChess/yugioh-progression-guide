@@ -8,7 +8,7 @@ const generic = (p: DuelPrompt): DuelAnswer => {
     if (p.kind === 'cards') return p.step ? (p.step.canFinish && p.step.chosen.length >= p.min ? { kind: 'done' } : { kind: 'choice', id: p.cards[0]!.id }) : { kind: 'many', ids: p.cards.slice(0, Math.max(p.min, 1)).map((c) => c.id) };
     if (p.kind === 'place') return { kind: 'many', ids: p.zones.slice(0, p.count).map((z) => z.id) };
     if (p.kind === 'yesno') return { kind: 'choice', id: 1 };
-    return { kind: 'choice', id: (p as any).options[0].id };
+    return { kind: 'choice', id: (p as Extract<DuelPrompt, { options: unknown }>).options[0]!.id };
 };
 
 // You Set Mind Crush and spring it on the bot's turn, declaring Gemini Elf. Both players are told
@@ -16,7 +16,7 @@ const generic = (p: DuelPrompt): DuelAnswer => {
 describe.skipIf(!engineDataAvailable())('a declared card', () => {
     it('is told to both players', async () => {
         const engine = await loadEngine();
-        const duel = new DuelSession(engine, { seed: ['5', '6', '7', '8'], mode: 'MR1', decks: [{ main: Array(40).fill(MIND_CRUSH), extra: [] }, { main: Array(40).fill(GEMINI_ELF), extra: [] }], names: ['A', 'B'], bots: [false, true], rules: 2 });
+        const duel = new DuelSession(engine, { seed: ['5', '6', '7', '8'], mode: 'MR1', decks: [{ main: Array<number>(40).fill(MIND_CRUSH), extra: [] }, { main: Array<number>(40).fill(GEMINI_ELF), extra: [] }], names: ['A', 'B'], bots: [false, true], rules: 2 });
         duel.start();
         for (let i = 0; i < 400 && !duel.result; i++) {
             const team = duel.waitingFor();
@@ -46,7 +46,7 @@ describe.skipIf(!engineDataAvailable())('a declared card', () => {
 describe.skipIf(!engineDataAvailable())('a Type declared by DNA Surgery', () => {
     it('is written on the card', async () => {
         const engine = await loadEngine();
-        const duel = new DuelSession(engine, { seed: ['5', '6', '7', '8'], mode: 'MR1', decks: [{ main: Array(40).fill(DNA_SURGERY), extra: [] }, { main: Array(40).fill(GEMINI_ELF), extra: [] }], names: ['A', 'B'], bots: [false, true], rules: 2 });
+        const duel = new DuelSession(engine, { seed: ['5', '6', '7', '8'], mode: 'MR1', decks: [{ main: Array<number>(40).fill(DNA_SURGERY), extra: [] }, { main: Array<number>(40).fill(GEMINI_ELF), extra: [] }], names: ['A', 'B'], bots: [false, true], rules: 2 });
         duel.start();
         let declared = false;
         for (let i = 0; i < 400 && !duel.result && !declared; i++) {

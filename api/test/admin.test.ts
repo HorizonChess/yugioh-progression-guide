@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { setUserRole } from '../src/auth/admin';
 import { ensureUserIndexes, insertUser } from '../src/auth/users';
 import { startMongo } from './helpers';
+import type { UserDoc } from '../src/auth/users';
 
 let mongo: MongoMemoryReplSet;
 let client: MongoClient;
@@ -24,7 +25,7 @@ beforeEach(async () => {
     await insertUser(db, { email: 'joey@example.com', emailVerified: false, duelistName: 'Joey' });
 });
 
-const roleOf = async (email: string) => (await db.collection('users').findOne({ email }))?.role;
+const roleOf = async (email: string) => (await db.collection('users').findOne<UserDoc>({ email }))?.role;
 
 describe('setUserRole', () => {
     it('promotes by email or by duelist name, and records it in the audit log', async () => {

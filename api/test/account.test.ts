@@ -14,6 +14,7 @@ import { pushSubscriptions } from '../src/game/push';
 import { seriesCollection, seriesPlayersCollection } from '../src/game/series';
 import { avatarsCollection } from '../src/routes/profile';
 import { startMongo, testApp } from './helpers';
+import type { ExportReply, InviteCodeReply, MeReply, NewSeriesReply, SeriesListReply, SeriesReply, UserReply } from './replies';
 
 let mongo: MongoMemoryReplSet;
 let app: FastifyInstance;
@@ -39,19 +40,19 @@ async function player(name: string) {
     const res = await app.inject({ method: 'POST', url: '/api/auth/signup', payload: { email: `${name.toLowerCase()}@example.com`, password: PASSWORD, duelistName: name } });
     const cookie = `sid=${res.cookies.find((c) => c.name === 'sid')!.value}`;
     const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
-    return { name, id: new ObjectId(res.json().user.id as string), call };
+    return { name, id: new ObjectId(res.json<UserReply>().user.id), call };
 }
 type Player = Awaited<ReturnType<typeof player>>;
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
 const series = async (owner: Player, mode: 'solo' | 'duo', name: string) =>
-    new ObjectId((await owner.call('POST', '/api/series', { name, mode, startSetIndex: 0, packsPerSet: 12 })).json().series.id as string);
+    new ObjectId((await owner.call('POST', '/api/series', { name, mode, startSetIndex: 0, packsPerSet: 12 })).json<NewSeriesReply>().series.id);
 
 /** A duo series both play in. */
 async function duo(owner: Player, rival: Player): Promise<ObjectId> {
     const id = await series(owner, 'duo', 'Battle City');
-    const { code } = (await owner.call('POST', `/api/series/${id.toHexString()}/invites`)).json();
+    const { code } = (await owner.call('POST', `/api/series/${id.toHexString()}/invites`)).json<InviteCodeReply>();
     expect((await rival.call('POST', '/api/invites/accept', { code })).statusCode).toBe(201);
     return id;
 }
@@ -88,15 +89,15 @@ describe('downloading your data', () => {
         const res = await yami.call('GET', '/api/account/export');
         expect(res.statusCode).toBe(200);
         expect(res.headers['content-disposition']).toContain('attachment');
-        const data = res.json();
+        const data = res.json<ExportReply>();
         expect(data.account).toMatchObject({ id: yami.id.toHexString(), email: 'yami@example.com', duelistName: 'Yami', hasPassword: true, googleAccountId: null });
         expect(data.account.photo).toMatch(/^data:image\/png;base64,/);
         expect(data.signIns).toHaveLength(1);
         expect(data.series.map((s: { name: string }) => s.name).sort()).toEqual(['Alone', 'Battle City']);
         const alone = data.series.find((s: { name: string }) => s.name === 'Alone');
-        expect(alone.yours.collection).toEqual({ '89631139|LOB-001|Ultra Rare': 2 });
-        expect(alone.youOwnIt).toBe(true);
-        expect(data.series.find((s: { name: string }) => s.name === 'Battle City').otherMemberIds).toEqual([kaiba.id.toHexString()]);
+        expect(alone!.yours!.collection).toEqual({ '89631139|LOB-001|Ultra Rare': 2 });
+        expect(alone!.youOwnIt).toBe(true);
+        expect(data.series.find((s: { name: string }) => s.name === 'Battle City')!.otherMemberIds).toEqual([kaiba.id.toHexString()]);
         expect(data.invites).toHaveLength(1);
         expect(data.notifications.map((n: { type: string }) => n.type)).toContain('invite-accepted');
         expect(data.pushDevices).toEqual([expect.objectContaining({ pushService: 'fcm.googleapis.com' })]);
@@ -124,7 +125,7 @@ describe('deleting your account', () => {
         expect((await yami.call('POST', '/api/account/delete', { duelistName: 'Yami' })).statusCode).toBe(403);
         expect((await yami.call('POST', '/api/account/delete', { password: PASSWORD, extra: true })).statusCode).toBe(400);
         expect(await usersCollection(app.db).countDocuments({ _id: yami.id })).toBe(1);
-        expect((await yami.call('GET', '/api/auth/me')).json().user.duelistName).toBe('Yami');
+        expect((await yami.call('GET', '/api/auth/me')).json<MeReply>().user!.duelistName).toBe('Yami');
     });
 
     it('takes the typed duelist name from an account that only signs in with Google', async () => {
@@ -157,7 +158,7 @@ describe('deleting your account', () => {
         expect(res.statusCode).toBe(204);
         // The cookie is taken back, and the old one opens nothing.
         expect(res.cookies.find((c) => c.name === 'sid')!.value).toBe('');
-        expect((await yami.call('GET', '/api/auth/me')).json().user).toBeNull();
+        expect((await yami.call('GET', '/api/auth/me')).json<MeReply>().user).toBeNull();
         expect((await yami.call('GET', '/api/series')).statusCode).toBe(401);
 
         expect(await usersCollection(app.db).countDocuments({ _id: yami.id })).toBe(0);
@@ -179,7 +180,7 @@ describe('deleting your account', () => {
         // Kaiba's invite to the series that's gone went with it.
         expect(await notificationsCollection(app.db).countDocuments({})).toBe(0);
         // Kaiba's own account is untouched, and the name and email are free again.
-        expect((await kaiba.call('GET', '/api/auth/me')).json().user.duelistName).toBe('Kaiba');
+        expect((await kaiba.call('GET', '/api/auth/me')).json<MeReply>().user!.duelistName).toBe('Kaiba');
         expect((await app.inject({ method: 'POST', url: '/api/auth/signup', payload: { email: 'yami@example.com', password: PASSWORD, duelistName: 'Yami' } })).statusCode).toBe(201);
     });
 
@@ -205,13 +206,13 @@ describe('deleting your account', () => {
         // Kaiba still opens the series, with his own cards; it's paused, his, and he is its only member.
         const res = await kaiba.call('GET', `/api/series/${id.toHexString()}`);
         expect(res.statusCode).toBe(200);
-        const { series: shown, me } = res.json();
+        const { series: shown, me } = res.json<SeriesReply>();
         expect(shown.status).toBe('paused');
         expect(shown.ownerId).toBe(kaiba.id.toHexString());
         expect(shown.members).toEqual([expect.objectContaining({ id: kaiba.id.toHexString(), duelistName: 'Kaiba' })]);
         expect(shown.matchHistory.map((m: { winnerId: string | null; loserId: string | null }) => [m.winnerId, m.loserId])).toEqual([[null, kaiba.id.toHexString()], [kaiba.id.toHexString(), null]]);
         expect(me.collection).toEqual({ '89631139|LOB-001|Ultra Rare': 1 });
-        expect((await kaiba.call('GET', '/api/series')).json().series).toHaveLength(1);
+        expect((await kaiba.call('GET', '/api/series')).json<SeriesListReply>().series).toHaveLength(1);
 
         // Nothing in the database names Yami any more.
         expect(await seriesPlayersCollection(app.db).countDocuments({ userId: yami.id })).toBe(0);

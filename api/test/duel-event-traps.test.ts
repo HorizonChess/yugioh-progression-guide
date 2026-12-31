@@ -10,7 +10,7 @@ const generic = (p: DuelPrompt): DuelAnswer => {
     if (p.kind === 'yesno') return { kind: 'choice', id: 1 };
     if (p.kind === 'chain') return { kind: 'choice', id: p.pass ?? p.options[0]!.id };
     if (p.kind === 'actions') return { kind: 'choice', id: (p.next.find((n) => n.to === 'EP') ?? p.next[p.next.length - 1])!.id };
-    return { kind: 'choice', id: (p as any).options[0].id };
+    return { kind: 'choice', id: (p as Extract<DuelPrompt, { options: unknown }>).options[0]!.id };
 };
 
 // Michizure answers a monster of yours going to the Graveyard: that moment is its only chance,

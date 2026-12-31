@@ -39,7 +39,7 @@ describe.skipIf(!engineDataAvailable())('milling and swapping the Deck', () => {
     it('mills several cards at once: each flies from the Deck to the Graveyard, face up, for both players', async () => {
         const engine = await loadEngine();
         const deck = Array.from({ length: 40 }, (_, i) => (i % 2 ? CHARGE : LYLA));
-        const duel = new DuelSession(engine, { seed: ['7', '7', '7', '7'], mode: 'MR1', decks: [{ main: deck, extra: [] }, { main: Array(40).fill(CELTIC), extra: [] }], names: ['A', 'B'], bots: [false, false], rules: 2 });
+        const duel = new DuelSession(engine, { seed: ['7', '7', '7', '7'], mode: 'MR1', decks: [{ main: deck, extra: [] }, { main: Array<number>(40).fill(CELTIC), extra: [] }], names: ['A', 'B'], bots: [false, false], rules: 2 });
         duel.start();
         let charged = false;
         const shown = play(duel, (p) => {
@@ -65,7 +65,7 @@ describe.skipIf(!engineDataAvailable())('milling and swapping the Deck', () => {
     it("swaps the Deck and the Graveyard (Exchange of the Spirit): the piles shown are the engine's, the Deck face down", async () => {
         const engine = await loadEngine();
         // Both mill with Charge until each Graveyard holds 15 cards (it needs both), then A springs its Set Exchange of the Spirit.
-        const deck = [...Array(8).fill(EXCHANGE), ...Array.from({ length: 32 }, (_, i) => (i % 2 ? CHARGE : LYLA))];
+        const deck = [...Array<number>(8).fill(EXCHANGE), ...Array.from({ length: 32 }, (_, i) => (i % 2 ? CHARGE : LYLA))];
         const mill = Array.from({ length: 40 }, (_, i) => (i % 2 ? CHARGE : LYLA));
         const duel = new DuelSession(engine, { seed: ['2', '4', '6', '8'], mode: 'MR1', decks: [{ main: deck, extra: [] }, { main: mill, extra: [] }], names: ['A', 'B'], bots: [false, false], rules: 2 });
         duel.start();
@@ -110,8 +110,8 @@ describe.skipIf(!engineDataAvailable())('milling and swapping the Deck', () => {
 
     it('turns the Decks over (Convulsion of Nature): the top card shows on both, and changes after a draw', async () => {
         const engine = await loadEngine();
-        const deck = [...Array(20).fill(CONVULSION), ...Array(20).fill(LYLA)];
-        const duel = new DuelSession(engine, { seed: ['9', '8', '7', '6'], mode: 'MR1', decks: [{ main: deck, extra: [] }, { main: Array(40).fill(CELTIC), extra: [] }], names: ['A', 'B'], bots: [false, false], rules: 2 });
+        const deck = [...Array<number>(20).fill(CONVULSION), ...Array<number>(20).fill(LYLA)];
+        const duel = new DuelSession(engine, { seed: ['9', '8', '7', '6'], mode: 'MR1', decks: [{ main: deck, extra: [] }, { main: Array<number>(40).fill(CELTIC), extra: [] }], names: ['A', 'B'], bots: [false, false], rules: 2 });
         duel.start();
         let on = false;
         play(duel, (p) => {

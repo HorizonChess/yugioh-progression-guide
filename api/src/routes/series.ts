@@ -187,3 +187,7 @@ export async function seriesRoutes(app: FastifyInstance, options: { catalog: Car
         return reply.code(204).send();
     });
 }
+
+/** The shapes replies carry, for the tests to read them by. */
+export type PublicSeries = ReturnType<typeof publicSeries>;
+export type PublicPlayer = ReturnType<typeof publicPlayer>;

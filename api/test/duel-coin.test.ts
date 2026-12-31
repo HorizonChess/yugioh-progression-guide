@@ -8,14 +8,14 @@ const generic = (p: DuelPrompt): DuelAnswer => {
     if (p.kind === 'cards') return p.step ? (p.step.canFinish && p.step.chosen.length >= p.min ? { kind: 'done' } : { kind: 'choice', id: p.cards[0]!.id }) : { kind: 'many', ids: p.cards.slice(0, Math.max(p.min, 1)).map((c) => c.id) };
     if (p.kind === 'place') return { kind: 'many', ids: p.zones.slice(0, p.count).map((z) => z.id) };
     if (p.kind === 'yesno') return { kind: 'choice', id: 1 };
-    return { kind: 'choice', id: (p as any).options[0].id };
+    return { kind: 'choice', id: (p as Extract<DuelPrompt, { options: unknown }>).options[0]!.id };
 };
 // Fairy Box: attack into it and its owner calls a coin toss; right, and the attacker's ATK is 0.
 // Both the call and the toss reach the attacker's screen.
 describe.skipIf(!engineDataAvailable())('coin tosses', () => it('shows the call and the toss to both players', async () => {
     const engine = await loadEngine();
     const me = Array.from({ length: 40 }, (_, i) => MON[i % MON.length]!);
-    const box = [...Array(20).fill(FAIRY_BOX), ...me.slice(0, 20)];
+    const box = [...Array<number>(20).fill(FAIRY_BOX), ...me.slice(0, 20)];
     const duel = new DuelSession(engine, { seed: ['5', '11400714819323198485', '77', '2685821657736338717'], mode: 'MR1', decks: [{ main: me, extra: [] }, { main: box, extra: [] }], names: ['A', 'B'], bots: [false, false], rules: 2 });
     duel.start();
     const log: string[] = [];

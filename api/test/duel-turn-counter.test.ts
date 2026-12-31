@@ -8,14 +8,14 @@ const generic = (p: DuelPrompt): DuelAnswer => {
     if (p.kind === 'cards') return p.step ? (p.step.canFinish && p.step.chosen.length >= p.min ? { kind: 'done' } : { kind: 'choice', id: p.cards[0]!.id }) : { kind: 'many', ids: p.cards.slice(0, Math.max(p.min, 1)).map((c) => c.id) };
     if (p.kind === 'place') return { kind: 'many', ids: p.zones.slice(0, p.count).map((z) => z.id) };
     if (p.kind === 'yesno') return { kind: 'choice', id: 1 };
-    return { kind: 'choice', id: (p as any).options[0].id };
+    return { kind: 'choice', id: (p as Extract<DuelPrompt, { options: unknown }>).options[0]!.id };
 };
 
 // Swords of Revealing Light counts its turns; the board shows the count on the card.
 describe.skipIf(!engineDataAvailable())('a card that counts turns', () => {
     it('shows the count on the card, and it grows each turn', async () => {
         const engine = await loadEngine();
-        const duel = new DuelSession(engine, { seed: ['3', '1', '4', '1'], mode: 'MR1', decks: [{ main: Array(40).fill(SWORDS), extra: [] }, { main: Array(40).fill(GEMINI_ELF), extra: [] }], names: ['A', 'B'], bots: [false, true], rules: 4 });
+        const duel = new DuelSession(engine, { seed: ['3', '1', '4', '1'], mode: 'MR1', decks: [{ main: Array<number>(40).fill(SWORDS), extra: [] }, { main: Array<number>(40).fill(GEMINI_ELF), extra: [] }], names: ['A', 'B'], bots: [false, true], rules: 4 });
         duel.start();
         const seen: number[] = [];
         for (let i = 0; i < 600 && !duel.result; i++) {

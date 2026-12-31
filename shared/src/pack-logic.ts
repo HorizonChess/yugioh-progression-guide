@@ -145,7 +145,7 @@ export function generateBoosterPacks(setCards: Card[], setInfo: CardSet, count: 
 
 /** The box's ninth-slot plan: how many of each foil the ratios give a full box, in random packs. */
 function planBoxFoils(odds: { rarity: string; ratio: number }[]): (string | null)[] {
-    const plan: (string | null)[] = Array(BOX_SIZE).fill(null);
+    const plan = Array<string | null>(BOX_SIZE).fill(null);
     const order = shuffled(Array.from({ length: BOX_SIZE }, (_, i) => i));
     let next = 0;
     for (const { rarity, ratio } of odds) {

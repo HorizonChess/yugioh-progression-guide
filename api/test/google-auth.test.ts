@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMongo, testApp } from './helpers';
+import type { ErrorReply, MeReply, UserReply } from './replies';
 
 const CLIENT_ID = 'test-client.apps.googleusercontent.com';
 const ENV = {
@@ -133,7 +134,7 @@ describe('first-time sign-in', () => {
 
         const claim = await claimWith(claimCookie, 'Joey');
         expect(claim.statusCode).toBe(201);
-        expect(claim.json().user).toMatchObject({
+        expect(claim.json<UserReply>().user).toMatchObject({
             email: 'joey@example.com',
             duelistName: 'Joey',
             emailVerified: true,
@@ -161,7 +162,7 @@ describe('first-time sign-in', () => {
 
         const taken = await claimWith(claimCookie, ' joey ');
         expect(taken.statusCode).toBe(409);
-        expect(taken.json().field).toBe('duelistName');
+        expect(taken.json<ErrorReply>().field).toBe('duelistName');
 
         expect((await claimWith(claimCookie, 'Katsuya')).statusCode).toBe(201);
     });
@@ -187,7 +188,7 @@ describe('returning and linked sign-in', () => {
         const back = await callback(flow);
         expect(outcome(back)).toBe('ok');
         const me = await app.inject({ url: '/api/auth/me', headers: { cookie: cookieHeader(back, 'sid') } });
-        expect(me.json().user.duelistName).toBe('Joey');
+        expect(me.json<MeReply>().user!.duelistName).toBe('Joey');
     });
 
     it('links Google to a password account with the same verified email', async () => {
@@ -204,7 +205,7 @@ describe('returning and linked sign-in', () => {
         expect(outcome(back)).toBe('ok');
 
         const me = await app.inject({ url: '/api/auth/me', headers: { cookie: cookieHeader(back, 'sid') } });
-        expect(me.json().user).toMatchObject({ duelistName: 'Joey', hasPassword: true, hasGoogle: true });
+        expect(me.json<MeReply>().user).toMatchObject({ duelistName: 'Joey', hasPassword: true, hasGoogle: true });
         const login = await app.inject({
             method: 'POST',
             url: '/api/auth/login',
@@ -226,7 +227,7 @@ describe('returning and linked sign-in', () => {
         const back = await callback(flow);
         expect(outcome(back)).toBe('ok');
 
-        expect((await app.inject({ url: '/api/auth/me', headers: { cookie: attackerCookie } })).json().user).toBeNull();
+        expect((await app.inject({ url: '/api/auth/me', headers: { cookie: attackerCookie } })).json<MeReply>().user).toBeNull();
         const login = await app.inject({
             method: 'POST',
             url: '/api/auth/login',
@@ -234,7 +235,7 @@ describe('returning and linked sign-in', () => {
         });
         expect(login.statusCode).toBe(401);
         const me = await app.inject({ url: '/api/auth/me', headers: { cookie: cookieHeader(back, 'sid') } });
-        expect(me.json().user).toMatchObject({ emailVerified: true, hasPassword: false, hasGoogle: true });
+        expect(me.json<MeReply>().user).toMatchObject({ emailVerified: true, hasPassword: false, hasGoogle: true });
     });
 });
 

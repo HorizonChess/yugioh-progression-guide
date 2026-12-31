@@ -8,7 +8,7 @@ const generic = (p: DuelPrompt): DuelAnswer => {
     if (p.kind === 'cards') return p.step ? (p.step.canFinish && p.step.chosen.length >= p.min ? { kind: 'done' } : { kind: 'choice', id: p.cards[0]!.id }) : { kind: 'many', ids: p.cards.slice(0, Math.max(p.min, 1)).map((c) => c.id) };
     if (p.kind === 'place') return { kind: 'many', ids: p.zones.slice(0, p.count).map((z) => z.id) };
     if (p.kind === 'yesno') return { kind: 'choice', id: 1 };
-    return { kind: 'choice', id: (p as any).options[0].id };
+    return { kind: 'choice', id: (p as Extract<DuelPrompt, { options: unknown }>).options[0]!.id };
 };
 describe.skipIf(!engineDataAvailable())('the practice bot', () => {
     it('knows a boost from a wipe', async () => {
@@ -24,7 +24,7 @@ describe.skipIf(!engineDataAvailable())('the practice bot', () => {
     it("never boosts the rival's monster", async () => {
         const engine = await loadEngine();
         const me = Array.from({ length: 40 }, (_, i) => MON[i % MON.length]!);
-        const bot = Array(40).fill(REINFORCEMENTS);
+        const bot = Array<number>(40).fill(REINFORCEMENTS);
         for (const seed of ['1', '2', '3']) {
             const duel = new DuelSession(engine, { seed: [seed, '11400714819323198485', '77', '2685821657736338717'], mode: 'MR1', decks: [{ main: me, extra: [] }, { main: bot, extra: [] }], names: ['A', 'B'], bots: [false, true], rules: 2 });
             duel.start();
@@ -52,8 +52,8 @@ describe.skipIf(!engineDataAvailable())('the practice bot', () => {
     it("doesn't see a face-down monster's DEF", async () => {
         const engine = await loadEngine();
         const MYSTICAL_ELF = 15025844, GEMINI_ELF = 69140098;
-        const me = Array(40).fill(MYSTICAL_ELF);
-        const bot = Array(40).fill(GEMINI_ELF);
+        const me = Array<number>(40).fill(MYSTICAL_ELF);
+        const bot = Array<number>(40).fill(GEMINI_ELF);
         let attacks = 0;
         for (const seed of ['1', '2', '3']) {
             const duel = new DuelSession(engine, { seed: [seed, '11400714819323198485', '77', '2685821657736338717'], mode: 'MR1', decks: [{ main: me, extra: [] }, { main: bot, extra: [] }], names: ['A', 'B'], bots: [false, true], rules: 2 });

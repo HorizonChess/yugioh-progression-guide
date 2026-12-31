@@ -14,7 +14,7 @@ describe.skipIf(!engineDataAvailable())('the bot looking ahead from a saved copy
         engine.simCore();
         while (!engine.simCore()) await new Promise((r) => setTimeout(r, 10));
         const deck = (id: string, era: string) => duelistDeck(DUELISTS.find((d) => d.id === id)!, era).deck;
-        const json = (x: unknown) => JSON.stringify(x, (_, v) => (typeof v === 'bigint' ? String(v) : v));
+        const json = (x: unknown) => JSON.stringify(x, (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v));
         const differ: string[] = [];
         let decisions = 0;
         const forks = simStats.forks;

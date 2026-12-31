@@ -10,7 +10,7 @@ const generic = (p: DuelPrompt): DuelAnswer => {
     if (p.kind === 'yesno') return { kind: 'choice', id: 1 };
     if (p.kind === 'chain') return { kind: 'choice', id: p.pass ?? p.options[0]!.id };
     if (p.kind === 'actions') return { kind: 'choice', id: (p.next.find((n) => n.to === 'EP') ?? p.next[p.next.length - 1])!.id };
-    return { kind: 'choice', id: (p as any).options[0].id };
+    return { kind: 'choice', id: (p as Extract<DuelPrompt, { options: unknown }>).options[0]!.id };
 };
 
 /**
@@ -19,7 +19,7 @@ const generic = (p: DuelPrompt): DuelAnswer => {
  */
 async function forcedQuestions(main: number[], activate: number[]) {
     const engine = await loadEngine();
-    const duel = new DuelSession(engine, { seed: ['3', '1', '4', '1'], mode: 'MR1', decks: [{ main, extra: [] }, { main: Array(40).fill(GEMINI_ELF), extra: [] }], names: ['A', 'B'], bots: [false, false], rules: DUEL_RULES });
+    const duel = new DuelSession(engine, { seed: ['3', '1', '4', '1'], mode: 'MR1', decks: [{ main, extra: [] }, { main: Array<number>(40).fill(GEMINI_ELF), extra: [] }], names: ['A', 'B'], bots: [false, false], rules: DUEL_RULES });
     duel.start();
     const used = new Set<number>();
     const asked: { prompt: Extract<DuelPrompt, { kind: 'chain' }>; lpBefore: number; lpAfter: number; next: DuelPrompt | null }[] = [];

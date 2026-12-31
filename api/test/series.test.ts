@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { cardSetsCollection } from '../src/cards/sync';
 import { MAX_SERIES_PER_USER, seriesCollection, seriesPlayersCollection } from '../src/game/series';
 import { startMongo, testApp } from './helpers';
+import type { ErrorReply, NewSeriesReply, SeriesListReply, SeriesReply } from './replies';
 
 let mongo: MongoMemoryReplSet;
 let app: FastifyInstance;
@@ -51,7 +52,7 @@ describe('POST /api/series', () => {
         const yami = await player('Yami');
         const res = await create(yami, { name: '  Road to Battle City ', startSetIndex: 1, packsPerSet: 12 });
         expect(res.statusCode).toBe(201);
-        const { series, me } = res.json();
+        const { series, me } = res.json<NewSeriesReply>();
         expect(series).toMatchObject({
             name: 'Road to Battle City',
             mode: 'solo',
@@ -70,7 +71,7 @@ describe('POST /api/series', () => {
 
     it('refuses a start set beyond the timeline, an odd pack count, extra keys and guests', async () => {
         const yami = await player('Yami');
-        expect((await create(yami, { startSetIndex: TIMELINE.length })).json().error).toMatch(/starting set/);
+        expect((await create(yami, { startSetIndex: TIMELINE.length })).json<ErrorReply>().error).toMatch(/starting set/);
         expect((await create(yami, { packsPerSet: 25 })).statusCode).toBe(400);
         // The client never chooses where a series currently stands, only where it starts.
         expect((await create(yami, { currentSetIndex: 3 })).statusCode).toBe(400);
@@ -98,13 +99,13 @@ describe('POST /api/series', () => {
 describe('reading series', () => {
     it('stays on its set by name when a card re-sync shifts the timeline', async () => {
         const yami = await player('Yami');
-        const id = (await create(yami, { startSetIndex: 2 })).json().series.id;
+        const id = (await create(yami, { startSetIndex: 2 })).json<NewSeriesReply>().series.id;
 
         // A newly synced set released before everything else pushes every index up by one.
         await cardSetsCollection(app.db).insertOne({ _id: 'Dawn of the Duelists', set_name: 'Dawn of the Duelists', set_code: 'DOD', num_of_cards: 100, tcg_date: '2001-01-01' } as never);
         app.catalog.invalidate();
 
-        const { series } = (await get(yami, `/api/series/${id}`)).json();
+        const { series } = (await get(yami, `/api/series/${id}`)).json<SeriesReply>();
         expect(series).toMatchObject({ currentSetIndex: 3, currentSetName: 'Spell Ruler' });
     });
 
@@ -115,7 +116,7 @@ describe('reading series', () => {
         await create(yami, { name: 'Second' });
         await create(kaiba, { name: 'Kaiba only' });
 
-        const list = (await get(yami, '/api/series')).json().series;
+        const list = (await get(yami, '/api/series')).json<SeriesListReply>().series;
         expect(list.map((s: { name: string }) => s.name)).toEqual(['Second', 'First']);
         expect((await get('', '/api/series')).statusCode).toBe(401);
     });
@@ -123,11 +124,11 @@ describe('reading series', () => {
     it('shows a member their series and own state, refuses everyone else', async () => {
         const yami = await player('Yami');
         const kaiba = await player('Kaiba');
-        const id = (await create(yami)).json().series.id;
+        const id = (await create(yami)).json<NewSeriesReply>().series.id;
 
         const mine = await get(yami, `/api/series/${id}`);
         expect(mine.statusCode).toBe(200);
-        expect(mine.json()).toMatchObject({ series: { id, currentSetName: TIMELINE[0] }, me: { collection: {} } });
+        expect(mine.json<SeriesReply>()).toMatchObject({ series: { id, currentSetName: TIMELINE[0] }, me: { collection: {} } });
 
         expect((await get(kaiba, `/api/series/${id}`)).statusCode).toBe(403);
         expect((await get('', `/api/series/${id}`)).statusCode).toBe(401);
@@ -136,7 +137,7 @@ describe('reading series', () => {
     it('deletes a solo series with its player record, for members only', async () => {
         const yami = await player('Yami');
         const kaiba = await player('Kaiba');
-        const id = (await create(yami)).json().series.id;
+        const id = (await create(yami)).json<NewSeriesReply>().series.id;
         const del = (cookie: string) => app.inject({ method: 'DELETE', url: `/api/series/${id}`, headers: { cookie } });
         expect((await del(kaiba)).statusCode).toBe(403);
         expect((await del(yami)).statusCode).toBe(204);

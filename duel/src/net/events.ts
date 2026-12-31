@@ -178,13 +178,13 @@ export class EventLog {
     private readonly ids = [0, 0];
     private readonly total = [0, 0];
     /** Per player: each uid's times out of a hidden place (see MemEvent.obj). */
-    private readonly epochs: [Map<string, number>, Map<string, number>] = [new Map(), new Map()];
+    private readonly epochs: [Map<string, number>, Map<string, number>] = [new Map<string, number>(), new Map<string, number>()];
     /** Each card on the field by uid (read off the first player's events: uids are the same for both). */
     readonly stories = new Map<string, CardStory>();
     private readonly cause: [Cause, Cause] = [0, 1].map(() => ({ chain: [], activated: new Set<string>(), phase: '', pending: [] })) as unknown as [Cause, Cause];
     /** Per player: each card's code as it last saw it shown (by uid), and its reading of the other's hand. */
-    private readonly seen: [Map<string, number>, Map<string, number>] = [new Map(), new Map()];
-    private readonly ownHand: [Map<string, number>, Map<string, number>] = [new Map(), new Map()];
+    private readonly seen: [Map<string, number>, Map<string, number>] = [new Map<string, number>(), new Map<string, number>()];
+    private readonly ownHand: [Map<string, number>, Map<string, number>] = [new Map<string, number>(), new Map<string, number>()];
     readonly hands: [HandWatch, HandWatch] = [new HandWatch(), new HandWatch()];
 
     /**

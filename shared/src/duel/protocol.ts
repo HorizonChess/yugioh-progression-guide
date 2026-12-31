@@ -299,8 +299,8 @@ export interface DuelPregameView {
     games: number;
     score: [number, number];
     rival: { name: string; bot: boolean };
-    /** Rock-paper-scissors is still to be decided; `mine` is your hand once thrown, `tied` the hand both threw last. */
-    rps?: { mine: RpsHand | null; tied?: RpsHand };
+    /** Rock-paper-scissors is still to be decided; `mine` is your hand once thrown, `tied` the hand both threw last, `ties` how many rounds tied (it tells a new tie from the one before). */
+    rps?: { mine: RpsHand | null; tied?: RpsHand; ties?: number };
     /** Who chooses who goes first, once that's known, and why. */
     chooser?: { side: Side; why: 'rps' | 'lost' | 'coin'; hands?: { mine: RpsHand; theirs: RpsHand }; chosen: boolean };
     /** Side decking (game 2 on): your deck as it stands, and whether each of you is done. */

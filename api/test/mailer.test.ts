@@ -61,7 +61,7 @@ describe('mailer', () => {
         expect(g.calls).not.toHaveBeenCalled();
         // (The address itself stays out of the log.)
         expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ to: recipientTag(mail.to), via: 'smtp' }), 'email not sent');
-        expect(JSON.stringify(log.error.mock.calls.map((call) => call[0]?.to))).not.toContain(mail.to);
+        expect(JSON.stringify(log.error.mock.calls.map((call) => (call[0] as { to?: string } | undefined)?.to))).not.toContain(mail.to);
     });
 
     it('logs loudly when SMTP is blocked and there is no fallback', async () => {

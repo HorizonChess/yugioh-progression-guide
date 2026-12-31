@@ -66,8 +66,8 @@ app.post('/__test/reward', async (request, reply) => {
     const reward = {
         id: crypto.randomUUID(),
         prizeId,
-        wonFromPackName: series.currentSetName,
-        wonFromSetIndex: series.currentSetIndex,
+        wonFromPackName: series.currentSetName as string,
+        wonFromSetIndex: series.currentSetIndex as number,
         wonDate: new Date().toISOString(),
         status: 'available',
     };
@@ -80,7 +80,7 @@ app.post('/__test/reward', async (request, reply) => {
 app.get('/__test/duels/latest', async (_request, reply) => {
     const duel = await app.db.collection('duels').find({ setup: { $ne: null } }).sort({ _id: -1 }).limit(1).next();
     if (!duel) return reply.code(404).send({ error: 'No duel' });
-    return { id: duel._id.toHexString(), setup: duel.setup, answers: duel.answers };
+    return { id: duel._id.toHexString(), setup: duel.setup as unknown, answers: duel.answers as unknown };
 });
 app.put('/__test/duels/:id/answers', async (request, reply) => {
     const { id } = request.params as { id: string };
@@ -100,8 +100,8 @@ const shutdown = async () => {
     await mongo.stop();
     process.exit(0);
 };
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+process.on('SIGINT', () => void shutdown());
+process.on('SIGTERM', () => void shutdown());
 
 await app.listen({ host: '127.0.0.1', port });
 console.log(`Test API on http://localhost:${port} (in-memory DB, mail captured at /__test/mail)`);

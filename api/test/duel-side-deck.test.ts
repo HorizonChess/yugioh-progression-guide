@@ -16,8 +16,8 @@ const count = (list: number[], code: number) => list.filter((c) => c === code).l
 /** 20 monsters (the 3 Mystical Elves its weakest) and 20 Spells and Traps that answer nothing. */
 const DECK: SideDeck = {
     main: [
-        ...Array(3).fill(BLUE_EYES), ...Array(3).fill(GEMINI_ELF), ...Array(3).fill(SANGAN), ...Array(11).fill(CELTIC), ...Array(3).fill(MYSTICAL_ELF),
-        ...Array(3).fill(POT_OF_GREED), ...Array(3).fill(MONSTER_REBORN), ...Array(11).fill(REINFORCEMENTS),
+        ...Array<number>(3).fill(BLUE_EYES), ...Array<number>(3).fill(GEMINI_ELF), ...Array<number>(3).fill(SANGAN), ...Array<number>(11).fill(CELTIC), ...Array<number>(3).fill(MYSTICAL_ELF),
+        ...Array<number>(3).fill(POT_OF_GREED), ...Array<number>(3).fill(MONSTER_REBORN), ...Array<number>(11).fill(REINFORCEMENTS),
     ].slice(0, 40),
     extra: [],
     side: [MST, MST, MST, TRAP_HOLE, TRAP_HOLE, TRAP_HOLE],
@@ -70,7 +70,7 @@ describe.skipIf(!engineDataAvailable())('the bot side decking', () => {
 
     it('never leaves the deck short of monsters: with only 14, a Spell or Trap goes out instead', async () => {
         const engine = await loadEngine();
-        const lean: SideDeck = { main: [...Array(14).fill(MYSTICAL_ELF), ...Array(26).fill(REINFORCEMENTS)], extra: [], side: [MST, MST, MST] };
+        const lean: SideDeck = { main: [...Array<number>(14).fill(MYSTICAL_ELF), ...Array<number>(26).fill(REINFORCEMENTS)], extra: [], side: [MST, MST, MST] };
         const sided = sideDeck(engine, lean, [MIRROR_FORCE, MIRROR_FORCE, SWORDS, REINFORCEMENTS], 1);
         expect(count(sided.main, MST)).toBe(3);
         expect(count(sided.main, MYSTICAL_ELF)).toBe(14);
@@ -81,8 +81,8 @@ describe.skipIf(!engineDataAvailable())('the bot side decking', () => {
 describe.skipIf(!engineDataAvailable())('the cards a player shows', () => {
     it("are the face-up ones, never a Set card the rival didn't see", async () => {
         const engine = await loadEngine();
-        const deck = { main: [...Array(20).fill(CELTIC), ...Array(20).fill(TRAP_HOLE)], extra: [] };
-        const duel = new DuelSession(engine, { seed: ['1', '2', '3', '4'], mode: 'MR1', decks: [deck, { main: Array(40).fill(MYSTICAL_ELF), extra: [] }], names: ['A', 'B'], bots: [false, false], rules: 2 });
+        const deck = { main: [...Array<number>(20).fill(CELTIC), ...Array<number>(20).fill(TRAP_HOLE)], extra: [] };
+        const duel = new DuelSession(engine, { seed: ['1', '2', '3', '4'], mode: 'MR1', decks: [deck, { main: Array<number>(40).fill(MYSTICAL_ELF), extra: [] }], names: ['A', 'B'], bots: [false, false], rules: 2 });
         duel.start();
         const answer = (p: DuelPrompt): DuelAnswer => {
             if (p.kind === 'actions') {

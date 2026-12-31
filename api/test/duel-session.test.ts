@@ -114,7 +114,7 @@ describe.skipIf(!engineDataAvailable())('duel session', () => {
             duel.answer(0, s.seq, humanAnswer(s.prompt!));
         }
         const resumed = new DuelSession(engine, setup([false, true], 5));
-        resumed.start(JSON.parse(JSON.stringify(duel.answers, (_k, v) => (typeof v === 'bigint' ? `${v}n` : v)), (_k, v) => (typeof v === 'string' && /^\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v)));
+        resumed.start(JSON.parse(JSON.stringify(duel.answers, (_k, v: unknown) => (typeof v === 'bigint' ? `${v}n` : v)), (_k, v: unknown) => (typeof v === 'string' && /^\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v)) as DuelSession['answers']);
         const a = duel.state(0, 'd'), b = resumed.state(0, 'd');
         expect(b.seq).toBe(a.seq);
         expect(b.prompt).toEqual(a.prompt);
@@ -142,7 +142,7 @@ describe.skipIf(!engineDataAvailable())('duel session', () => {
             let a = humanAnswer(prompt!);
             if (prompt!.kind === 'actions') {
                 const eq = prompt!.actions.find((x) => x.verb === 'activate' && x.code === EKIBYO);
-                if (eq) (a = { kind: 'choice', id: eq.id }), equipped++;
+                if (eq) { a = { kind: 'choice', id: eq.id }; equipped++; }
             }
             duel.answer(0, seq, a);
         }

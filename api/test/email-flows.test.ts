@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { loadConfig } from '../src/config';
 import type { Mail, Mailer } from '../src/mail/mailer';
 import { startMongo, testApp } from './helpers';
+import type { MeReply, UserReply } from './replies';
 
 let mongo: MongoMemoryReplSet;
 let app: FastifyInstance;
@@ -65,11 +66,11 @@ describe('email verification', () => {
         expect(kind).toBe('verify');
         expect(url.origin + url.pathname).toBe('https://app.example/');
 
-        expect((await me(cookie)).json().user.emailVerified).toBe(false);
+        expect((await me(cookie)).json<MeReply>().user!.emailVerified).toBe(false);
 
         // No sign-in needed: the link may be opened in another browser.
         expect((await post('/api/auth/verify', { token })).statusCode).toBe(204);
-        expect((await me(cookie)).json().user.emailVerified).toBe(true);
+        expect((await me(cookie)).json<MeReply>().user!.emailVerified).toBe(true);
 
         expect((await post('/api/auth/verify', { token })).statusCode).toBe(400);
     });
@@ -142,12 +143,12 @@ describe('password reset', () => {
         const reset = await post('/api/auth/password/reset', { token, password: 'a brand new password' });
         expect(reset.statusCode).toBe(204);
 
-        expect((await me(cookie)).json().user).toBeNull();
-        expect((await me(otherCookie)).json().user).toBeNull();
+        expect((await me(cookie)).json<MeReply>().user).toBeNull();
+        expect((await me(otherCookie)).json<MeReply>().user).toBeNull();
         expect((await post('/api/auth/login', { identifier: 'yami', password: yami.password })).statusCode).toBe(401);
         const login = await post('/api/auth/login', { identifier: 'yami', password: 'a brand new password' });
         expect(login.statusCode).toBe(200);
-        expect(login.json().user.emailVerified).toBe(true);
+        expect(login.json<UserReply>().user.emailVerified).toBe(true);
 
         // One use only.
         expect((await post('/api/auth/password/reset', { token, password: 'yet another password' })).statusCode).toBe(400);
@@ -215,7 +216,7 @@ describe('password reset', () => {
 
         expect((await post('/api/auth/password/reset', { token, password: 'a brand new password' })).statusCode).toBe(204);
         const login = await post('/api/auth/login', { identifier: 'joey', password: 'a brand new password' });
-        expect(login.json().user).toMatchObject({ hasPassword: true, hasGoogle: true });
+        expect(login.json<UserReply>().user).toMatchObject({ hasPassword: true, hasGoogle: true });
     });
 });
 

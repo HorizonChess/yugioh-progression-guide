@@ -194,7 +194,7 @@ const actionKey = (o: Option) => `${o.kind}:${o.ptr?.code ?? 0}:${o.ptr?.control
 function watchLoop(m: OcgMessage, mem: PlayerMemory, view: DuelView, seen: number): void {
     if (mem.loop.turn !== view.turn) mem.loop = { turn: view.turn, state: '', last: null, dead: [], uses: {} };
     if (m.type !== M.SELECT_IDLECMD && m.type !== M.SELECT_BATTLECMD) return;
-    const state = `${seen}|${view.me.lp}|${view.opp.lp}|${JSON.stringify(m, (_k, v) => (typeof v === 'bigint' ? v.toString() : v))}`;
+    const state = `${seen}|${view.me.lp}|${view.opp.lp}|${JSON.stringify(m, (_k, v: unknown) => (typeof v === 'bigint' ? v.toString() : v))}`;
     const { last, dead } = mem.loop;
     mem.loop = { ...mem.loop, state, last: null, dead: last?.state === state ? [...dead, last.key] : state === mem.loop.state ? dead : [] };
 }

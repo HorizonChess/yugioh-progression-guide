@@ -63,14 +63,15 @@ export default function PreGame({ duelId, view, busy, onAct, onGiveUp }: {
 }) {
     const rival = view.rival.name;
     const { chooser, rps, siding } = view;
-    // The hand you threw, until the round is decided; a tie's showdown, while it plays.
-    const [thrown, setThrown] = useState<RpsHand | null>(null);
-    const [tie, setTie] = useState<RpsHand | null>(null);
-    if (thrown && rps?.tied && !rps.mine) {
-        setThrown(null);
-        setTie(rps.tied);
+    // Set when you throw, to the ties there had been, until the round is decided; a tie's showdown, while it plays.
+    const [thrownAfter, setThrownAfter] = useState<number | null>(null);
+    const [tie, setTie] = useState<{ hand: RpsHand; round: number } | null>(null);
+    // (The last tie stays in the view while the next throw is on its way: only one more tie is news.)
+    if (thrownAfter !== null && rps?.tied && !rps.mine && (rps.ties ?? 0) > thrownAfter) {
+        setThrownAfter(null);
+        setTie({ hand: rps.tied, round: rps.ties ?? 0 });
     }
-    if (thrown && chooser) setThrown(null);
+    if (thrownAfter !== null && chooser) setThrownAfter(null);
     useEffect(() => {
         if (!tie) return;
         const t = setTimeout(() => setTie(null), TIE_MS);
@@ -87,7 +88,8 @@ export default function PreGame({ duelId, view, busy, onAct, onGiveUp }: {
         return () => clearTimeout(t);
     }, [decided, duelId, mineToChoose]);
     const throwHand = (hand: RpsHand) => {
-        setThrown(hand);
+        setThrownAfter(rps?.ties ?? 0);
+        setTie(null);
         onAct({ rps: hand });
     };
     return (
@@ -99,7 +101,7 @@ export default function PreGame({ duelId, view, busy, onAct, onGiveUp }: {
                 </div>}
 
                 {rps && (tie ? (
-                    <div className="dl-card"><RpsShowdown key={`tie-${tie}`} mine={tie} theirs={tie} rival={rival} compact /></div>
+                    <div className="dl-card"><RpsShowdown key={`tie-${tie.round}`} mine={tie.hand} theirs={tie.hand} rival={rival} compact /></div>
                 ) : (
                     <div className="dl-card">
                         <p>Rock, paper, scissors: the winner chooses who goes first.</p>
