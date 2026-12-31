@@ -4,7 +4,7 @@ A web app for playing a Yu-Gi-Oh! "progression series": you start in 2002 with t
 first booster set, open packs, build a deck from what you pulled, and unlock each
 new set in release order by winning duels.
 
-**Live app:** https://horizonchess.github.io/yugioh-progression-guide/
+**Live app:** https://ygo-progression.onrender.com (a free plan, so the first visit after a quiet spell is slow to load)
 
 ## Features
 
@@ -42,7 +42,8 @@ new set in release order by winning duels.
 | Data | [YGOPRODeck API](https://ygoprodeck.com/api-guide/) for cards and sets (mirrored into MongoDB for the server), localStorage for guest saves |
 | Images | Cloudflare R2, with Node and Python scripts to fetch, crop and optimise artwork |
 | Testing | Jest and React Testing Library (web), Vitest (shared, api), Playwright drivers |
-| Hosting | GitHub Pages (static export), deployed by GitHub Actions on every push to `main`; moving to one Render service (`render.yaml`) for the 0.6 alpha |
+| Code checks | TypeScript strict and type-aware ESLint in every package |
+| Hosting | One Render service serves the site, `/api` and `/ws` ([render.yaml](render.yaml)) |
 
 ## Running it locally
 
@@ -52,6 +53,8 @@ The repo is an npm workspace (`shared/`, `api/`, `web/`), so install once from t
 npm install            # every workspace
 npm run dev -w web     # the app at http://localhost:3000
 npm test               # every workspace's tests
+npm run lint           # ESLint, every workspace
+npm run typecheck      # TypeScript, every workspace
 ```
 
 The server needs a MongoDB connection string. Copy `api/.env.example` to
@@ -87,6 +90,26 @@ NEXT_PUBLIC_API_URL=http://localhost:4100 npm run dev -w web      # then open ht
 
 The Playwright drivers in [web/scripts/drivers/](web/scripts/drivers/README.md)
 drive these flows end to end against that setup.
+
+## How it's laid out
+
+| Folder | What's in it |
+| --- | --- |
+| [web/](web/) | The Next.js app, built as a static export |
+| [api/](api/) | The Fastify server: accounts, series, packs, rewards, duels |
+| [shared/](shared/) | Rules, types and schemas used by both |
+| [duel/](duel/) | The duel engine wrapper and the bot |
+
+The UI reads and writes through one `GameRepository`
+([web/src/lib/repo/types.ts](web/src/lib/repo/types.ts)): `LocalRepo` keeps a guest's save in
+localStorage, and `RemoteRepo` calls the API for a signed-in player, where the server decides
+packs and rewards.
+
+## Deploying
+
+Pushing to `main` runs [CI](.github/workflows/ci.yml) (lint, types, tests, build). Render deploys
+the commit only once those checks pass (`autoDeployTrigger: checksPass` in
+[render.yaml](render.yaml)). GitHub Pages only hosts a note that points to the live app.
 
 ## One id per card
 
