@@ -156,7 +156,7 @@ export async function createArenaScene(canvas: HTMLCanvasElement, url: (path: st
         tex(D + "wall-albedo.webp", true), tex(D + "wall-normal.webp", false), tex(D + "wall-height.webp", false), tex(D + "flame.webp", true, THREE.ClampToEdgeWrapping),
         tex(D + "floor-albedo.webp", true, THREE.RepeatWrapping), tex(D + "floor-normal.webp", false, THREE.RepeatWrapping), tex(D + "floor-height.webp", false, THREE.RepeatWrapping),
         // (the page's wall as raw sRGB numbers: the last pass works in the page's colours)
-        tex("/bg-wall.webp", false, THREE.ClampToEdgeWrapping),
+        tex("/ui/walls/bg-wall.webp", false, THREE.ClampToEdgeWrapping),
         tex(D + "corner-albedo.webp", true, THREE.RepeatWrapping), tex(D + "corner-normal.webp", false, THREE.RepeatWrapping),
     ]);
     const cornerTex = [cornerAlbedo, cornerNormal] as const;
