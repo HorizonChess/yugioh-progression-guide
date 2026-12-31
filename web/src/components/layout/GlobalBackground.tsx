@@ -81,8 +81,8 @@ export default function GlobalBackground() {
         <>
             {/* The hieroglyph wall (a sharper repaint of the original stone); the warm
                 base shows while it loads, instead of grey. Phones get a portrait crop. */}
-            <div className="fixed inset-0 z-[-1] hidden md:block" style={wall("/bg-wall.webp")}></div>
-            <div className="fixed inset-0 z-[-1] md:hidden" style={wall("/bg-wall-phone.webp")}></div>
+            <div className="fixed inset-0 z-[-1] hidden md:block" style={wall("/ui/walls/bg-wall.webp")}></div>
+            <div className="fixed inset-0 z-[-1] md:hidden" style={wall("/ui/walls/bg-wall-phone.webp")}></div>
             {/* Torchlight flickering over it, then a vignette so the middle stays readable. */}
             <div className="wall-torch hidden md:block" style={{ left: '12%', top: '30%' }}></div>
             <div className="wall-torch wall-torch--b hidden md:block" style={{ left: '88%', top: '26%' }}></div>

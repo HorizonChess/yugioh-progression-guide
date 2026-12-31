@@ -1,7 +1,7 @@
 // Generates an image with Google's Nano Banana models (Gemini image generation).
 // Reads GEMINI_API_KEY from api/.env (gitignored) and never prints it.
 //
-//   node scripts/images/nano-banana.mjs --out wall.png --ref public/bg-stone.png \
+//   node scripts/images/nano-banana.mjs --out wall.png --ref public/ui/walls/bg-stone.png \
 //        --aspect 16:9 --size 2K "prompt text"
 //
 // --model defaults to gemini-3-pro-image (Nano Banana Pro). --ref may repeat.
