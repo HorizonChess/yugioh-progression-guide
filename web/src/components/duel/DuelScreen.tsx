@@ -513,7 +513,6 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
             }}
         >
             <FieldScene mine={fieldCode(view.me.field)} theirs={fieldCode(view.opp.field)} />
-            <span className="df-experimental" title="Dueling in the app is still being built">Experimental</span>
             <LayoutGroup>
                 {isPhone ? <PhoneBoard {...props} /> : <DesktopBoard {...props} detail={detailPanel} log={logPanel} />}
             </LayoutGroup>

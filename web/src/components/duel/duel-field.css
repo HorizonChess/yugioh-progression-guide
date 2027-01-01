@@ -44,11 +44,6 @@
 }
 /* An answer is on its way: the question stays as it was, but takes no more taps. */
 .df-arena.is-sent .df-sheet, .df-arena.is-sent .df-hint, .df-arena.is-sent .df-zone__pick, .df-arena.is-sent .df-phase { pointer-events: none; }
-.df-experimental {
-    position: absolute; left: 8px; top: 6px; z-index: 0; padding: 2px 8px; border-radius: 9px; pointer-events: auto;
-    font: 9px/1.4 var(--font-techno); letter-spacing: 0.1em; text-transform: uppercase; color: rgba(245, 197, 66, 0.75);
-    background: rgba(10, 7, 4, 0.7); border: 1px solid rgba(212, 175, 55, 0.35);
-}
 .df-loading { position: absolute; inset: 0; display: grid; place-items: center; font: 18px var(--font-techno); color: #d4af37; letter-spacing: 0.08em; }
 
 .df { position: relative; z-index: 1; height: 100%; }
