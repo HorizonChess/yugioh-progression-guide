@@ -28,6 +28,7 @@ export default function OpeningSummary({
     backLabel = "Back to the campaign",
     stage,
     alreadySaid,
+    opensOnce = false,
 }: {
     set: CardSet;
     cards: PulledCard[];
@@ -44,6 +45,8 @@ export default function OpeningSummary({
     stage?: number;
     /** Cards Yugi already talked about as they flipped. */
     alreadySaid?: ReadonlySet<number>;
+    /** These are a set's own packs, which this player opens only once. */
+    opensOnce?: boolean;
 }) {
     // The haul is in: Yugi on the best of it, or a word of comfort.
     useEffect(() => {
@@ -52,12 +55,14 @@ export default function OpeningSummary({
         for (const c of cards) pulled.set(c.id, (pulled.get(c.id) ?? 0) + 1);
         const haul = cards.map((c) => ({ id: c.id, name: c.name, rarity: c.pulled_rarity, isNew: ownedCount(c.id) === 0, copies: ownedCount(c.id) + (pulled.get(c.id) ?? 0) }));
         const t = setTimeout(() => {
-            welcome("haul");
+            welcome("haul", { account: opensOnce ? "member" : undefined });
             guide.sayAll(haulLines(haul, stage, seed(), alreadySaid));
         }, 900);
         return () => clearTimeout(t);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once per haul
     }, [cards.length, stage]);
+    // The haul is put away: so is his talk about its cards.
+    useEffect(() => () => guide.dropCards(), []);
     // One tile per card and printed rarity, counting duplicates.
     const tiles = new Map<string, GalleryItem>();
     for (const c of cards) {

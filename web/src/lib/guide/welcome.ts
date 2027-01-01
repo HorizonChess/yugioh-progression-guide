@@ -18,7 +18,7 @@ const SCRIPT = welcomeJson as unknown as Script;
 
 export type WelcomeSection = "tour" | keyof typeof welcomeJson.screens;
 /** Who's being welcomed: the run's mode (solo or duo) and whether they're signed in. */
-export type WelcomeContext = { mode?: "solo" | "duo"; account?: "guest" | "member"; set?: string; stage?: number; packs?: number; rival?: string };
+export type WelcomeContext = { mode?: "solo" | "duo"; account?: "guest" | "member"; set?: string; stage?: number; packs?: number; rival?: string; /** Duels the run has played. */ duels?: number };
 
 /** The tour's steps, in order: each is a screen he leads the player to. */
 export const TOUR_STEPS = ["packs", "binder", "deck", "duel", "rewards"] as const;
@@ -147,7 +147,7 @@ export function useWelcome(section: WelcomeSection, ready: boolean, c: WelcomeCo
 /* ---- The tour ---------------------------------------------------------------------- */
 
 /** Where the tour stands: the run it's walking through (none yet after a replay) and the step it's leading to. */
-type TourState = { run: string | null; step: number };
+type TourState = { run: string | null; step: number; /** Duels the run had played when its tour began. */ duels?: number };
 function tourState(): TourState | null {
     try {
         const s = JSON.parse(localStorage.getItem(TOUR_KEY) ?? "null") as TourState | null;
@@ -188,18 +188,24 @@ export function tourOnRoad(run: string, c: WelcomeContext, fresh: boolean): bool
         const lines = welcomeLines("tour", c);
         if (!lines.length || !guide.say(lines[0]!)) return false;
         guide.sayAll(lines.slice(1));
-        setTour({ run, step: 0 });
+        setTour({ run, step: 0, duels: c.duels ?? 0 });
         return true;
     }
-    return guide.say(tourLine(state.step, c));
+    // A duel played in the game is booked by the server, with no word to the tour: it's past that step.
+    let { step } = state;
+    if (step <= TOUR_STEPS.indexOf("duel") && (c.duels ?? 0) > (state.duels ?? 0)) {
+        step = TOUR_STEPS.indexOf("rewards");
+        setTour({ ...state, step });
+    }
+    return guide.say(tourLine(step, c));
 }
 
 /**
  * The player did a step's part (saved the packs, opened the binder, saved a deck, recorded a
  * duel, reached the rewards): the tour moves past it, and he leads on to the next screen.
- * `quiet`: the game is taking them there anyway. Doing a later step first skips the ones before.
+ * `quiet`: the game is taking them there anyway. `wait`: the tour moves on now, his line follows after that long. Doing a later step first skips the ones before.
  */
-export function tourDid(step: TourStep, run: string | null | undefined, c: WelcomeContext = {}, { quiet = false }: { quiet?: boolean } = {}) {
+export function tourDid(step: TourStep, run: string | null | undefined, c: WelcomeContext = {}, { quiet = false, wait = 0 }: { quiet?: boolean; wait?: number } = {}) {
     const state = tourState();
     const at = TOUR_STEPS.indexOf(step);
     if (!run || !state || state.run !== run || state.step > at || welcomed("tour", c)) return;
@@ -207,8 +213,10 @@ export function tourDid(step: TourStep, run: string | null | undefined, c: Welco
     if (next >= TOUR_STEPS.length) {
         setTour(null);
         markDone(doneId("tour", c));
-    } else setTour({ run, step: next });
-    if (!quiet) guide.say(tourLine(next, c));
+    } else setTour({ ...state, step: next });
+    if (quiet) return;
+    if (wait) guide.soon(() => guide.say(tourLine(next, c)), wait);
+    else guide.say(tourLine(next, c));
 }
 
 /** "Skip tour" on his tablet: it's over, and he stops talking. */
