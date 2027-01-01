@@ -44,7 +44,9 @@ function PacksPageContent() {
     const [setCards, setSetCards] = useState<Card[]>([]);
     const [loading, setLoading] = useState(true);
 
-    const [customQuantity, setCustomQuantity] = useState<number>(1);
+    // How many packs to open: the run's own number, until another is picked (only guests can).
+    const [pickedQuantity, setCustomQuantity] = useState<number | null>(null);
+    const customQuantity = pickedQuantity ?? series?.rules.packsPerSet ?? 1;
     // `?list=1`: straight to the set's card list (a set Yugi named in a line).
     const [viewDetails, setViewDetails] = useState(() => searchParams.get("list") === "1");
     // The same when he's followed from this screen to another set's list (the page stays mounted).
@@ -159,6 +161,20 @@ function PacksPageContent() {
             // The tour's first step is done; the binder is where this goes next anyway.
             tour.did("packs", { quiet: true });
             router.push("/collection");
+        } catch (error) {
+            alertRepoError(error);
+        }
+    };
+
+    /** Back to the store for more: what was just opened goes into the collection first. */
+    const handleOpenMore = async () => {
+        if (!openingId.current) return;
+        try {
+            await flushFlips();
+            await saveOpening(openingId.current);
+            openingId.current = null;
+            tour.did("packs", { quiet: true });
+            pack.reset();
         } catch (error) {
             alertRepoError(error);
         }
@@ -280,7 +296,7 @@ function PacksPageContent() {
                     ownedCount={ownedCount}
                     onSave={handleSaveAndContinue}
                     onBack={handleDiscardAndExit}
-                    onOpenMore={repo.freePacks ? pack.reset : undefined}
+                    onOpenMore={repo.freePacks ? handleOpenMore : undefined}
                     onReroll={hasTicket ? handleReroll : undefined}
                     stage={currentSetIndex}
                     alreadySaid={saidOnFlip.current}
