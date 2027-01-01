@@ -1,11 +1,14 @@
 /* ============================================================
- * ONBOARDING SCENE (route /): a candlelit desk, the invitation
- * envelope, and the tri-folded letter the account forms live on.
- * --lamp (0–1) on .ob-scene sets the candlelight; GSAP drives it.
+ * ONBOARDING SCENE (route /): the title's torch-lit hall; and a
+ * candlelit desk with the invitation envelope and the tri-folded
+ * letter the account forms live on. On .ob-scene, driven by GSAP:
+ * --lamp (0–1) the light coming up, --open (0–1) the title's gloom
+ * lifting until its wall is the menu's.
  * ============================================================ */
 
 .ob-scene {
   --lamp: 0;
+  --open: 0;
   --ink: #2b1a12;
   --ink-soft: #6d4c30;
   --wax: #8e1a1c;
@@ -46,6 +49,40 @@
 }
 .ob-dust { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; opacity: var(--lamp); }
 
+/* ---------- the title's hall ---------- */
+.ob-hall, .ob-hall > div { position: absolute; inset: 0; pointer-events: none; }
+.ob-hall { overflow: hidden; }
+/* (the wall, its filter and its vignette exactly as GlobalBackground draws them: the menu takes over from it) */
+.ob-hall__wall { background: #2a1d10 center / cover; filter: brightness(1.15) contrast(1.15) saturate(1.05); }
+.ob-hall__vignette { background: radial-gradient(ellipse 70% 60% at 50% 40%, rgba(0,0,0,.25), rgba(0,0,0,.72) 100%); }
+.ob-hall > .ob-hall__wall--tall { display: none; }
+.ob-hall__gloom { opacity: calc(1 - var(--open)); background: rgba(5,2,0,0.9); }
+.ob-hall__night { background: #050302; opacity: calc(1 - var(--lamp)); }
+/* The lit wall, and the flames on it: a box of the picture's own shape that covers the screen from the
+   middle, as the wall's background does, so places in the picture are places in the box. */
+.ob-hall > .ob-hall__stage {
+  --x: 17.19%; --y: 48.9%; --flame: 10.6%;   /* where its torches' coals are, and how wide a flame is */
+  inset: auto; left: 50%; top: 50%; translate: -50% -50%; aspect-ratio: 1920 / 1072; width: max(100%, 100dvh * 1920 / 1072);
+  opacity: calc(1 - var(--open));
+}
+.ob-hall__lit { position: absolute; inset: 0; width: 100%; height: 100%; animation: ob-kindle 1.3s 0.35s ease-out both; }
+@keyframes ob-kindle { 0% { opacity: 0; } 30% { opacity: 0.55; } 42% { opacity: 0.4; } 70% { opacity: 1; filter: brightness(1.18); } 100% { opacity: 1; filter: none; } }
+/* the light wavers with the flames */
+.ob-hall__dim { position: absolute; inset: 0; background: #0a0400; opacity: 0; animation: ob-waver 4.7s 1.7s ease-in-out infinite; }
+@keyframes ob-waver { 0%, 100% { opacity: 0; } 9% { opacity: 0.1; } 16% { opacity: 0.02; } 33% { opacity: 0.13; } 41% { opacity: 0.04; } 58% { opacity: 0.15; } 66% { opacity: 0.05; } 83% { opacity: 0.11; } }
+/* a quieter stretch of wall behind the title */
+.ob-hall > .ob-hall__hush { opacity: calc(0.62 * (1 - var(--open))); background: radial-gradient(ellipse 25rem 15rem at 50% 42%, #0a0501, rgba(10,5,1,0.75) 45%, transparent 100%); }
+.ob-flame { position: absolute; top: var(--y); width: var(--flame); aspect-ratio: 1 / 2; translate: -50% -96%; }
+.ob-flame--left { left: var(--x); }
+.ob-flame--right { left: calc(100% - var(--x)); }
+.ob-flame canvas { position: relative; display: block; width: 100%; height: 100%; }
+.ob-flame__glow {
+  position: absolute; left: 50%; top: 68%; width: 420%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255,140,50,0.34), rgba(240,110,30,0.12) 30%, rgba(200,80,20,0.03) 52%, transparent 68%);
+  animation: ob-kindle 1s 0.4s ease-out both, flicker 3.1s 1.4s linear infinite;
+}
+.ob-flame--right .ob-flame__glow { animation-duration: 1s, 4.1s; }
+
 /* ---------- stages ---------- */
 .ob-stage { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; }
 .ob-stage--behind { pointer-events: none; }
@@ -53,9 +90,9 @@
 /* ---------- title ---------- */
 .ob-title {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 0.75rem; padding: 2rem 1rem; text-align: center; cursor: pointer;
+  --gap: 0.75rem; gap: var(--gap); padding: 2rem 1rem; text-align: center; cursor: pointer;
 }
-.ob-logo { position: relative; margin: 0; line-height: 0.95; font-family: var(--font-russo), sans-serif; font-weight: 400; font-size: clamp(3.4rem, 12vw, 8rem); letter-spacing: 0.02em; }
+.ob-logo { position: relative; margin: 0; line-height: 0.95; font-family: var(--font-russo), sans-serif; font-weight: 400; font-size: clamp(4rem, min(23vw, 21vh), 11rem); letter-spacing: 0.02em; }
 .ob-logo__main, .ob-logo__shine { display: block; }
 .ob-logo__main {
   background: linear-gradient(180deg, #fff7d6 0%, #f6d77e 24%, #cf9b30 47%, #6e4a10 51%, #c48f2c 64%, #f3cf72 82%, #fff2c0 100%);
@@ -74,7 +111,31 @@
 .ob-banner { font-style: normal; font-size: 0.95rem; border: 1px solid rgba(236,213,155,0.4); padding: 0.4rem 0.9rem; border-radius: 4px; background: rgba(0,0,0,0.35); }
 /* whose game it isn't: small print on the desk's bottom edge, out of the title's way */
 .ob-legal { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 0 1rem calc(0.6rem + env(safe-area-inset-bottom)); text-align: center; font: 400 0.7rem/1.4 var(--font-fell), serif; letter-spacing: 0.02em; color: #cdbb8d; opacity: 0.8; text-shadow: 0 1px 4px #000; pointer-events: none; }
-.ob-press { margin-top: clamp(2rem, 8vh, 4.5rem); background: none; border: 0; cursor: pointer; font-family: var(--font-cinzel), serif; letter-spacing: 0.45em; text-indent: 0.45em; text-transform: uppercase; font-size: 0.95rem; color: #f3e1b3; text-shadow: 0 0 12px rgba(255,190,90,0.6); }
+
+/* The gold beam under the title; Press Start hangs from it. `--unit`: one unit of the renders (the beam is 11.3 of them long). */
+.ob-title { --beam: min(88vw, 33rem); --unit: calc(var(--beam) / 11.3); }
+.ob-beam { display: block; width: var(--beam); height: auto; aspect-ratio: 1400 / 112; filter: drop-shadow(0 8px 7px rgba(0,0,0,0.75)); }
+.ob-hang {
+  --plate: clamp(13.5rem, 20vw, 17rem); --drop: clamp(4rem, 11vh, 6.8rem);   /* from the beam's middle to the plate */
+  position: relative; width: var(--plate); padding-top: var(--drop); margin-top: calc(var(--gap) * -1 - var(--unit) * 0.45);
+}
+.ob-press.cartouche-btn { display: flex; width: 100%; }
+.ob-press .cartouche-btn__label { font-size: calc(var(--plate) * 0.076); white-space: nowrap; }
+.ob-hang__chain { position: absolute; top: calc(var(--unit) * 0.38 - 8px); width: 64px; height: calc(var(--drop) - var(--unit) * 0.38 + 26px); pointer-events: none; }
+.ob-hang__chain--left { left: calc(22% - 32px); }
+.ob-hang__chain--right { right: calc(22% - 32px); }
+.ob-hang__collar { position: absolute; top: 0; width: var(--unit); height: auto; aspect-ratio: 200 / 220; translate: -50% -50%; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.6)); pointer-events: none; }
+.ob-hang__collar--left { left: 22%; }
+.ob-hang__collar--right { left: 78%; }
+@media (max-aspect-ratio: 5/4) {
+  .ob-hall > .ob-hall__stage { --x: 36.12%; --y: 31.2%; --flame: 7.9%; aspect-ratio: 5 / 4; width: auto; height: 100%; }
+  .ob-title { padding-top: 9vh; }
+  .ob-logo { font-size: clamp(3.6rem, min(20vw, 10.8vh), 11rem); }
+}
+@media (max-width: 767px) { .ob-hall > .ob-hall__wall--wide { display: none; } .ob-hall > .ob-hall__wall--tall { display: block; } }
+@media (max-aspect-ratio: 5/4) and (max-height: 700px) { .ob-logo-sub { font-size: 0.72rem; letter-spacing: 0.32em; text-indent: 0.32em; } }
+@media (max-height: 500px) { .ob-title { --gap: 0.3rem; --beam: 25rem; padding-block: 0.75rem 1.5rem; } .ob-logo { font-size: 4.6rem; } .ob-logo-sub { font-size: 1.1rem; } .ob-hang { --plate: 10rem; --drop: 2.9rem; } }
+@media (prefers-reduced-motion: reduce) { .ob-hall__lit, .ob-hall__dim, .ob-flame__glow { animation: none; } }
 
 /* ---------- paper ---------- */
 .ob-paper {

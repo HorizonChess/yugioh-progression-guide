@@ -9,11 +9,14 @@ import { useAuth } from "@/context/AuthContext";
 import { verifyEmail } from "@/lib/auth-client";
 import { FAN_NOTICE } from "@/lib/about";
 import Desk from "./Desk";
+import HangingStart from "./HangingStart";
+import TitleHall from "./TitleHall";
 import Envelope from "./Envelope";
 import Letter from "./Letter";
 import LetterForms, { type Landing, type LetterView } from "./LetterForms";
 import { LEATHER, LINER, PAPER_GRAIN, PAPER_MOTTLE } from "./textures";
 import { uiMoment } from "@/lib/ui-sound";
+import { asset } from "@/lib/utils";
 import "./onboarding.css";
 
 gsap.registerPlugin(useGSAP);
@@ -31,9 +34,9 @@ const textures = {
 } as React.CSSProperties;
 
 /**
- * The title screen and the invitation (route: /). A candlelit desk: Press Start goes straight to the
- * main menu, as a guest unless signed in. Signing up is the menu's (/?invite): a sealed invitation
- * lands on the desk, and breaking the seal unfolds the letter the account forms are written on.
+ * The title screen and the invitation (route: /). The title is the game's stone hall as its torches
+ * catch: Press Start goes straight to the main menu, as a guest unless signed in. Signing up is the menu's (/?invite): a sealed invitation
+ * lands on a candlelit desk, and breaking the seal unfolds the letter the account forms are written on.
  * Leaving the letter with an account goes to the menu, which opens the new-run setup if there's no run yet.
  * BACK TO TITLE comes back here; email links and the Google redirect land here too.
  */
@@ -70,14 +73,13 @@ export default function OnboardingScene() {
             if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
             gsap.to(".ob-desk__warmth", { opacity: () => gsap.utils.random(0.82, 1), scale: () => gsap.utils.random(0.985, 1.02), duration: () => gsap.utils.random(0.08, 0.35), repeat: -1, repeatRefresh: true, ease: "sine.inOut" });
             gsap.to(".ob-logo__shine", { backgroundPosition: "-60% 0", duration: 2.4, repeat: -1, repeatDelay: 2.5, ease: "power2.inOut" });
-            gsap.to(".ob-press", { autoAlpha: 0.25, duration: 0.9, repeat: -1, yoyo: true, ease: "sine.inOut" });
         },
         { scope: root },
     );
 
     // Handlers add their animations to the hook's context, so they're scoped to the scene and reverted with it.
     useEffect(() => {
-        if (scene) context.add(() => gsap.to(root.current, { "--lamp": scene.title ? 0.45 : 1, duration: reduce ? 0 : 1.4, ease: "power2.inOut" }));
+        if (scene) context.add(() => gsap.to(root.current, { "--lamp": 1, duration: reduce ? 0 : 1.4, ease: "power2.inOut" }));
     }, [scene, context, reduce]);
 
     // The menu is where everyone goes next: have it at hand.
@@ -96,15 +98,35 @@ export default function OnboardingScene() {
     const asGuest = () => leave("/menu/", 0.9);
 
     // Straight to the menu, without waiting to hear who's signed in (the menu does): a visitor is a guest.
+    // The gloom lifts off the wall, which is the menu's too.
+    const titleUp = !!scene?.title;
     const start = () => {
-        if (!scene?.title || leaving.current) return;
+        if (!titleUp || leaving.current) return;
+        leaving.current = true;
         uiMoment("start");
-        leave("/menu/", 0.4);
+        context.add(() => {
+            gsap.to(".ob-title, .ob-legal", { autoAlpha: 0, duration: reduce ? 0 : 0.28, ease: "power2.in" });
+            gsap.to(root.current, { "--open": 1, "--lamp": 1, duration: reduce ? 0 : 0.45, ease: "power2.out", overwrite: true, onComplete: () => router.push("/menu/") });
+        });
     };
+
+    // Enter or Space starts from anywhere on the title (a focused button handles its own).
+    const startRef = useRef(start);
+    useEffect(() => { startRef.current = start; });
+    useEffect(() => {
+        if (!titleUp) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.repeat || (e.key !== "Enter" && e.key !== " ") || (e.target as HTMLElement).closest?.("button, a, input")) return;
+            e.preventDefault();
+            startRef.current();
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [titleUp]);
 
     return (
         <div ref={root} className={`ob-scene ${script.variable} ${fell.variable} ${cinzel.variable}`} style={textures}>
-            <Desk />
+            {scene && (scene.title ? <TitleHall /> : <Desk />)}
             {scene?.title && (
                 <div className="ob-stage ob-title" onClick={start}>
                     <h1 className="ob-logo">
@@ -112,12 +134,10 @@ export default function OnboardingScene() {
                         <span className="ob-logo__shine" aria-hidden>YGO</span>
                     </h1>
                     <p className="ob-logo-sub">Progression Road</p>
+                    <img src={asset("/ui/title/beam.webp")} alt="" className="ob-beam" />
+                    <HangingStart />
                     {banner && <p role="status" className="ob-banner">{banner}</p>}
                     {user && <p className="ob-welcome">Welcome back, {user.duelistName}</p>}
-                    {/* Focused, so Enter or Space starts; its click bubbles to the title's. */}
-                    <button type="button" className="ob-press" autoFocus>
-                        Press Start
-                    </button>
                 </div>
             )}
             {/* Outside the title (a tap anywhere on that starts): small print along the bottom edge. */}
