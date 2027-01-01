@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { cinzel, fellLetter as fell, script } from "@/app/fonts";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useAuth } from "@/context/AuthContext";
 import { verifyEmail } from "@/lib/auth-client";
-import { FAN_NOTICE } from "@/lib/about";
+import { ABOUT, FAN_NOTICE } from "@/lib/about";
 import Desk from "./Desk";
 import HangingStart from "./HangingStart";
 import TitleHall from "./TitleHall";
@@ -141,7 +142,13 @@ export default function OnboardingScene() {
                 </div>
             )}
             {/* Outside the title (a tap anywhere on that starts): small print along the bottom edge. */}
-            {scene?.title && <p className="ob-legal">{FAN_NOTICE}</p>}
+            {/* (In the page's own HTML too, unseen until the title is up: it's all a visitor without JavaScript, or Google's check of the site, can read.) */}
+            {(!scene || scene.title) && (
+                <footer className={`ob-legal ${scene ? "" : "ob-legal--waiting"}`}>
+                    <p>{ABOUT}</p>
+                    <p>{FAN_NOTICE} <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link></p>
+                </footer>
+            )}
             {scene?.envelope && (
                 <div className={`ob-stage ${scene.letter ? "ob-stage--behind" : ""}`}>
                     <Envelope
