@@ -1,5 +1,5 @@
 // Deck lab: one rival along the road, alone: what it plays after each of these sets. Writes JSON for draw-decks.mjs.
-//   npx tsx scripts/deck-lab/road.ts <out.json> [sets=1,2,3,19] [seed=1] [packs=24]
+//   npx tsx scripts/deck-lab/road.ts <out.json> [sets=1,2,3,19] [seed=1] [packs=24]      (JUMP=1: it only thinks at those sets, which is much faster)
 import { writeFileSync } from 'node:fs';
 import { copiesAllowed } from '@ygo/shared';
 import { whenOf } from '@ygo/duel/deck/builder';
@@ -14,6 +14,7 @@ let mind = newMind();
 const shots = [];
 for (let i = 0; i < Math.max(...want); i++) {
     for (const [id, n] of openRun(i, i, Number(packs), rng).owned) { engine.learn(id, cardById.get(id)!.name); owned.set(id, (owned.get(id) ?? 0) + n); }
+    if (process.env.JUMP && !want.includes(i + 1)) continue;
     const t = performance.now();
     mind = await rethink(engine, mind, owned, new Set(), { weights: WEIGHTS, rng, when: whenOf(TIMELINE[i]!.tcg_date) });
     const deck = chooseDeck(mind)!;

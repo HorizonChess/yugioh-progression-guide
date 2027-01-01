@@ -3,7 +3,7 @@ import { seededRng } from '@ygo/shared';
 import type { Engine } from '@ygo/duel/engine';
 import { buildDeck, buildFrom, poolOf, traitsOf, whenOf } from '@ygo/duel/deck/builder';
 import { chooseDeck, learnFrom, newMind, pickBan, pickCard, pickUnban, rethink, type Mind } from '@ygo/duel/deck/mind';
-import { profileOf } from '@ygo/duel/deck/profile';
+import { helps, profileOf } from '@ygo/duel/deck/profile';
 import { WEIGHTS } from '@ygo/duel/deck/weights';
 import { engineDataAvailable, loadEngine } from '../src/duel/engine';
 
@@ -83,5 +83,19 @@ describe.skipIf(!engineDataAvailable())('the deck builder', () => {
         // An unban: only a card it would play itself.
         expect(pickUnban(engine, mind, own(['Pot of Greed', 2]), [id('Pot of Greed'), id('Jinzo')], WEIGHTS)).toBe(id('Pot of Greed'));
         expect(pickUnban(engine, mind, owned, [id('Jinzo')], WEIGHTS)).toBeNull();
+    });
+
+    it('reads what a monster costs its own side, and which ones only stand there', () => {
+        const read = (name: string) => profileOf(engine, id(name))!;
+        for (const name of ['Goblin Attack Force', 'Jirai Gumo', 'Chainsaw Insect']) { expect(read(name).drawback, name).toBe(1); expect(helps(read(name)), name).toBe(false); }
+        // The rival's card is no card drawn, and an attack it loses is no boost.
+        expect(read('Chainsaw Insect').does.draw).toBe(0);
+        expect(read('Zombyra the Dark').does.boost).toBe(false);
+        expect(read('Breaker the Magical Warrior').drawback).toBe(0);
+        expect(helps(read('Breaker the Magical Warrior'))).toBe(true);
+        // The price of its own effect isn't a drawback; not being summonable is.
+        expect(read('Black Luster Soldier - Envoy of the Beginning').drawback).toBe(0);
+        expect(read('Rare Metal Dragon').special).toBe(true);
+        expect(read('Scarm, Malebranche of the Burning Abyss').only).not.toBeNull();
     });
 });

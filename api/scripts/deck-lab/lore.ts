@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { T, canonOf, profileOf } from '@ygo/duel/deck/profile';
 import { roleOf } from '@ygo/duel/deck/plans';
+import { lonersIn, poolOf } from '@ygo/duel/deck/builder';
 import { loadEngine } from '../../src/duel/engine';
 import { TIMELINE, cardById } from './pool';
 
@@ -62,6 +63,10 @@ for (const [c, share] of [...played].sort((a, b) => a[0] - b[0])) {
     if (!roles.includes(role)) roles.push(role);
     cards.push(`[${c},${Math.round(share * 100)},${Math.round(100 * Math.max(0.1, Math.log(kinds.length / (holds.get(c) ?? 1)) / Math.log(kinds.length)))},${roles.indexOf(role)},${since.get(c) ?? 9999},"${times.get(c)!.map((x) => Math.round(x * 35).toString(36)).join('')}"]`);
 }
+// Monsters that only stand there: how many the decks of each year got away with. (Years with few decks go by their neighbours.)
+const standing = decks.map((d) => { const pool = poolOf(engine, d.n, undefined, { year: Number(d.date.slice(0, 4)) }), n = Uint8Array.from(pool.cards, (p) => d.n.get(p.code) ?? 0); return { at: year(d.date), k: lonersIn(pool, [...n.keys()], n) }; });
+const loners = Array.from({ length: YEARS }, (_, i) => { const y = FIRST + i + 0.5; let w = 1; for (;; w++) { const near = standing.filter((s) => Math.abs(s.at - y) <= w); if (near.length >= 20 || w > 15) return Math.round((10 * near.reduce((a, s) => a + s.k, 0)) / Math.max(1, near.length)) / 10; } });
+console.log('standing', loners.join(' '));
 const count = (n: Map<number, number>, type: number) => Math.round([...n].reduce((s, [c, k]) => s + (profileOf(engine, c)!.type & type ? k : 0), 0));
 const rows = kinds.map((k) => `[${JSON.stringify(k.name)},${Math.round(k.good * 100)},${year(k.date)},${count(k.n, T.MONSTER)},${count(k.n, T.TRAP)},[${[...k.n].map(([c, x]) => `${c},${Math.round(x * 10) / 10}`).join()}]]`);
 writeFileSync(new URL('../../../duel/src/deck/lore.ts', import.meta.url), `// Written by api/scripts/deck-lab/lore.ts from ${decks.length} placed tournament decks (Format Library): averages, no one's deck.
@@ -70,6 +75,8 @@ writeFileSync(new URL('../../../duel/src/deck/lore.ts', import.meta.url), `// Wr
 export const ROLES: readonly string[] = ${JSON.stringify(roles)};
 /** By passcode: how widely it was played; how much it tells about the kind of deck it's in; its role; the year it came out; how widely it was played in each year from ${FIRST} (a digit each, to 35). */
 export const CARDS: ReadonlyMap<number, { played: number; tells: number; role: number; since: number; times: string }> = new Map(([${cards.join()}] as [number, number, number, number, number, string][]).map(([c, p, t, role, since, times]) => [c, { played: p / 100, tells: t / 100, role, since, times }]));
+/** In each year from ${FIRST}: how many monsters that only stand there (builder.ts, \`lonersIn\`) the decks that placed ran. */
+export const LONERS: readonly number[] = ${JSON.stringify(loners)};
 /** Kinds of decks, oldest first: how common it was among those that placed (0 to 1), its year, about how many monsters and Traps, and how many of each card. */
 export const KINDS: readonly { name: string; good: number; year: number; monsters: number; traps: number; cards: [number, number][] }[] = ([
 ${rows.join(',\n')},

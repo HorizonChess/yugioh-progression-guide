@@ -1,7 +1,8 @@
 import { copiesAllowed, copyLimitsAt } from '@ygo/shared';
 import type { Engine } from '../engine';
+import { LONERS } from './lore';
 import { follows, plansFor, playedOf, timeOf, type Plan } from './plans';
-import { EXTRA_TYPES, T, ZONE, fitsAny, isParticular, profileOf, type Clause, type Link, type Profile } from './profile';
+import { EXTRA_TYPES, T, ZONE, fitsAny, isParticular, profileOf, type Clause, type Link, type Profile, helps } from './profile';
 
 /*
  * The rival's deck builder: the best 40 cards it can find in its own collection.
@@ -43,7 +44,7 @@ export const TRAITS = [
     'low', 'lowAtk', 'lowAtk2', 'lowDef', 'mid', 'midAtk', 'high', 'highAtk', 'special', 'selfSummon',
     'effect', 'flip', 'tuner', 'spirit', 'gemini', 'union', 'pendulum',
     'quick', 'continuous', 'equip', 'field', 'ritualSpell',
-    'removalMonster', 'removalSpell', 'removalTrap', 'wipe', 'backrow', 'draw', 'search', 'revive', 'negate', 'steal', 'discards', 'burn', 'heal', 'boost', 'protects', 'stall', 'fuses', 'answers', 'handCost', 'blank', 'played', 'unplayed',
+    'removalMonster', 'removalSpell', 'removalTrap', 'wipe', 'backrow', 'draw', 'search', 'revive', 'negate', 'steal', 'discards', 'burn', 'heal', 'boost', 'protects', 'stall', 'fuses', 'answers', 'handCost', 'blank', 'played', 'drawback', 'unplayed',
 ] as const;
 
 /** `now`: the year it's built in (`Pool.now`), which says how good a card still is. */
@@ -56,7 +57,7 @@ export function traitsOf(p: Profile, now?: number): Record<(typeof TRAITS)[numbe
         monster: on(monster), spell: on(spell), trap: on(trap),
         low: on(low), lowAtk: low ? p.atk / 1000 : 0, lowAtk2: low ? Math.max(0, p.atk - 1500) / 500 : 0, lowDef: low ? Math.max(0, p.def - 1500) / 500 : 0,
         mid: on(mid), midAtk: mid ? (p.atk - 2000) / 500 : 0, high: on(high), highAtk: high ? (p.atk - 2500) / 500 : 0, special: on(p.special), selfSummon: on(monster && p.selfSummon),
-        effect: on(monster && (p.type & T.EFFECT) !== 0), flip: on((p.type & T.FLIP) !== 0), tuner: on((p.type & T.TUNER) !== 0), spirit: on((p.type & T.SPIRIT) !== 0),
+        effect: on(monster && (p.type & T.EFFECT) !== 0 && helps(p)), flip: on((p.type & T.FLIP) !== 0), tuner: on((p.type & T.TUNER) !== 0), spirit: on((p.type & T.SPIRIT) !== 0),
         gemini: on((p.type & T.GEMINI) !== 0), union: on((p.type & T.UNION) !== 0), pendulum: on((p.type & T.PENDULUM) !== 0),
         quick: on(spell && (p.type & T.QUICKPLAY) !== 0), continuous: on(!monster && (p.type & T.CONTINUOUS) !== 0), equip: on(spell && (p.type & T.EQUIP) !== 0),
         field: on(spell && (p.type & T.FIELD) !== 0), ritualSpell: on(spell && (p.type & T.RITUAL) !== 0),
@@ -66,6 +67,7 @@ export function traitsOf(p: Profile, now?: number): Record<(typeof TRAITS)[numbe
         // A Spell or Trap that does nothing the builder can name: filler, unless duels say otherwise.
         blank: on(!monster && !p.links.some((l) => isParticular(l)) && !Object.entries(d).some(([k, x]) => x && k !== 'handCost' && k !== 'discards' && k !== 'heal')),
         played: playedOf(p.canon, now),
+        drawback: p.drawback,
         // A Spell or Trap no one ever placed with: most are there to fill a pack.
         unplayed: on(!monster && !playedOf(p.canon)),
     };
@@ -86,7 +88,7 @@ const MAIN = 40;
 const buckets = (name: string, tops: number[]) => [...tops.map((t) => `${name}<=${t}`), `${name}>${tops.at(-1)}`];
 const MONSTERS = [11, 14, 16, 18, 20, 22, 25], TRIBUTE1 = [0, 1, 2, 3, 4], TRIBUTE2 = [0, 1, 2, 3], TRAPS = [2, 5, 8, 11], STUCK = [0, 1, 2, 4];
 export const FEATURES = [
-    'dead', 'search', 'summon', 'mill', 'cost', 'use', 'boost', 'equip', 'material', 'ritual', 'bestFusion', 'bestSynchro', 'bestXyz', 'extraDepth', 'sameType', 'copies2', 'copies3', 'tributeOver', 'monstersOver', 'trapsOver', 'specialOver', 'ownStall', 'plan',
+    'dead', 'search', 'summon', 'mill', 'cost', 'use', 'boost', 'equip', 'material', 'ritual', 'bestFusion', 'bestSynchro', 'bestXyz', 'extraDepth', 'sameType', 'copies2', 'copies3', 'tributeOver', 'monstersOver', 'trapsOver', 'specialOver', 'ownStall', 'plan', 'lonersOver',
     ...buckets('monsters', MONSTERS), ...buckets('tribute1', TRIBUTE1), ...buckets('tribute2', TRIBUTE2), ...buckets('traps', TRAPS), ...buckets('special', STUCK),
 ] as const;
 const AT = Object.fromEntries(FEATURES.map((f, i) => [f, i])) as Record<string, number>;
@@ -119,6 +121,8 @@ export interface Pool {
     /** How many of each the deck may run (owned, at most 3). */
     max: number[];
     wired: Wired[][];
+    /** For each monster: the cards it has any business with, worked out when first asked. */
+    friends: (Uint8Array | undefined)[];
     /** For each card that only comes out by another: the cards that bring it out. */
     bringers: (Uint8Array | null)[];
     extras: { p: Profile; way: Way | null }[];
@@ -170,7 +174,7 @@ function wire(engine: Engine, mains: { p: Profile; n: number }[], extras: Profil
         return by;
     });
     return {
-        engine, cards, max: mains.map((x) => Math.min(3, x.n)), wired, bringers, fusers: Uint8Array.from(cards, (p) => (p.does.fuses ? 1 : 0)),
+        engine, cards, max: mains.map((x) => Math.min(3, x.n)), wired, bringers, friends: [], fusers: Uint8Array.from(cards, (p) => (p.does.fuses ? 1 : 0)),
         extras: extras.map((p) => ({ p, way: wayTo(engine, p, cards, fit) })),
         plans: plansFor(cards, mains.map((x) => Math.min(3, x.n)), now),
         now,
@@ -239,6 +243,42 @@ function reach(pool: Pool, way: Way, deck: readonly number[], n: ArrayLike<numbe
     return drawn(tuners) * best;
 }
 
+/** The cards `i` has business with, one looking for the other: by name or kind (4), or by no more than its Attribute (1). */
+function friendsOf(pool: Pool, i: number): Uint8Array {
+    let f = pool.friends[i];
+    if (f) return f;
+    f = new Uint8Array(pool.cards.length);
+    const close = (w: Wired) => (w.link.any.every((c) => c.codes || c.sets || c.race) ? 4 : 1);
+    for (let j = 0; j < f.length; j++) if (j !== i) for (const w of pool.wired[j]!) if (w.particular && w.fit[i]) f[j] = Math.max(f[j]!, close(w));
+    for (const w of pool.wired[i]!) if (w.particular) for (let j = 0; j < f.length; j++) if (j !== i && w.fit[j]) f[j] = Math.max(f[j]!, close(w));
+    return (pool.friends[i] = f);
+}
+
+/** So many cards that work with a monster make it part of the deck; one that happens to fit it doesn't. */
+const SUPPORT = 6;
+
+/**
+ * How many of a deck's monsters only stand there: nothing they do helps, little in the deck works with them, and its plan
+ * doesn't ask for them. One that does something, but that nobody had a use for that year, counts half.
+ */
+export function lonersIn(pool: Pool, deck: readonly number[], n: ArrayLike<number>, plan?: Plan): number {
+    let k = 0;
+    for (const i of deck) {
+        const p = pool.cards[i]!;
+        if (!(p.type & T.MONSTER) || plan?.cards.some((c) => c.i === i)) continue;
+        const idle = !helps(p) ? 1 : pool.now && playedOf(p.canon, pool.now) < 0.03 ? 0.5 : 0;
+        if (!idle) continue;
+        const f = friendsOf(pool, i);
+        let by = 0;
+        for (const j of deck) by += (f[j]! / 4) * n[j]!;
+        k += idle * n[i]! * (1 - Math.min(1, by / SUPPORT));
+    }
+    return k;
+}
+
+/** How many such monsters people got away with in a year. */
+const usualLoners = (now: number): number => (now ? LONERS[Math.max(0, Math.min(LONERS.length - 1, Math.floor(now) - 2002))]! : LONERS[0]!);
+
 /** Measures a deck (`n`: copies of each card of the pool): what fills `out` is FEATURES, and the result says how live each card is. `only`: the one plan it's held to. */
 export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number>, out: Float64Array, live: Float64Array, only?: Plan): void {
     out.fill(0);
@@ -266,6 +306,8 @@ export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number
             // Having the fusion Spell in hand is given here: what matters is the parts.
             l *= Math.min(1, best / Math.max(0.05, drawn(total(pool.fusers, deck, n))));
         }
+        // Some destroy themselves next to any other kind of monster.
+        if (p.only) { let others = 0; for (const j of deck) if (pool.cards[j]!.type & T.MONSTER && !fitsAny(p.only, pool.cards[j]!)) others += n[j]!; l *= Math.max(0, 1 - (1.5 * others) / Math.max(1, bodies)); }
         const by = pool.bringers[i];
         if (by) l *= drawn(total(by, deck, n));
         // A field Spell is for a deck of the monsters it suits, and one at a time.
@@ -297,6 +339,9 @@ export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number
     out[AT.trapsOver!] = Math.max(0, traps - 9);
     if (plan && monsters <= plan.plan.monsters + 1) out[AT.monstersOver!]! *= 1 - like;
     if (plan && traps <= plan.plan.traps + 1) out[AT.trapsOver!]! *= 1 - like;
+    // (Against what was usual: one too many was nothing in 2002, and a hole in the deck in 2012.)
+    const usual = usualLoners(pool.now);
+    out[AT.lonersOver!] = Math.max(0, lonersIn(pool, deck, n, plan && plan.has >= 0.35 ? plan.plan : undefined) - usual) / (usual + 1);
     out[AT.specialOver!] = Math.max(0, stuck - 3);
     // Gravity Bind over one's own attackers.
     for (const i of deck) {

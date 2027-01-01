@@ -71,6 +71,8 @@ export interface Profile {
     /** It can Special Summon itself (from the hand, or back from the Graveyard). */
     selfSummon: boolean;
     links: Link[];
+    /** It destroys itself next to any monster but these (the Burning Abyss). */
+    only: Clause[] | null;
     recipe: Recipe | null;
     /** What it does, as far as its script shows. */
     does: {
@@ -105,6 +107,8 @@ export interface Profile {
         banishes: boolean;
         usesBanished: boolean;
     };
+    /** What it costs its own side to have it fight, in the script's own terms: 1 is every other attack (it turns to Defense), or half its player's life on a coin. */
+    drawback: number;
 }
 
 // --- The scripts' constants ------------------------------------------------------------------------
@@ -471,7 +475,7 @@ function read(engine: Engine, code: number): Profile {
     }
 
     const fuses = /Fusion\.(CreateSummonEff|RegisterSummonEff)/.test(text);
-    const special = !extra && isMonster && /EnableReviveLimit|EFFECT_CANNOT_SUMMON\b|EFFECT_SPSUMMON_CONDITION/.test(text) && !/EFFECT_LIMIT_SUMMON_PROC/.test(text);
+    const special = !extra && isMonster && /EnableReviveLimit|EnableUnsummonable|EFFECT_CANNOT_SUMMON\b|EFFECT_SPSUMMON_CONDITION/.test(text) && !/EFFECT_LIMIT_SUMMON_PROC/.test(text);
     const selfSummon = /EFFECT_SPSUMMON_PROC\b/.test(text) || /SpecialSummon\((c|e:GetHandler\(\))\s*,/.test(text);
 
     const harms = (c: string) => text.includes(`CATEGORY_${c}`);
@@ -481,13 +485,15 @@ function read(engine: Engine, code: number): Profile {
     const onlyBackrow = spellTraps && !/LOCATION_MZONE|IsMonster|TYPE_MONSTER|EVENT_ATTACK_ANNOUNCE|EVENT_BE_BATTLE_TARGET/.test(text);
     const groups = /GetMatchingGroup\([^)]*(?:0|LOCATION_MZONE|LOCATION_ONFIELD),\s*(?:LOCATION_MZONE|LOCATION_ONFIELD)/.test(text) || /GetFieldGroup\(tp,\s*(?:0|LOCATION_\w+),\s*LOCATION_(?:MZONE|ONFIELD)/.test(text);
     const draws = [...text.matchAll(/CATEGORY_DRAW,\s*nil,\s*0,\s*(tp|PLAYER_ALL),\s*(\d+)/g)].map((m) => (m[1] === 'tp' ? Number(m[2]) : 0));
+    // (A card for the rival is no card drawn.)
+    const theirs = /CATEGORY_DRAW,\s*nil,\s*0,\s*1-tp/.test(text);
 
     const does: Profile['does'] = {
         // (Not what only ever takes the smallest monsters, or one kind of card.)
         removal: (removes && !onlyBackrow) && narrow !== true && !/Is(Attack|Defense)Below\(500\)|Get(Attack|Defense)\(\)\s*<=\s*500\b/.test(text),
         wipe: (removes && groups && !onlyBackrow && !/Select(MatchingCard|Target)\(/.test(text)) && narrow !== true,
         backrow: removes && /LOCATION_(ONFIELD|SZONE)/.test(text) && (spellTraps || /LOCATION_ONFIELD/.test(text)) || (/TYPE_TRAP/.test(text) && /EFFECT_(DISABLE|CANNOT_TRIGGER|CANNOT_ACTIVATE)\b/.test(text) && !/CATEGORY_/.test(text)),
-        draw: draws.length ? Math.max(...draws) : harms('DRAW') ? 1 : 0,
+        draw: draws.length ? Math.max(...draws) : harms('DRAW') && !theirs ? 1 : 0,
         search: links.some((l) => l.zones & ZONE.DECK && l.role !== 'mill'),
         revive: links.some((l) => l.zones & ZONE.GRAVE && l.role === 'summon'),
         negate: /CATEGORY_(NEGATE|DISABLE_SUMMON)|Duel\.NegateAttack/.test(text),
@@ -495,7 +501,7 @@ function read(engine: Engine, code: number): Profile {
         discards: /CATEGORY_HANDES/.test(text) && /1-tp/.test(text),
         burn: harms('DAMAGE') || /Duel\.Damage\(1-tp/.test(text),
         heal: harms('RECOVER'),
-        boost: links.some((l) => l.role === 'boost' || l.role === 'equip') || /CATEGORY_ATKCHANGE|EFFECT_UPDATE_ATTACK/.test(text),
+        boost: links.some((l) => l.role === 'boost' || l.role === 'equip') || /CATEGORY_ATKCHANGE|EFFECT_UPDATE_ATTACK/.test(text) && !losesAttack(text),
         protects: /EFFECT_INDESTRUCTABLE|EFFECT_CANNOT_BE_EFFECT_TARGET|EFFECT_IMMUNE_EFFECT|EFFECT_DESTROY_REPLACE/.test(text),
         stopsAll: !isMonster && /EFFECT_CANNOT_ATTACK\)[\s\S]{0,160}SetTargetRange\(LOCATION_MZONE,\s*LOCATION_MZONE\)/.test(text) ? Number(/(?:GetLevel\(\)\s*>=\s*|IsLevelAbove\()(\d+)/.exec(text)?.[1] ?? 1) : 0,
         stall: (/EFFECT_SET_POSITION\)/.test(text) && /SetTargetRange\(LOCATION_MZONE,\s*LOCATION_MZONE\)/.test(text)) || /EFFECT_(CANNOT_ATTACK\w*|AVOID_BATTLE_DAMAGE|CANNOT_SELECT_BATTLE_TARGET)/.test(text) && /SetTargetRange\(\s*(0|LOCATION_MZONE|1)\s*,/.test(text),
@@ -512,8 +518,47 @@ function read(engine: Engine, code: number): Profile {
 
     return {
         code, canon: canonOf(engine, code), type: data.type, level: data.level, atk: Math.max(0, data.attack), def: Math.max(0, data.defense), race: Number(data.race), attribute: data.attribute,
-        sets: data.setcodes, extra, special, selfSummon, links, does, recipe: extra ? recipeOf(s, data.type, data.level) : null,
+        sets: data.setcodes, extra, special, selfSummon, links, only: onlyWith(s), does, drawback: isMonster ? drawbackOf(text) : 0, recipe: extra ? recipeOf(s, data.type, data.level) : null,
     };
+}
+
+/** All its script ever does to an attack is take from its own. */
+const losesAttack = (text: string): boolean => {
+    const values = [...text.matchAll(/EFFECT_UPDATE_ATTACK\)[\s\S]*?SetValue\(([^)]*)\)/g)].map((m) => m[1]!);
+    return values.length > 0 && values.every((v) => /^-\d/.test(v)) && !/1-tp|SetTargetRange/.test(text);
+};
+
+function drawbackOf(text: string): number {
+    // What it's under from the start, on itself alone. (Not attacking in the turn it uses its effect is that effect's price.)
+    const always = /^function s\.initial_effect\(c\)([\s\S]*?)^end/m.exec(text)?.[1] ?? '';
+    const own = (code: string) => new RegExp(`SetType\\(EFFECT_TYPE_SINGLE\\)(?:(?!CreateEffect)[\\s\\S])*?SetCode\\(${code}\\)`).test(always);
+    let d = 0;
+    if (/GetAttackedCount\(\)\s*>\s*0/.test(text) && /ChangePosition\((c|e:GetHandler\(\)),\s*POS_FACEUP_DEFENSE/.test(text)) d += 1;
+    if (/SetLP\(tp,[^\n]*GetLP\(tp\)\s*\/\s*2/.test(text)) d += 1;
+    if (/CATEGORY_DRAW,\s*nil,\s*0,\s*1-tp/.test(text)) d += 1;
+    if (own('EFFECT_ATTACK_COST')) d += 0.5;
+    if (own('EFFECT_CANNOT_DIRECT_ATTACK')) d += 0.5;
+    if (own('EFFECT_CANNOT_ATTACK(_ANNOUNCE)?')) d += 0.5;
+    if (own('EFFECT_MUST_ATTACK')) d += 0.4;
+    if (/EFFECT_SELF_DESTROY\)/.test(text)) d += 0.4;
+    if (/PHASE_(STANDBY|END)\)/.test(text) && /Duel\.PayLPCost\(tp/.test(text)) d += 0.5;
+    if (/Duel\.Damage\(tp,/.test(text)) d += 0.4;
+    if (losesAttack(text)) d += 0.3;
+    return Math.min(1.5, d);
+}
+
+/** Whether a monster gives its player anything but its attack and defense. */
+export const helps = (p: Profile): boolean => {
+    const d = p.does;
+    return p.selfSummon || (p.type & (T.TUNER | T.PENDULUM)) !== 0 || d.removal || d.wipe || d.backrow || d.draw > 0 || d.search || d.revive || d.negate || d.steal || d.discards || d.burn || d.heal || d.boost || d.protects || d.stall || d.fuses || d.answers || d.loads || d.usesBanished;
+};
+
+/** The monsters a self-destroying one bears beside it: its condition looks for any that is "not" of them. */
+function onlyWith(s: Script): Clause[] | null {
+    const when = /EFFECT_SELF_DESTROY\)[\s\S]*?SetCondition\(s\.(\w+)\)/.exec(s.text)?.[1];
+    const looks = when && /IsExistingMatchingCard\(s\.(\w+),[^,]+,LOCATION_MZONE,0,1,nil\)/.exec(s.functions.get(when) ?? '')?.[1];
+    const set = looks && /not c:IsSetCard\((\w+)\)/.exec(s.functions.get(looks) ?? '')?.[1], code = set ? number(set, s.known) : null;
+    return code ? [{ sets: [code] }] : null;
 }
 
 function recipeOf(s: Script, type: number, level: number): Recipe {

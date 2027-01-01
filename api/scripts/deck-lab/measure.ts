@@ -5,7 +5,7 @@ import { FEATURES, measure, poolOf } from '@ygo/duel/deck/builder';
 import { loadEngine } from '../../src/duel/engine';
 import { TIMELINE } from './pool';
 const engine = await loadEngine(), [out, ...files] = process.argv.slice(2), lines: string[] = [];
-const first = FEATURES.indexOf('plan'), last = first + 1;
+const first = FEATURES.indexOf('plan'), last = first + 2;
 const r = (x: number) => Math.round(x * 1000) / 1000;
 for (const file of files) for (const line of readFileSync(file, 'utf-8').split('\n')) {
     if (!line) continue;
@@ -16,7 +16,7 @@ for (const file of files) for (const line of readFileSync(file, 'utf-8').split('
         const pool = poolOf(engine, own, undefined, { year: Number(TIMELINE[g.to]!.tcg_date.slice(0, 4)) }), n = Uint8Array.from(pool.max), f = new Float64Array(FEATURES.length), live = new Float64Array(n.length);
         // (The plan is measured against what the deck itself holds.)
         measure(pool, [...n.keys()], n, f, live);
-        if (d.f.length === FEATURES.length) d.f.splice(first, 1);
+        if (d.f.length > FEATURES.length - 2) d.f.splice(first, d.f.length - (FEATURES.length - 2));
         d.f.splice(first, 0, ...[...f.slice(first, last)].map(r));
     }
     lines.push(JSON.stringify(g));
