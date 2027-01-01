@@ -28,7 +28,8 @@ try {
     const id = series[0].id;
     check(series[0].rival?.duelist === "kaiba", "the run is against Kaiba");
     check(!!series[0].rival?.shadow === shadow, shadow ? "it's a shadow match" : "it's a fair match");
-    const says = () => page.locator(".rival-says q").textContent({ timeout: 8000 }).catch(() => null);
+    // (In person, from the right edge; then a moment for the words to be typed.)
+    const says = () => page.locator(".guide--rival.guide--on [role=note]").textContent({ timeout: 9000 }).catch(() => null);
     const opened = await you.api("POST", `/api/series/${id}/packs/open`, {});
     const session = opened.session ?? opened;
     await you.api("POST", `/api/series/${id}/packs/${session.id}/save`);
@@ -37,9 +38,9 @@ try {
     await you.api("PUT", `/api/series/${id}/decks/main`, { name: "Main", mainDeck: main, extraDeck: [], sideDeck: [] });
     await page.goto(`${BASE}/record-match/`);
     await button(/Duel Seto Kaiba/).waitFor({ timeout: 30000 });
-    await page.waitForTimeout(1500);
-    await shot("play");
     const before = await says();
+    await page.waitForTimeout(2500);
+    await shot("play");
     check(!!before, `Kaiba has a word before the match: ${before}`);
     check((await page.getByText("Played it somewhere else?").count()) === 0, "nothing to record by hand");
     const t = Date.now();

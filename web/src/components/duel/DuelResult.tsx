@@ -3,6 +3,7 @@ import { STARTER_DECKS, borrowedDeck, type DuelState } from "@ygo/shared";
 import { alreadyLent } from "@/lib/guide/arena";
 import CartoucheButton from "@/components/ui/CartoucheButton";
 import { afterGame } from "@/lib/rival-lines";
+import RivalSprite from "@/components/layout/RivalSprite";
 import { faceStyle } from "./duelist-face";
 import { uiMoment } from "@/lib/ui-sound";
 
@@ -73,7 +74,6 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
                     <div className={`df-result__card df-result__card--${result.winner ?? "draw"}`}>
                         <p>{result.reason}</p>
                         {m && <p className="df-result__score" aria-label={`You ${m.score[0]}, ${rival.name} ${m.score[1]}`}><span>You</span><b>{m.score[0]}</b><i>–</i><b>{m.score[1]}</b><span>{rival.name}</span></p>}
-                        {says && <p className="rival-says"><b>{rival.name}</b><q>{says}</q></p>}
                         {booked && <p className="df-result__note">{booked}</p>}
                         {won && (
                             <div className="df-result__prize" role="status">
@@ -89,6 +89,8 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
                     </div>
                 </div>
             </div>
+            {/* (Once the card has unfolded.) */}
+            {says && <RivalSprite duelist={rival.speaks!} says={says} stays after={1900} />}
         </div>
     );
 }

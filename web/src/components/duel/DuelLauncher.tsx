@@ -27,7 +27,7 @@ const ART = Object.fromEntries(
  * match in progress. A bot rival (`duelist`) has nothing to accept: the match starts at once. (Practice against the bots is the
  * Bots Arena's.)
  */
-export default function DuelLauncher({ seriesId, you, rival, rivalFace, duelist, says, decks, setDate, onBack, onOpenChange }: {
+export default function DuelLauncher({ seriesId, you, rival, rivalFace, duelist, decks, setDate, onBack, onOpenChange }: {
     seriesId: string;
     /** The two duelists' names. */
     you: string;
@@ -36,8 +36,6 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, duelist,
     rivalFace?: Member;
     /** A solo run's bot rival. */
     duelist?: Duelist;
-    /** What the bot rival has to say before the match. */
-    says?: string | null;
     decks: SavedDeck[];
     /** The current set's release date: the rules the duel is played under. */
     setDate?: string;
@@ -138,7 +136,6 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, duelist,
                     <div className="vs-deck"><img src={CARD_BACK} alt="" /><span>Face-down</span></div>
                 </div>
             </div>
-            {says && open !== null && !on && <p className="rival-says"><b>{rival}</b><q>{says}</q></p>}
             <p className="dl-said" aria-live="polite">{said}</p>
 
             {on && <button type="button" className="dl-btn dl-btn--main dl-btn--wide" onClick={() => go(challenge)}>Back to your match</button>}

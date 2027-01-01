@@ -14,6 +14,7 @@ import RecordMatch from "@/components/record-match/RecordMatch";
 import WinnersWheel from "@/components/record-match/WinnersWheel";
 import DefeatAct from "@/components/record-match/DefeatAct";
 import GuideSprite from "@/components/layout/GuideSprite";
+import RivalSprite from "@/components/layout/RivalSprite";
 import { resultLine, waitingLine } from "@/lib/guide/lines";
 import { guide } from "@/lib/guide/store";
 import PendingReportPanel from "@/components/record-match/PendingReportPanel";
@@ -176,6 +177,8 @@ export default function RecordMatchPage() {
     const currentSet = (shownName && sets.find((s) => s.set_name === shownName)) || played || sets[currentSetIndex];
     const foe = rivalOf(series, userId);
     const rival = foe?.name ?? "Your rival";
+    /** What a bot rival has to say before the next match. */
+    const before = foe?.duelist && beforeMatch(foe.duelist.id, matchHistory);
 
     // The acts change on one board: the one leaving fades and sinks, the next rises in.
     const enter = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.97 };
@@ -224,7 +227,7 @@ export default function RecordMatchPage() {
                             {/* Playing here comes first; a duel played somewhere else is recorded from the link under it. */}
                             {playing && series && currentSet && (
                                 <motion.div key="duel" className="rm-act rm-act--scroll" {...motionProps}>
-                                    <DuelLauncher seriesId={series.id} you={series.members.find((m) => m.id === userId)?.duelistName ?? "You"} rival={rival} rivalFace={foe?.member} duelist={foe?.duelist} says={foe?.duelist && beforeMatch(foe.duelist.id, matchHistory)} decks={savedDecks} setDate={currentSet.tcg_date} onBack={() => setAct("record")} />
+                                    <DuelLauncher seriesId={series.id} you={series.members.find((m) => m.id === userId)?.duelistName ?? "You"} rival={rival} rivalFace={foe?.member} duelist={foe?.duelist} decks={savedDecks} setDate={currentSet.tcg_date} onBack={() => setAct("record")} />
                                 </motion.div>
                             )}
                             {stage === "board" && !pending && currentSet && !playing && (
@@ -253,6 +256,7 @@ export default function RecordMatchPage() {
                 </div>
             </div>
 
+            {playing && foe?.duelist && before && <RivalSprite duelist={foe.duelist.id} says={before} once={`${series.id}:${matchHistory.length}`} />}
             <GuideSprite />
         </div>
     );

@@ -1366,6 +1366,23 @@ body:has(.closeup) .guide-spot--card { display: none; }
   .guide--bare.guide--on { transform: none; }
   .guide--bare .guide__tablet { margin-left: 0; }
 }
+/* A run's bot rival (RivalSprite): the same make as Yugi, from the other side, his tablet trimmed in red. */
+.guide--rival { left: auto; right: 0; flex-direction: row-reverse; transform: translateX(calc(100% + 40px)); }
+.guide--rival.guide--on { transform: none; }
+.guide--rival:not(.guide--on) { visibility: hidden; transition: transform 0.5s cubic-bezier(0.5, 0, 0.8, 0.4), visibility 0s 0.5s; }
+.guide--rival .guide__yugi { margin: 0 26px 14px -6px; }
+.guide--rival .guide__tablet { width: 380px; margin-bottom: 30px; box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.2), inset 0 0 0 2px rgba(0, 0, 0, 0.5), inset 0 0 0 4px rgba(205, 84, 58, 0.6), 0 16px 30px rgba(0, 0, 0, 0.6); }
+.guide--rival .guide__plate { left: auto; right: 22px; color: #ffb39c; background: #2c120c; box-shadow: inset 0 0 0 1px rgba(226, 104, 74, 0.7); }
+.guide--low { bottom: 0; }
+@media (max-width: 767px) {
+  .guide--rival { left: 0; }
+  .guide--rival .guide__yugi { margin: 0 6px 0 -4px; }
+  .guide--rival .guide__tablet { width: auto; margin: 0 0 8px 8px; }
+  .guide--rival .guide__plate { right: 12px; }
+  /* (Before a match he comes at the top, over the pack: the button to duel is at the bottom.) */
+  .guide--rival:not(.guide--low) { top: calc(128px + env(safe-area-inset-top)); bottom: auto; }
+  .guide--low { bottom: env(safe-area-inset-bottom); }
+}
 
 /* A page that needs a run, with none picked (SeriesGate). */
 .gate__title { margin: 0; font: 800 clamp(22px, 3vw, 30px)/1.1 var(--font-display); letter-spacing: 0.08em; color: #ffe08a; text-shadow: 0 2px 8px #000; }
@@ -1388,11 +1405,6 @@ body:has(.closeup) .guide-spot--card { display: none; }
 .setup__choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .setup__choices--3 { grid-template-columns: repeat(3, 1fr); }
 .cartouche-btn:disabled { cursor: default; filter: grayscale(0.7) brightness(0.8); }
-/* A bot rival's words: their name over what they say, in their red, on the duel's plate and its result. */
-.rival-says { position: relative; margin: 0 auto !important; max-width: min(52ch, calc(100% - 16px)); padding: 8px 14px 9px; border-radius: 6px; text-align: center; text-wrap: balance; background: linear-gradient(rgba(48, 14, 10, 0.88), rgba(24, 8, 6, 0.9)); box-shadow: inset 0 0 0 1px rgba(226, 104, 74, 0.55), 0 2px 5px rgba(0, 0, 0, 0.5); }
-.rival-says b { display: block; margin-bottom: 3px; font: 800 10.5px/1.2 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; color: #ff9c7e; }
-.rival-says q { font-family: inherit; font-weight: 600; font-size: 14.5px; line-height: 1.4; color: #f6e9d2; quotes: "\201C" "\201D"; }
-.df-result__card .rival-says { margin-bottom: 14px !important; }
 .setup__choice {
   display: flex; flex-direction: column; gap: 5px; padding: 11px 12px; border: 0; border-radius: 6px; cursor: pointer; text-align: left;
   background: #120d18; box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.3), inset 0 2px 4px rgba(0, 0, 0, 0.6); transition: box-shadow 0.15s, background 0.15s;

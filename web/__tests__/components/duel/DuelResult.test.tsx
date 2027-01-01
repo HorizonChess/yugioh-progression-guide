@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import DuelResult from "@/components/duel/DuelResult";
 
 const tea = { name: "Téa Gardner", bot: true };
@@ -41,7 +41,8 @@ describe("DuelResult", () => {
     });
 
     it("a run's bot rival has a word to say about each game, and the match; a practice bot doesn't", () => {
-        const kaiba = { name: "Seto Kaiba", bot: false, speaks: "kaiba" }, words = () => document.querySelector(".rival-says q")?.textContent;
+        const kaiba = { name: "Seto Kaiba", bot: false, speaks: "kaiba" }, words = () => { act(() => void jest.advanceTimersByTime(2500)); return screen.queryByRole("note")?.textContent; };
+        jest.useFakeTimers();
         const { rerender } = render(<DuelResult result={won} match={match(false, null, [1, 0])} rival={kaiba} onLeave={() => {}} />);
         const game = words();
         expect(game).toBeTruthy();
@@ -52,6 +53,7 @@ describe("DuelResult", () => {
         expect(words()).toBeUndefined();
         rerender(<DuelResult result={won} match={match(true, "me", [2, 0])} rival={tea} onLeave={() => {}} />);
         expect(words()).toBeUndefined();
+        jest.useRealTimers();
     });
 
     it("doesn't call the match won before the server has booked the game", () => {
