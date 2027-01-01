@@ -1,5 +1,5 @@
 import type { Engine } from '../engine';
-import { bestAdditions, buildMany, poolOf, shared, traitsOf, TRAITS, type BuiltDeck, type DeckWeights } from './builder';
+import { bestAdditions, buildMany, poolOf, shared, traitsOf, TRAITS, varied, type BuiltDeck, type DeckWeights } from './builder';
 import { EXTRA_TYPES, T, profileOf } from './profile';
 
 /*
@@ -98,7 +98,7 @@ export function chooseDeck(mind: Mind): MindDeck | null {
 export async function rethink(engine: Engine, mind: Mind, owned: ReadonlyMap<number, number>, banned: ReadonlySet<number>, { weights, rng, breathe }: Thinking): Promise<Mind> {
     await prepare(engine, owned.keys(), breathe);
     const pool = poolOf(engine, owned, banned);
-    const built = await buildMany(pool, { weights: against(engine, mind, weights), rng, decks: mind.decks.map((d) => d.main), starts: 7, keep: 8 }, breathe);
+    const built = await buildMany(pool, { weights: against(engine, mind, weights), rng, decks: mind.decks.map((d) => d.main), starts: 10, keep: 8 }, breathe);
     if (!built.length) return { ...mind, decks: [], playing: null };
     const decks = built.map(({ was, ...deck }): MindDeck => {
         const old = was === undefined ? undefined : mind.decks[was];
@@ -107,7 +107,7 @@ export async function rethink(engine: Engine, mind: Mind, owned: ReadonlyMap<num
         const same = shared(old.main, deck.main) / Math.max(1, deck.main.length);
         return { ...deck, id: old.id, won: old.won, lost: old.lost, trust: old.trust * same, losing: same < 0.8 ? 0 : old.losing };
     });
-    const next: Mind = { ...mind, decks: decks.sort((a, b) => hopes(b, mind.playing) - hopes(a, mind.playing)).slice(0, DECKS_KEPT) };
+    const next: Mind = { ...mind, decks: varied(decks.sort((a, b) => hopes(b, mind.playing) - hopes(a, mind.playing)), DECKS_KEPT) };
     return { ...next, playing: chooseDeck(next)?.id ?? null };
 }
 

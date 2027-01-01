@@ -3,6 +3,7 @@
 //   npx tsx scripts/deck-lab/learn.ts <games.jsonl>...   (options: --dry, --cards=<prior spread of a card's own worth, 0.08>)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { FEATURES, TRAITS, traitsOf, type DeckWeights } from '@ygo/duel/deck/builder';
+import { playedOf } from '@ygo/duel/deck/plans';
 import { profileOf } from '@ygo/duel/deck/profile';
 import { HAND_WEIGHTS, SENSE } from '@ygo/duel/deck/weights';
 import { loadEngine } from '../../src/duel/engine';
@@ -113,7 +114,8 @@ const learned: DeckWeights = {
     traits: Object.fromEntries(TRAITS.map((f, i) => [f, r(w[F + i]! + (SENSE.traits[f] ?? 0))])),
     cards: { ...SENSE.cards },
 };
-codes.forEach((c, i) => { const x = r(w[F + N + i]! + (SENSE.cards[c] ?? 0)); if (Math.abs(x) >= 0.01) learned.cards[c] = x; });
+// (What the lab's pilot loves and no one ever placed with is more likely its own blind spot than a secret: half.)
+codes.forEach((c, i) => { const own = w[F + N + i]!, x = r((own > 0 && !playedOf(c) ? own / 2 : own) + (SENSE.cards[c] ?? 0)); if (Math.abs(x) >= 0.01) learned.cards[c] = x; });
 console.log(JSON.stringify(learned.deck), '\n', JSON.stringify(learned.traits));
 const worth = codes.map((c, i) => ({ c, n: appear[i]!, x: w[F + N + i]! + TRAITS.reduce((s, _t, k) => s + traits.get(c)![k]! * w[F + k]!, 0) })).filter((x) => x.n > option('seen', 200)).sort((a, b) => b.x - a.x);
 const show = (l: typeof worth) => l.map((x) => `${engine.name(x.c)} ${x.x.toFixed(2)}`).join(', ');

@@ -99,6 +99,11 @@ export interface Profile {
         answers: boolean;
         /** Costs cards from the hand. */
         handCost: boolean;
+        /** Puts its owner's cards in the Graveyard: from the hand or the Deck. */
+        loads: boolean;
+        /** Banishes its owner's Graveyard, or everything on its way there. */
+        banishes: boolean;
+        usesBanished: boolean;
     };
 }
 
@@ -327,7 +332,7 @@ function roleOf(zones: number, near: string): Link['role'] {
 /** The head, both arms and both legs. */
 const EXODIA = [33396948, 7902349, 70903634, 44519536, 8124921];
 
-const canonOf = (engine: Engine, code: number) => engine.codeByName(engine.name(code)) ?? code;
+export const canonOf = (engine: Engine, code: number) => engine.codeByName(engine.name(code)) ?? code;
 const profiles = new WeakMap<Engine, Map<number, Profile>>();
 
 /** What a card is for and what it works with, or null for one the engine doesn't know. */
@@ -397,6 +402,13 @@ function read(engine: Engine, code: number): Profile {
                 if (at >= 0) add({ role: 'cost', zones: ZONE.MZONE, any: filterClauses(args[at]!, s), count: Number(args[at + 1]) || 1, need: true });
             }
         }
+    }
+
+    // What a monster that only comes out by its own way asks of the Graveyard: a LIGHT and a DARK (the Chaos monsters), or so many of a kind.
+    if (isMonster && /EFFECT_SPSUMMON_PROC\b/.test(text) && /IsAbleToRemoveAsCost/.test(text) && /LOCATION_GRAVE/.test(text)) {
+        const both = /ATTRIBUTE_LIGHT/.test(text) && /ATTRIBUTE_DARK/.test(text);
+        if (both) for (const attribute of [16, 32]) add({ role: 'cost', zones: ZONE.GRAVE, any: [{ attribute, types: [T.MONSTER] }], count: 1, need: true });
+        else for (const l of links) if (l.role === 'cost' && l.zones & ZONE.GRAVE && isParticular(l)) l.need = true;
     }
 
     // One piece of Exodia is worth nothing without the other four.
@@ -486,10 +498,13 @@ function read(engine: Engine, code: number): Profile {
         boost: links.some((l) => l.role === 'boost' || l.role === 'equip') || /CATEGORY_ATKCHANGE|EFFECT_UPDATE_ATTACK/.test(text),
         protects: /EFFECT_INDESTRUCTABLE|EFFECT_CANNOT_BE_EFFECT_TARGET|EFFECT_IMMUNE_EFFECT|EFFECT_DESTROY_REPLACE/.test(text),
         stopsAll: !isMonster && /EFFECT_CANNOT_ATTACK\)[\s\S]{0,160}SetTargetRange\(LOCATION_MZONE,\s*LOCATION_MZONE\)/.test(text) ? Number(/(?:GetLevel\(\)\s*>=\s*|IsLevelAbove\()(\d+)/.exec(text)?.[1] ?? 1) : 0,
-        stall: /EFFECT_(CANNOT_ATTACK\w*|AVOID_BATTLE_DAMAGE|CANNOT_SELECT_BATTLE_TARGET)/.test(text) && /SetTargetRange\(\s*(0|LOCATION_MZONE|1)\s*,/.test(text),
+        stall: (/EFFECT_SET_POSITION\)/.test(text) && /SetTargetRange\(LOCATION_MZONE,\s*LOCATION_MZONE\)/.test(text)) || /EFFECT_(CANNOT_ATTACK\w*|AVOID_BATTLE_DAMAGE|CANNOT_SELECT_BATTLE_TARGET)/.test(text) && /SetTargetRange\(\s*(0|LOCATION_MZONE|1)\s*,/.test(text),
         fuses,
         answers: !isMonster ? (data.type & T.TRAP) !== 0 || (data.type & T.QUICKPLAY) !== 0 : /EFFECT_TYPE_QUICK_O/.test(text),
         handCost: /DiscardHand|IsDiscardable|Cost\.Discard/.test(text),
+        loads: links.some((l) => l.role === 'mill') || /DiscardHand\(tp|IsDiscardable|Cost\.Discard|DiscardDeck(AsCost)?\(tp/.test(text),
+        banishes: /IsAbleToRemoveAsCost/.test(text) && /LOCATION_GRAVE/.test(text) || (/EFFECT_TO_GRAVE_REDIRECT/.test(text) && /SetTargetRange\(/.test(text) && /LOCATION_REMOVED/.test(text)),
+        usesBanished: /(tp|\b0),\s*LOCATION_REMOVED|LOCATION_REMOVED\s*,\s*(0|LOCATION_REMOVED)|EVENT_REMOVE\b/.test(text),
     };
 
     // A Spell or Trap with several effects isn't dead without what one of them looks for.

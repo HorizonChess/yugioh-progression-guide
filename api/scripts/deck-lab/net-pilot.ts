@@ -50,7 +50,8 @@ class Together implements Policy {
 
 export type Play = (decks: [{ main: number[]; extra: number[] }, { main: number[]; extra: number[] }], mode: DuelModeId, seed: [string, string, string, string]) => Promise<Team | null>;
 
-export async function netPilot(engine: Engine): Promise<Play> {
+/** `watch` sees every answer before it's given. */
+export async function netPilot(engine: Engine, watch?: (m: OcgMessage, duel: DuelSession, team: Team, answer: OcgResponse) => void): Promise<Play> {
     const ort = createRequire(path.join(selfplay, 'package.json'))('onnxruntime-node') as OrtLike & { InferenceSession: { create(file: string, o: object): Promise<never> } };
     const bin = readFileSync(path.join(bot, `${NET}.bin`)), data = loadNetData(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
     setNetCardRows(JSON.parse(readFileSync(path.join(findDataDir(), 'cards.json'), 'utf-8')) as Parameters<typeof setNetCardRows>[0]);
@@ -67,6 +68,7 @@ export async function netPilot(engine: Engine): Promise<Play> {
             for (let n = 0; n < 4000 && duel.botToThink; n++) {
                 const q = duel.botQuestion!;
                 next = await net.answer(q.m, duel, q.team);
+                watch?.(q.m, duel, q.team, next);
                 duel.botThink();
             }
             return duel.result?.winner ?? null;

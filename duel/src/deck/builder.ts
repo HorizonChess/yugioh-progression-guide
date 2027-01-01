@@ -1,4 +1,5 @@
 import type { Engine } from '../engine';
+import { follows, plansFor, playedOf, type Plan } from './plans';
 import { EXTRA_TYPES, T, ZONE, fitsAny, isParticular, profileOf, type Clause, type Link, type Profile } from './profile';
 
 /*
@@ -32,7 +33,7 @@ export interface DeckWeights {
     cards: Record<string, number>;
 }
 
-export interface BuiltDeck { main: number[]; extra: number[]; side: number[] }
+export interface BuiltDeck { main: number[]; extra: number[]; side: number[]; /** The kind of deck it is (plans.ts), if people play one like it. */ plan?: string }
 
 // --- One card -----------------------------------------------------------------------------------------
 
@@ -41,7 +42,7 @@ export const TRAITS = [
     'low', 'lowAtk', 'lowAtk2', 'lowDef', 'mid', 'midAtk', 'high', 'highAtk', 'special', 'selfSummon',
     'effect', 'flip', 'tuner', 'spirit', 'gemini', 'union', 'pendulum',
     'quick', 'continuous', 'equip', 'field', 'ritualSpell',
-    'removalMonster', 'removalSpell', 'removalTrap', 'wipe', 'backrow', 'draw', 'search', 'revive', 'negate', 'steal', 'discards', 'burn', 'heal', 'boost', 'protects', 'stall', 'fuses', 'answers', 'handCost', 'blank',
+    'removalMonster', 'removalSpell', 'removalTrap', 'wipe', 'backrow', 'draw', 'search', 'revive', 'negate', 'steal', 'discards', 'burn', 'heal', 'boost', 'protects', 'stall', 'fuses', 'answers', 'handCost', 'blank', 'played',
 ] as const;
 
 export function traitsOf(p: Profile): Record<(typeof TRAITS)[number], number> {
@@ -62,6 +63,7 @@ export function traitsOf(p: Profile): Record<(typeof TRAITS)[number], number> {
         boost: on(d.boost), protects: on(d.protects), stall: on(d.stall), fuses: on(d.fuses), answers: on(monster && d.answers), handCost: on(d.handCost),
         // A Spell or Trap that does nothing the builder can name: filler, unless duels say otherwise.
         blank: on(!monster && !p.links.some((l) => isParticular(l)) && !Object.entries(d).some(([k, x]) => x && k !== 'handCost' && k !== 'discards' && k !== 'heal')),
+        played: playedOf(p.canon),
     };
 }
 
@@ -80,7 +82,7 @@ const MAIN = 40;
 const buckets = (name: string, tops: number[]) => [...tops.map((t) => `${name}<=${t}`), `${name}>${tops.at(-1)}`];
 const MONSTERS = [11, 14, 16, 18, 20, 22, 25], TRIBUTE1 = [0, 1, 2, 3, 4], TRIBUTE2 = [0, 1, 2, 3], TRAPS = [2, 5, 8, 11], STUCK = [0, 1, 2, 4];
 export const FEATURES = [
-    'dead', 'search', 'summon', 'mill', 'cost', 'use', 'boost', 'equip', 'material', 'ritual', 'bestFusion', 'bestSynchro', 'bestXyz', 'extraDepth', 'sameType', 'copies2', 'copies3', 'tributeOver', 'monstersOver', 'trapsOver', 'specialOver', 'ownStall',
+    'dead', 'search', 'summon', 'mill', 'cost', 'use', 'boost', 'equip', 'material', 'ritual', 'bestFusion', 'bestSynchro', 'bestXyz', 'extraDepth', 'sameType', 'copies2', 'copies3', 'tributeOver', 'monstersOver', 'trapsOver', 'specialOver', 'ownStall', 'plan',
     ...buckets('monsters', MONSTERS), ...buckets('tribute1', TRIBUTE1), ...buckets('tribute2', TRIBUTE2), ...buckets('traps', TRAPS), ...buckets('special', STUCK),
 ] as const;
 const AT = Object.fromEntries(FEATURES.map((f, i) => [f, i])) as Record<string, number>;
@@ -117,6 +119,8 @@ export interface Pool {
     bringers: (Uint8Array | null)[];
     extras: { p: Profile; way: Way | null }[];
     fusers: Uint8Array;
+    /** The kinds of decks people play that this collection comes closest to (plans.ts). */
+    plans: Plan[];
 }
 
 /** Prepares `owned` (passcode → copies) for building, without the cards in `banned`. */
@@ -156,6 +160,7 @@ function wire(engine: Engine, mains: { p: Profile; n: number }[], extras: Profil
     return {
         engine, cards, max: mains.map((x) => Math.min(3, x.n)), wired, bringers, fusers: Uint8Array.from(cards, (p) => (p.does.fuses ? 1 : 0)),
         extras: extras.map((p) => ({ p, way: wayTo(engine, p, cards, fit) })),
+        plans: plansFor(cards, mains.map((x) => Math.min(3, x.n))),
     };
 }
 
@@ -221,8 +226,8 @@ function reach(pool: Pool, way: Way, deck: readonly number[], n: ArrayLike<numbe
     return drawn(tuners) * best;
 }
 
-/** Measures a deck (`n`: copies of each card of the pool): what fills `out` is FEATURES, and the result says how live each card is. */
-export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number>, out: Float64Array, live: Float64Array): void {
+/** Measures a deck (`n`: copies of each card of the pool): what fills `out` is FEATURES, and the result says how live each card is. `only`: the one plan it's held to. */
+export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number>, out: Float64Array, live: Float64Array, only?: Plan): void {
     out.fill(0);
     let monsters = 0, tribute1 = 0, tribute2 = 0, traps = 0, stuck = 0;
     const types = new Map<number, number>();
@@ -262,11 +267,17 @@ export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number
             else if (p.level >= 5) tribute1 += copies;
         } else if (p.type & T.TRAP) traps += copies;
     }
+    const plan = planIn(pool, n, only), like = plan ? Math.min(1, plan.has / 0.6) : 0;
+    if (plan) out[AT.plan!] = plan.has * plan.has * plan.plan.good;
     for (const [name, tops, count] of [['monsters', MONSTERS, monsters], ['tribute1', TRIBUTE1, tribute1], ['tribute2', TRIBUTE2, tribute2], ['traps', TRAPS, traps], ['special', STUCK, stuck]] as const) out[bucketAt(name, tops as number[], count)] = 1;
+    // A deck that's meant to have few monsters, or many, is none the worse for it.
+    if (plan && plan.plan.monsters < 17) for (const top of MONSTERS.slice(0, 3)) if (top >= plan.plan.monsters - 2) out[AT[`monsters<=${top}`]!]! *= 1 - like;
     // Past a healthy number, each one more is worse: the buckets above stop counting.
     out[AT.tributeOver!] = Math.max(0, tribute1 + 2 * tribute2 - 3);
     out[AT.monstersOver!] = monsters <= 22 ? 0 : monsters <= 29 ? (monsters - 22) ** 2 / 12 : 4.1 + 1.8 * (monsters - 29);
     out[AT.trapsOver!] = Math.max(0, traps - 9);
+    if (plan && monsters <= plan.plan.monsters + 1) out[AT.monstersOver!]! *= 1 - like;
+    if (plan && traps <= plan.plan.traps + 1) out[AT.trapsOver!]! *= 1 - like;
     out[AT.specialOver!] = Math.max(0, stuck - 3);
     // Gravity Bind over one's own attackers.
     for (const i of deck) {
@@ -321,9 +332,12 @@ export function buildFrom(whole: Pool, options: BuildOptions): (BuiltDeck & { sc
     return best && search.deck(best);
 }
 
+/** How far a deck held to one plan goes for it, beyond what that's worth in duels. */
+const PLAN_PULL = 1.8;
+
 interface Found { n: Uint8Array; score: number; start: Start }
 /** What a search sets out from: cards to build around, or a deck to improve. */
-interface Start { idea: number[]; deck?: number }
+interface Start { idea: number[]; deck?: number; /** Cards to start the deck from, a copy each time they're named. */ cards?: number[]; /** The one plan it's built for: otherwise every start drifts to the same deck. */ plan?: Plan }
 
 /** A collection cut down and weighed, ready to search from any start. */
 function searchIn(whole: Pool, options: BuildOptions) {
@@ -337,23 +351,27 @@ function searchIn(whole: Pool, options: BuildOptions) {
     const worth = pool.cards.map((p) => cardWorth(p, weights) + jitter[at.get(p)!]!);
     const w = Float64Array.from(FEATURES, (f) => (weights.deck[f] ?? 0) + (options.shapeNoise ? gauss() * options.shapeNoise : 0));
     const out = new Float64Array(FEATURES.length), live = new Float64Array(pool.cards.length);
-    const scoreOf = (n: Uint8Array) => {
+    const scoreFor = (only?: Plan) => (n: Uint8Array) => {
         const deck: number[] = [];
         for (let i = 0; i < n.length; i++) if (n[i]) deck.push(i);
-        measure(pool, deck, n, out, live);
+        measure(pool, deck, n, out, live, only);
         let s = 0;
         for (let f = 0; f < w.length; f++) s += out[f]! * w[f]!;
+        // (Held to one plan, it goes further for it: or every deck ends up the same pile of staples.)
+        if (only) s += out[AT.plan!]! * PLAN_PULL;
         for (const i of deck) s += live[i]! * n[i]! * worth[i]!;
         return s;
     };
+    const scoreOf = scoreFor();
     const byCode = new Map(pool.cards.map((p, i) => [p.code, i]));
-    const starts: Start[] = [...(options.decks ?? []).map((_, deck) => ({ idea: [], deck })), ...ideas(pool, worth).map((idea) => ({ idea }))];
+    const starts: Start[] = [...(options.decks ?? []).map((_, deck) => ({ idea: [], deck })), { idea: [] }, ...planned(pool).slice(0, 7), ...ideas(pool, worth).slice(1).map((idea) => ({ idea }))];
     return {
         pool, worth, scoreOf, starts,
         from(start: Start): Found {
             const given = start.deck === undefined ? null : options.decks![start.deck]!;
-            const n = fill(pool, worth, start.idea, given?.map((c) => byCode.get(c)).filter((i): i is number => i !== undefined));
-            return { n, score: climb(pool, n, scoreOf, rng), start };
+            const n = fill(pool, worth, start.idea, given?.map((c) => byCode.get(c)).filter((i): i is number => i !== undefined) ?? start.cards);
+            const score = climb(pool, n, start.plan ? scoreFor(start.plan) : scoreOf, rng);
+            return { n, score: start.plan ? scoreOf(n) : score, start };
         },
         /** How much better `n` gets by one more card (`i`), for the card it misses least. */
         gain(n: Uint8Array, i: number): number {
@@ -370,8 +388,32 @@ function searchIn(whole: Pool, options: BuildOptions) {
             return n;
         },
         indexOf: (code: number) => byCode.get(code),
-        deck: (f: Found) => ({ ...finish(whole, pool, f.n, worth), score: f.score }),
+        deck: (f: Found) => {
+            const plan = planIn(pool, f.n, f.start.plan);
+            return { ...finish(whole, pool, f.n, worth), score: f.score, ...(plan && plan.has >= 0.35 ? { plan: plan.plan.name } : {}) };
+        },
     };
+}
+
+/** The kind of deck it's most like, and how much. */
+function planIn(pool: Pool, n: ArrayLike<number>, only?: Plan): { plan: Plan; has: number } | null {
+    let best: { plan: Plan; has: number } | null = null;
+    for (const plan of only ? [only] : pool.plans) {
+        if (best && plan.whole ** 2 * plan.good <= best.has ** 2 * best.plan.good) continue;
+        const has = follows(plan, n);
+        if (!best || has ** 2 * plan.good > best.has ** 2 * best.plan.good) best = { plan, has };
+    }
+    return best;
+}
+
+/** A start from each plan: its cards, as many as people run. */
+const planned = (pool: Pool): Start[] => pool.plans.map((plan) => ({ idea: [], plan, cards: [...plan.cards].sort((a, b) => b.worth * b.want - a.worth * a.want).flatMap((c) => Array<number>(Math.round(c.want)).fill(c.i)) }));
+
+/** The best of a list, then the best of each other plan, then the rest: a player with three decks has three different ones. */
+export function varied<D extends { plan?: string }>(best: readonly D[], keep: number): D[] {
+    const plans = new Set<string | undefined>();
+    const fresh = best.filter((d) => !plans.has(d.plan) && plans.add(d.plan));
+    return [...fresh, ...best.filter((d) => !fresh.includes(d))].slice(0, keep);
 }
 
 /** How many cards two decks share. */
@@ -385,6 +427,8 @@ export function shared(a: readonly number[], b: readonly number[]): number {
 
 /** Two decks sharing more cards than this are the same deck, tuned. */
 const SAME_DECK = 27;
+/** Decks of two kinds may share their staples. */
+const SAME_STAPLES = 33;
 
 /**
  * Several different decks from one collection, best first: the ones in `options.decks` improved with what's new
@@ -397,12 +441,12 @@ export async function buildMany(whole: Pool, options: BuildOptions & { keep: num
     for (const start of search.starts.slice(0, (options.decks?.length ?? 0) + (options.starts ?? 6))) {
         await breathe();
         const f = search.from(start), deck = { ...search.deck(f), ...(start.deck === undefined ? {} : { was: start.deck }) };
-        const twin = found.findIndex((d) => shared(d.main, deck.main) > SAME_DECK);
+        const twin = found.findIndex((d) => shared(d.main, deck.main) > (d.plan === deck.plan ? SAME_DECK : SAME_STAPLES));
         // (A deck it has been playing stays that deck, in its better form.)
         if (twin < 0) found.push(deck);
         else if (deck.score > found[twin]!.score) found[twin] = { ...deck, ...(found[twin]!.was === undefined ? {} : { was: found[twin]!.was }) };
     }
-    return found.sort((a, b) => b.score - a.score).slice(0, options.keep);
+    return varied(found.sort((a, b) => b.score - a.score), options.keep);
 }
 
 /**
@@ -457,6 +501,7 @@ function shortlisted(pool: Pool, worth: number[], size: number, kept: ReadonlySe
         for (const part of e.way.parts) for (let j = 0; j < part.length; j++) if (part[j]) promise[j]! += e.way.kind === 'fusion' ? 0.05 * e.way.worth : 0.002;
     }
     const keep = new Set([...promise.keys()].sort((a, b) => promise[b]! - promise[a]!).slice(0, size));
+    for (const plan of pool.plans) for (const c of plan.cards) keep.add(c.i);
     // Enough plain bodies to fill a deck, whatever the rest looks like.
     for (const i of [...worth.keys()].filter((j) => pool.cards[j]!.type & T.MONSTER && pool.cards[j]!.level <= 4 && !pool.cards[j]!.special).sort((a, b) => worth[b]! - worth[a]!).slice(0, 25)) keep.add(i);
     // And the best Spells and Traps.

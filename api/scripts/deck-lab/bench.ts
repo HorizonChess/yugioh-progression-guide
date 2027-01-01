@@ -1,5 +1,6 @@
 // Deck lab: how the builder's decks do against simpler ways of building from the same cards, the trained bot playing both.
-//   npx tsx scripts/deck-lab/bench.ts <seed> <seconds> [duels at once=48]     prints one JSON line: { era|way: [won, played] }
+//   [PLAN=0.8] [SETS=8,19] npx tsx scripts/deck-lab/bench.ts <seed> <seconds> [duels at once=48]   (PLAN: another worth for following a plan; SETS: only these)
+//       prints one JSON line: { era|way: [won, played] }
 import { poolOf, buildFrom, traitsOf, TRAITS, type Pool } from '@ygo/duel/deck/builder';
 import { HAND_WEIGHTS, WEIGHTS } from '@ygo/duel/deck/weights';
 import { T, type Profile } from '@ygo/duel/deck/profile';
@@ -9,7 +10,8 @@ import { cardById, openRun, seededRng, TIMELINE } from './pool';
 
 const [seed = '1', seconds = '60', atOnce = '48'] = process.argv.slice(2);
 const engine = await loadEngine(), play = await netPilot(engine), rng = seededRng(Number(seed));
-const ERAS: [string, number, number][] = [['1 set', 0, 0], ['3 sets', 0, 2], ['8 sets', 0, 7], ['19 sets', 0, 18], ['late', 50, 58]];
+const MINE = process.env.PLAN ? { ...WEIGHTS, deck: { ...WEIGHTS.deck, plan: Number(process.env.PLAN) } } : WEIGHTS;
+const ERAS = ([['1 set', 0, 0], ['3 sets', 0, 2], ['8 sets', 0, 7], ['19 sets', 0, 18], ['late', 50, 58]] as [string, number, number][]).filter(([n]) => !process.env.SETS || process.env.SETS.split(',').includes(n.split(' ')[0]!));
 
 const take = (pool: Pool, order: number[], many: (i: number) => boolean, size: number, into: number[]) => {
     for (const i of order) { if (!many(i)) continue; for (let k = 0; k < pool.max[i]! && into.length < size; k++) into.push(pool.cards[i]!.code); }
@@ -37,11 +39,12 @@ function another() {
     const [era, from, to] = ERAS[turn++ % ERAS.length]!;
     const run = openRun(from, to, 24, rng);
     for (const id of run.owned.keys()) engine.learn(id, cardById.get(id)!.name);
-    const pool = poolOf(engine, run.owned), mine = buildFrom(pool, { weights: WEIGHTS, rng });
+    const pool = poolOf(engine, run.owned), mine = buildFrom(pool, { weights: MINE, rng });
     if (!mine) return;
     const canon = new Map(pool.cards.concat(pool.extras.map((e) => e.p)).map((p) => [p.code, p.canon]));
     const list = (main: number[], extra: number[] = mine.extra) => ({ main: main.map((c) => canon.get(c)!), extra: extra.map((c) => canon.get(c)!) });
     for (const [way, make] of Object.entries(WAYS)) {
+        if (process.env.WAY && way !== process.env.WAY) continue;
         const theirs = make(pool);
         if (theirs.length < 40) continue;
         for (const first of [0, 1]) for (let k = 0; k < 2; k++) queue.push(async () => {
