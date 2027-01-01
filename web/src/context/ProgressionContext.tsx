@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, ReactNode } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { guide } from '@/lib/guide/store';
+import { arenaPlayer } from '@/lib/guide/arena';
 import { backLine } from '@/lib/guide/welcome';
 import { gameAlert } from '@/components/ui/GameDialog';
 import { Collection } from '@/lib/collection';
@@ -149,6 +150,7 @@ export function ProgressionProvider({ children }: { children: ReactNode }) {
     // Yugi judges a card by where the run stands, wherever its close-up opens.
     const stageNow = active?.series.currentSetIndex ?? 0;
     useEffect(() => guide.setStage(stageNow), [stageNow]);
+    useEffect(() => arenaPlayer(userId), [userId]);
 
     const refreshList = useCallback(async () => setSeriesList(await repo.listSeries()), [repo]);
 
