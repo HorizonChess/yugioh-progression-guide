@@ -156,7 +156,7 @@ const OPEN: ReadonlySet<DuelDoc['status']> = new Set(['waiting', 'pregame', 'act
  *
  * Returns the series left to a rival, as they stood before, so the rival can be told.
  */
-export async function deleteAccount(mongo: MongoClient, db: Db, user: UserDoc): Promise<{ left: SeriesDoc[] }> {
+export async function deleteAccount(mongo: MongoClient, db: Db, user: UserDoc): Promise<{ left: SeriesDoc[]; closed: ObjectId[] }> {
     const userId = user._id;
     const session = mongo.startSession();
     try {
@@ -239,7 +239,7 @@ export async function deleteAccount(mongo: MongoClient, db: Db, user: UserDoc): 
             await db.collection(AUTH_TOKENS).deleteMany({ userId }, opts);
             await db.collection(SESSIONS).deleteMany({ userId }, opts);
             await usersCollection(db).deleteOne({ _id: userId }, opts);
-            return { left: shared };
+            return { left: shared, closed: duels.filter((d) => OPEN.has(d.status)).map((d) => d._id) };
         });
     } finally {
         await session.endSession();

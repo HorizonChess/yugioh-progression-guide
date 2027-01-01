@@ -15,6 +15,8 @@ export type DuelProblem = 'no-set' | 'no-deck' | 'deck-illegal' | 'unknown-card'
 export interface DuelHub {
     /** Takes away the series' challenge to the rival, if it's for a set the series has moved past. */
     closeStale(seriesId: ObjectId): Promise<void>;
+    /** These duels were closed in storage (an account was deleted): they leave memory, and pages still on them are told it's over. */
+    closed(ids: ObjectId[]): Promise<void>;
     /** Whether the two players of a series are in the middle of a match. */
     inMatch(seriesId: ObjectId): Promise<boolean>;
     /** Starts a practice duel or challenges the rival. */

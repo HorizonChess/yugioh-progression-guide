@@ -13,7 +13,7 @@ import { WS_TRY_AGAIN_LATER, hangUp, messageBudget } from '../ws-limits';
 import { decodeAnswer as decode, encodeAnswer as encode } from '@ygo/duel/answers';
 import { sideDeck } from '@ygo/duel/side';
 import { duelsCollection, type DuelDoc, type DuelPlayer, type MatchGames, type MatchInfo, type Seat } from './hub-doc';
-import { DUEL_MESSAGES, DUEL_MESSAGES_WAITING, DUEL_SOCKETS_PER_PLAYER, GUEST_DUEL_MS, GUEST_KEPT_BYTES, GUEST_OPEN_DUELS, GUEST_STORED_DUELS, OPEN, USER_OPEN_PRACTICE, hashGuestToken } from './hub-limits';
+import { DUEL_MESSAGES, DUEL_MESSAGES_WAITING, DUEL_SOCKETS_PER_PLAYER, GUEST_DUEL_MS, GUEST_KEPT_BYTES, GUEST_OPEN_DUELS, GUEST_STORED_DUELS, OPEN, USER_DAILY_PRACTICE, USER_OPEN_PRACTICE, hashGuestToken } from './hub-limits';
 import type { Deck, DuelHub, DuelProblem, Opponent, PracticeDuelist } from './hub-types';
 import { matchView, openMatch, pregameView, seatOfTeam, seated, settle, sidedFrom } from './hub-rules';
 
@@ -40,7 +40,7 @@ import { matchView, openMatch, pregameView, seatOfTeam, seated, settle, sidedFro
 
 export { encode, decode };
 export * from './hub-doc';
-export { DUEL_SOCKETS_PER_PLAYER, GUEST_KEPT_BYTES, GUEST_OPEN_DUELS, GUEST_STORED_DUELS, USER_OPEN_PRACTICE, hashGuestToken } from './hub-limits';
+export { DUEL_SOCKETS_PER_PLAYER, GUEST_KEPT_BYTES, GUEST_OPEN_DUELS, GUEST_STORED_DUELS, USER_DAILY_PRACTICE, USER_OPEN_PRACTICE, hashGuestToken } from './hub-limits';
 export * from './hub-types';
 const newSeed = (): DuelSetup['seed'] => {
     const b = randomBytes(32);
@@ -191,8 +191,8 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         const fresh = session.answers.slice(entry.stored).map(encode);
         entry.stored = session.answers.length;
         const finished = session.result !== null;
-        await duels().updateOne(
-            { _id: duel._id },
+        const stored = await duels().updateOne(
+            { _id: duel._id, status: 'active' },
             {
                 ...(fresh.length ? { $push: { answers: { $each: fresh } } } : {}),
                 $set: {
@@ -203,7 +203,12 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 ...(finished ? { $unset: { openKey: '' as const, callOffBy: '' as const } } : session.callOffBy === null ? { $unset: { callOffBy: '' as const } } : {}),
             },
         );
-        if (finished && !session.result!.calledOff) await keepGuestDuel(duel);
+        // Closed in storage meanwhile (a player deleted their account): nothing more is written of it. Its pages are told by `closed`.
+        if (!stored.matchedCount) {
+            entry.finished = true;
+            return;
+        }
+        if (finished && !session.result!.calledOff) await keepOrExpire(duel);
         // A finished game moves its match along (the next game, or the match's result booked on the
         // series) before anyone is told, so their next screen shows it.
         if (finished && duel.match) await closeGame(duel, session.result!.winner, !!session.result!.calledOff);
@@ -250,7 +255,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         rebuilt.callOffBy = session.callOffBy;
         live.set(id, { session: rebuilt, stored: answers.length, touched: Date.now() });
         session.destroy();
-        await duels().updateOne({ _id: duel._id }, { $set: { answers: answers.map(encode), updatedAt: new Date() } });
+        await duels().updateOne({ _id: duel._id, status: 'active' }, { $set: { answers: answers.map(encode), updatedAt: new Date() } });
         for (const s of watchers) send(s.socket, { type: 'state', frames: [], state: stateOf(duel, rebuilt, s.team), cursor: rebuilt.cursor(s.team) });
     }
 
@@ -415,6 +420,9 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             createdAt: now, updatedAt: now,
         };
         settle(next);
+        // No next game with someone who deleted their account as this one ended.
+        const humans = seats.flatMap((p) => (p.userId ? [p.userId] : []));
+        if (humans.length && !(await duels().findOne({ _id: duel._id, 'players.userId': { $all: humans } }, { projection: { _id: 1 } }))) return;
         // (The finished game gave up its place as the open duel just before this.)
         await duels().insertOne(next);
         await duels().updateOne({ _id: duel._id }, { $set: { match: m, next: next._id } });
@@ -531,13 +539,23 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             { _id: duel._id, status: 'active' },
             { $set: { status: 'finished', winner, reason, updatedAt: new Date() }, $unset: { openKey: '', callOffBy: '' } },
         );
-        if (done.modifiedCount) await keepGuestDuel(duel);
+        if (done.modifiedCount) await keepOrExpire(duel);
         if (done.modifiedCount && duel.match) await closeGame(duel, winner, false);
     }
 
-    /** A guest's finished duel stops being one that goes after a day (see GUEST_KEPT_BYTES). */
-    async function keepGuestDuel(duel: DuelDoc) {
-        if (!duel.guestTokenHash) return;
+    /**
+     * A guest's finished duel stops being one that goes after a day, and a player's practice game
+     * too big to have been played becomes one (see GUEST_KEPT_BYTES).
+     */
+    async function keepOrExpire(duel: DuelDoc) {
+        if (duel.kind !== 'practice') return;
+        if (!duel.guestTokenHash) {
+            await duels().updateOne(
+                { _id: duel._id, status: 'finished', $expr: { $gt: [{ $bsonSize: '$$ROOT' }, GUEST_KEPT_BYTES] } },
+                { $set: { expiresAt: new Date(Date.now() + GUEST_DUEL_MS) } },
+            );
+            return;
+        }
         await duels().updateOne(
             { _id: duel._id, status: 'finished', $expr: { $lte: [{ $bsonSize: '$$ROOT' }, GUEST_KEPT_BYTES] } },
             { $unset: { expiresAt: '' } },
@@ -569,6 +587,22 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         async closeStale(seriesId) {
             const at = await setOf(seriesId);
             await closeStale(seriesId, at?.set.set_name ?? null);
+        },
+        async closed(ids) {
+            await Promise.all(ids.map((_id) => {
+                const id = _id.toHexString();
+                return serial(id, async () => {
+                    const entry = live.get(id), watchers = [...(sockets.get(id) ?? [])];
+                    const duel = entry && watchers.length ? await duels().findOne({ _id }) : null;
+                    if (entry && duel) {
+                        entry.session.result = { winner: null, reason: duel.reason ?? 'The duel is over', calledOff: true };
+                        for (const s of watchers) send(s.socket, { type: 'state', frames: [], state: stateOf(duel, entry.session, s.team), cursor: entry.session.cursor(s.team) });
+                    }
+                    for (const s of watchers) s.socket.close(4404, 'No such duel');
+                    live.delete(id);
+                    entry?.session.destroy();
+                });
+            }));
         },
         async inMatch(seriesId) {
             return !!(await duels().findOne({ seriesId, kind: 'rival', status: { $in: ['pregame', 'active'] } }, { projection: { _id: 1 } }));
@@ -654,6 +688,8 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                     await closeOrphans(userId);
                     if (await full()) return 'too-many';
                 }
+                const today = { challengerId: userId, kind: 'practice' as const, createdAt: { $gte: new Date(now.getTime() - GUEST_DUEL_MS) } };
+                if ((await duels().countDocuments(today, { limit: USER_DAILY_PRACTICE })) >= USER_DAILY_PRACTICE) return 'too-many';
                 Object.assign(doc, await practice(doc._id, me, deck, at.set.tcg_date, mode, against, level, duelist, games));
             } else {
                 doc.challengerDeck = deck;
@@ -816,7 +852,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                     { _id: duel._id, status: 'active' },
                     { $set: { status: 'finished', winner, reason: `${duel.players[team]!.name} surrendered`, updatedAt: new Date() }, $unset: { openKey: '' } },
                 );
-                await keepGuestDuel(duel);
+                await keepOrExpire(duel);
                 if (duel.kind === 'rival') await recordResult(duel, duel.players[winner]!, duel.players[team]!);
             });
         },
