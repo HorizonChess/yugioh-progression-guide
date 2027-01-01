@@ -32,8 +32,11 @@ const VISIBLE_HEIGHT = `(function(){var d=document.documentElement,v=window.visu
  * touched: an attribute React didn't render is a hydration mismatch. Its shimmer is
  * stopped by a rule for its src in a <style> of the script's own instead, and the
  * attribute is set once React is in. A few seconds in, it stops waiting regardless.
+ *
+ * A picture that fails is asked for again, three times, waiting longer each time: the
+ * picture host turns requests away for a moment when it's busy, and a card stayed broken.
  */
-const IMAGE_READY = `(function(){var ok=false,q=[],st;function set(t){t.setAttribute("data-loaded","")}function m(e){var t=e.target;if(!t||t.tagName!=="IMG")return;if(ok)return set(t);q.push(t);var s=t.getAttribute("src");if(!s)return;if(!st){st=document.createElement("style");document.head.appendChild(st)}st.textContent+='img[src="'+s.replace(/[\\\\"]/g,"\\\\$&")+'"]{animation:none!important;background:none!important}'}window.__imgReady=function(){if(ok)return;ok=true;q.forEach(set);q=[];if(st)st.remove()};setTimeout(window.__imgReady,5000);document.addEventListener("load",m,true);document.addEventListener("error",m,true)})()`;
+const IMAGE_READY = `(function(){var ok=false,q=[],st;function set(t){t.setAttribute("data-loaded","")}function m(e){var t=e.target;if(!t||t.tagName!=="IMG")return;var s=t.getAttribute("src");if(e.type==="error"&&s&&(t.__src===s?++t.__n:(t.__src=s,t.__n=1))<4){t.removeAttribute("data-loaded");return void setTimeout(function(){if(t.isConnected&&t.getAttribute("src")===s)t.src=s},t.__n*t.__n*1000+Math.random()*700)}if(ok)return set(t);q.push(t);if(!s)return;if(!st){st=document.createElement("style");document.head.appendChild(st)}st.textContent+='img[src="'+s.replace(/[\\\\"]/g,"\\\\$&")+'"]{animation:none!important;background:none!important}'}window.__imgReady=function(){if(ok)return;ok=true;q.forEach(set);q=[];if(st)st.remove()};setTimeout(window.__imgReady,5000);document.addEventListener("load",m,true);document.addEventListener("error",m,true)})()`;
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
 

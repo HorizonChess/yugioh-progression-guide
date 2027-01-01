@@ -55,7 +55,7 @@ type Unnamed<T> = T extends unknown ? Omit<T, "duelId" | "conn"> : never;
 const post = (m: Unnamed<FromWorker>) => self.postMessage({ ...m, duelId, conn });
 
 async function json<T>(url: string): Promise<T> {
-    const res = await fetch(url);
+    const res = await fetchAgain(url);
     if (!res.ok) throw new Error(`The duel engine's data didn't load (${res.status})`);
     return (await res.json()) as T;
 }
@@ -95,15 +95,17 @@ async function loadEngine(base: string, id: string): Promise<Engine> {
     return engine;
 }
 
-/** A fetch tried again twice when the connection fails: hundreds of small files, and one lost would cost the look-ahead. */
+/** A fetch tried again, waiting longer each time, when the connection fails or the host is too busy (429, 5xx): hundreds of small files, and one lost would cost the duel. */
 async function fetchAgain(url: string) {
-    for (let wait = 300; ; wait *= 4) {
+    for (let wait = 300; ; wait *= 3) {
+        const last = wait > 8000;
         try {
-            return await fetch(url);
+            const res = await fetch(url);
+            if (last || (res.status !== 429 && res.status < 500)) return res;
         } catch (e) {
-            if (wait > 1200) throw e;
-            await new Promise((next) => setTimeout(next, wait));
+            if (last) throw e;
         }
+        await new Promise((next) => setTimeout(next, wait + Math.random() * 300));
     }
 }
 
