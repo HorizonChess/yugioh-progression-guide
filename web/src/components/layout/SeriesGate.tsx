@@ -20,7 +20,7 @@ export default function SeriesGate({ children }: { children: ReactNode }) {
                 <>
                     <h1 className="gate__title">No run picked yet</h1>
                     <p className="gate__note">Carry on with a run, or start a new one, from the menu.</p>
-                    <CartoucheButton href="/menu" next>To the menu</CartoucheButton>
+                    <CartoucheButton href="/menu" next className="w-48">To the menu</CartoucheButton>
                 </>
             ) : (
                 <Loader />

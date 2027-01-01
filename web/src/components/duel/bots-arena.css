@@ -106,7 +106,7 @@
 .op-lent { margin-top: -4px; }
 .op-face--bot svg { width: 40px; color: #ffe08a; }
 .op-tile__name { max-width: 100%; font: 800 10px/1.15 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; text-align: center; overflow-wrap: break-word; hyphens: auto; }
-.op-tile small { font: 400 11px/1 var(--font-techno); color: #f5c542; }
+.op-tile small { font: 400 11px/1.2 var(--font-techno); text-align: center; color: #f5c542; }
 /* Your record against them, once you've played them. */
 .op-tile__record { font: 700 10px/1 var(--font-main); font-style: normal; letter-spacing: 0.04em; color: #9fe39f; }
 
@@ -123,6 +123,7 @@
   .op-door__body { min-height: 0; min-width: 0; gap: 10px; padding: 0 14px; opacity: 0; transition: opacity 0.25s; }
   .op-door__body > :first-child { margin-top: 14px; }
   .op-door__body > :last-child { margin-bottom: 2px; }
+  .op-door__body > .dl-row { padding-bottom: 6px; } /* the door clips what hangs out of it: the start button's edge */
   .op-side.is-open .op-door__body { opacity: 1; }
   .op-door__lintel {
     display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 14px; border: 0; background: none; cursor: pointer; text-align: left;

@@ -98,6 +98,8 @@
   .gd__tablet { padding: 42px 18px 20px; }
   .gd__buttons { flex-direction: column-reverse; align-items: stretch; }
   .gd__btn { --gd-lean: -6deg; }
+  /* as wide as the tablet: it leans a little further, and doesn't slide into the tablet's edge */
+  .gd__btn:hover, .gd__btn:focus-visible, .gd__btn:active { --gd-lean: -9deg; --gd-slide: 0px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .gd, .gd__tablet { animation: none; }

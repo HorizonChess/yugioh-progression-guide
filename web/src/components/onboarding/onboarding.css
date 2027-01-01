@@ -15,6 +15,7 @@
   position: relative;
   height: 100dvh;
   overflow: hidden;
+  overflow: clip; /* hidden can still be scrolled by focusing a field, which dragged the desk up and bared a black band */
   background: #050302;
   color: var(--ink);
   font-family: var(--font-fell), serif;
@@ -227,7 +228,7 @@
   mask-size: contain; -webkit-mask-size: contain; mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat;
   mix-blend-mode: screen;
 }
-@media (max-width: 640px) { .ob-letter__head { padding-inline: 2.4rem; } }
+@media (max-width: 640px) { .ob-letter__head { padding-inline: 2.4rem; } .ob-letter__crest { width: clamp(2.2rem, 9.5vw, 4.4rem); } .ob-letter__head .ob-heading { font-size: clamp(1.6rem, 6.8vw, 2.6rem); } }
 .ob-letter__content { position: relative; padding: clamp(1.75rem, 6vw, 2.75rem) clamp(1.5rem, 6vw, 3rem); }
 .ob-letter__page form { display: flex; flex-direction: column; gap: 0.95rem; }
 .ob-letter__page { display: flex; flex-direction: column; gap: 0.95rem; }
@@ -255,7 +256,7 @@
 .ob-strength__bars { flex: 1; display: flex; gap: 0.3rem; }
 .ob-strength__bars span { flex: 1; height: 3px; border-radius: 2px; background: rgba(90,60,30,0.2); transition: background 0.3s; }
 .ob-strength__bars span.is-on { background: linear-gradient(90deg, #9a6d14, #d9a93a); }
-.ob-strength__word { width: 4.5rem; text-align: right; font-family: var(--font-cinzel), serif; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-soft); }
+.ob-strength__word { width: 5.6rem; white-space: nowrap; text-align: right; font-family: var(--font-cinzel), serif; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-soft); }
 
 .ob-chips { display: flex; justify-content: center; gap: 0.9rem; padding: 0.2rem 0; }
 .ob-chip { transition: transform 0.35s cubic-bezier(.3,1.6,.5,1), filter 0.35s; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.35)); }
