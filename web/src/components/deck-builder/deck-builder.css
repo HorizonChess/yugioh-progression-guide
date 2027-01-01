@@ -123,6 +123,7 @@
 .dp-find { flex: none; display: flex; gap: 6px; padding: 0 12px 6px; }
 .dp-find label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 999px; background: rgba(10, 7, 4, 0.7); box-shadow: 0 0 0 1px rgba(224, 181, 79, 0.4); }
 .dp-find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #f1e7cc; font: 600 16px var(--font-main); }
+.dp-find label:focus-within { box-shadow: 0 0 0 1.5px #ffe08a, 0 0 10px rgba(212, 175, 55, 0.3); }
 .dp-find svg { width: 15px; height: 15px; color: #c7b99a; flex: none; }
 .dp-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; background: #e0b54f; color: #2a1c05; font-size: 11px; letter-spacing: 0; }
 .dp-chips { flex: none; display: flex; gap: 5px; padding: 0 10px 10px; }

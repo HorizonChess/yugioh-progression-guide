@@ -171,6 +171,7 @@ button.binder-pocket { cursor: pointer; }
 .coll__bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 16px 8px; }
 .coll__search { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 999px; background: rgba(10, 7, 4, 0.7); box-shadow: 0 0 0 1px rgba(224, 181, 79, 0.4); }
 .coll__search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #f1e7cc; font: 600 14px var(--font-main); }
+.coll__search:focus-within { box-shadow: 0 0 0 1.5px #ffe08a, 0 0 10px rgba(212, 175, 55, 0.3); }
 .coll__search svg { width: 16px; height: 16px; color: #c7b99a; flex: none; }
 .coll__n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; border-radius: 9px; background: #e0b54f; color: #2a1c05; font-size: 11px; letter-spacing: 0; }
 .coll__menu { position: relative; }

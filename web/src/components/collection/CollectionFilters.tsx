@@ -290,7 +290,7 @@ function FilterGroup({ label, children }: { label: string, children: React.React
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
             </button>
-            <div className={`overflow-hidden transition-all duration-300 ${isOpen ? 'max-h-40 opacity-100 mt-1' : 'max-h-0 opacity-0'}`}>
+            <div className={`overflow-hidden transition-all duration-300 ${isOpen ? 'max-h-40 opacity-100 p-1 -mx-1' : 'max-h-0 opacity-0'}`}>
                 {children}
             </div>
         </div>
