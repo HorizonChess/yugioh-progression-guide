@@ -3,7 +3,8 @@
 import MenuHead from "@/components/menu/MenuHead";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { PACKS_PER_SET_OPTIONS } from "@ygo/shared";
+import { DUELISTS, PACKS_PER_SET_OPTIONS, duelistById } from "@ygo/shared";
+import { faceStyle } from "@/components/duel/duelist-face";
 import Dropdown from "@/components/ui/Dropdown";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
 import { fetchAllSets, type CardSet } from "@/lib/api";
@@ -34,7 +35,9 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
     const router = useRouter();
     const remote = repo.kind === "remote";
     const [name, setName] = useState(() => (seriesList.length ? `Run ${seriesList.length + 1}` : "My first run"));
-    const [mode, setMode] = useState<SeriesMode>("solo");
+    const [mode, setMode] = useState<SeriesMode | "bot">("solo");
+    /** The duelist to race, in a run against a bot. */
+    const [duelist, setDuelist] = useState("joey");
     const [rivalName, setRivalName] = useState("");
     const [skipAhead, setSkipAhead] = useState(false);
     const [startSetIndex, setStartSetIndex] = useState(0);
@@ -53,7 +56,7 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
         if (!name.trim() || busy) return;
         setBusy(true);
         try {
-            const id = await createSeries({ name: name.trim(), startSetIndex: skipAhead ? startSetIndex : 0, packsPerSet, mode });
+            const id = await createSeries({ name: name.trim(), startSetIndex: skipAhead ? startSetIndex : 0, packsPerSet, mode: mode === "bot" ? "solo" : mode, ...(mode === "bot" ? { rival: duelist } : {}) });
             if (mode !== "duo") return router.push("/timeline");
             // The run exists either way; a name that doesn't work still leaves the link to share.
             let note = "Send your rival this invite link (copied):";
@@ -100,10 +103,25 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
             {remote && (
                 <>
                     <span className="slots__label" id="setup-mode">Who&apos;s playing</span>
-                    <div className="setup__choices" role="group" aria-labelledby="setup-mode">
+                    <div className="setup__choices setup__choices--3" role="group" aria-labelledby="setup-mode">
                         <Choice on={mode === "solo"} onPick={() => setMode("solo")} title="Solo" note="You against the sets" />
+                        <Choice on={mode === "bot"} onPick={() => setMode("bot")} title="Bot rival" note="They open packs and build decks too" />
                         <Choice on={mode === "duo"} onPick={() => setMode("duo")} title="Duo" note="Race a rival through history" />
                     </div>
+                    {mode === "bot" && (
+                        <>
+                            <span className="slots__label" id="setup-rival">Your rival</span>
+                            <div className="setup__rivals" role="group" aria-labelledby="setup-rival">
+                                {DUELISTS.map((d) => (
+                                    <button key={d.id} type="button" className="setup__rival" aria-pressed={duelist === d.id} aria-label={`${d.name}, rated ${d.rating}`} title={d.name} onClick={() => setDuelist(d.id)}>
+                                        <span style={faceStyle(d)} />
+                                        <small>{d.rating}</small>
+                                    </button>
+                                ))}
+                            </div>
+                            <p className="setup__hint" aria-live="polite"><b>{duelistById(duelist)?.name}</b> opens as many packs as you, builds decks from them, and learns from yours. The rating is how well they duel.</p>
+                        </>
+                    )}
                     {mode === "duo" && (
                         <>
                             <label className="slots__label" htmlFor="rival-name">Rival&apos;s duelist name (optional)</label>
@@ -132,7 +150,7 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
                 ))}
             </div>
 
-            {!remote && <p className="setup__hint">You&apos;re playing as a guest: this run stays on this device. Sign in later and you can move it into an account.</p>}
+            {!remote && <p className="setup__hint">You&apos;re playing as a guest: this run stays on this device. Sign in later and you can move it into an account. (Runs against a bot rival, or a friend, need one.)</p>}
 
             <div className="slots__actions">
                 <button type="button" onClick={onCancel} className="slots__quiet">Cancel</button>

@@ -100,6 +100,7 @@
 .vs .medal--red::after { background-image: var(--vs-rim-red); }
 .vs .medal b { background-size: 100%; }
 .vs .medal img { width: 74%; height: 74%; border-radius: 50%; }
+.vs .vs-face { width: 74%; aspect-ratio: 1; border-radius: 50%; background: no-repeat 50% 1% / auto 330%; }
 .vs-name { max-width: 100%; font: 900 max(14px, 1.7cqi)/1.15 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--rm-ink, #f3e7c7); text-shadow: var(--rm-ink-shadow, 0 1px 2px #000); overflow-wrap: anywhere; text-wrap: balance; }
 /* each one's deck: a card back and its name (yours can be a choice; the rival's is face-down) */
 .vs-deck { display: flex; align-items: center; gap: max(6px, 0.6cqi); max-width: 100%; min-height: max(30px, 3.2cqi); padding: 3px max(8px, 0.9cqi) 3px 4px; border-radius: 5px; background: rgba(14, 10, 6, 0.8); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 240, 210, 0.25); }

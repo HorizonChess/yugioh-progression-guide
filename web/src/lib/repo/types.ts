@@ -27,6 +27,8 @@ export interface SeriesSummary {
     /** Null for guest saves. */
     ownerId: string | null;
     members: Member[];
+    /** A solo run played against a bot: which duelist from the anime. */
+    rival?: { id: string; duelist: string };
     currentSetIndex: number;
     currentSetName: string | null;
     lastPlayed: number;
@@ -79,6 +81,8 @@ export interface CreateSeriesInput {
     packsPerSet: number;
     /** Guests play solo only. */
     mode?: SeriesMode;
+    /** Solo, signed in: the duelist to play the run against (they open packs and build decks too). */
+    rival?: string;
 }
 
 export interface OpenOptions {
