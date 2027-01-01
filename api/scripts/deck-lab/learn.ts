@@ -115,7 +115,9 @@ const learned: DeckWeights = {
     cards: { ...SENSE.cards },
 };
 // (What the lab's pilot loves and no one ever placed with is more likely its own blind spot than a secret: half.)
-codes.forEach((c, i) => { const own = w[F + N + i]!, x = r((own > 0 && !playedOf(c) ? own / 2 : own) + (SENSE.cards[c] ?? 0)); if (Math.abs(x) >= 0.01) learned.cards[c] = x; });
+// (And what a since mended mistake of the pilot's taught isn't so: it always guessed Ordeal of a Traveler wrong.)
+const MISTAUGHT = new Set([39537362]);
+codes.forEach((c, i) => { const own = MISTAUGHT.has(c) ? 0 : w[F + N + i]!, x = r((own > 0 && !playedOf(c) ? own / 2 : own) + (SENSE.cards[c] ?? 0)); if (Math.abs(x) >= 0.01) learned.cards[c] = x; });
 console.log(JSON.stringify(learned.deck), '\n', JSON.stringify(learned.traits));
 const worth = codes.map((c, i) => ({ c, n: appear[i]!, x: w[F + N + i]! + TRAITS.reduce((s, _t, k) => s + traits.get(c)![k]! * w[F + k]!, 0) })).filter((x) => x.n > option('seen', 200)).sort((a, b) => b.x - a.x);
 const show = (l: typeof worth) => l.map((x) => `${engine.name(x.c)} ${x.x.toFixed(2)}`).join(', ');

@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { T, canonOf, profileOf } from '@ygo/duel/deck/profile';
 import { roleOf } from '@ygo/duel/deck/plans';
 import { loadEngine } from '../../src/duel/engine';
-import { cardById } from './pool';
+import { TIMELINE, cardById } from './pool';
 
 interface Deck { format: string; date: string; kind: string; seen: number; main: number[] }
 const engine = await loadEngine();
@@ -38,6 +38,10 @@ for (const c of new Set(decks.flatMap((d) => [...d.n.keys()]))) {
     const shares = [...formats.values()].filter((l) => l.length >= 6).map((l) => l.filter((d) => d.n.has(c)).length / l.length).sort((a, b) => b - a);
     played.set(c, ((shares[0] ?? 0) + (shares[1] ?? 0) + (shares[2] ?? 0)) / 3);
 }
+// The year a card came out, and a kind of deck's own: what belongs to which time.
+const year = (s: string) => Math.round((1970 + Date.parse(s) / (365.25 * 86400_000)) * 10) / 10, since = new Map<number, number>();
+const out = new Map(TIMELINE.map((s) => [s.set_name, year(s.tcg_date!)]));
+for (const c of cardById.values()) for (const s of c.card_sets ?? []) { const k = canonOf(engine, c.id); since.set(k, Math.min(since.get(k) ?? 9999, out.get(s.set_name) ?? 9999)); }
 const roles: string[] = [], cards: string[] = [];
 let unknown = 0;
 for (const [c, share] of [...played].sort((a, b) => a[0] - b[0])) {
@@ -45,20 +49,20 @@ for (const [c, share] of [...played].sort((a, b) => a[0] - b[0])) {
     if (!p) { unknown++; for (const k of kinds) k.n.delete(c); continue; }
     const role = roleOf(p);
     if (!roles.includes(role)) roles.push(role);
-    cards.push(`[${c},${Math.round(share * 100)},${Math.round(100 * Math.max(0.1, Math.log(kinds.length / (holds.get(c) ?? 1)) / Math.log(kinds.length)))},${roles.indexOf(role)}]`);
+    cards.push(`[${c},${Math.round(share * 100)},${Math.round(100 * Math.max(0.1, Math.log(kinds.length / (holds.get(c) ?? 1)) / Math.log(kinds.length)))},${roles.indexOf(role)},${since.get(c) ?? 9999}]`);
 }
 const count = (n: Map<number, number>, type: number) => Math.round([...n].reduce((s, [c, k]) => s + (profileOf(engine, c)!.type & type ? k : 0), 0));
-const rows = kinds.map((k) => `[${JSON.stringify(k.name)},${Math.round(k.good * 100)},${count(k.n, T.MONSTER)},${count(k.n, T.TRAP)},[${[...k.n].map(([c, x]) => `${c},${Math.round(x * 10) / 10}`).join()}]]`);
+const rows = kinds.map((k) => `[${JSON.stringify(k.name)},${Math.round(k.good * 100)},${year(k.date)},${count(k.n, T.MONSTER)},${count(k.n, T.TRAP)},[${[...k.n].map(([c, x]) => `${c},${Math.round(x * 10) / 10}`).join()}]]`);
 writeFileSync(new URL('../../../duel/src/deck/lore.ts', import.meta.url), `// Written by api/scripts/deck-lab/lore.ts from ${decks.length} placed tournament decks (Format Library): averages, no one's deck.
 
 /** What cards do in a deck (plans.ts, \`roleOf\`). */
 export const ROLES: readonly string[] = ${JSON.stringify(roles)};
-/** By passcode: how widely it was played; how much it tells about the kind of deck it's in; its role. */
-export const CARDS: ReadonlyMap<number, { played: number; tells: number; role: number }> = new Map(([${cards.join()}] as [number, number, number, number][]).map(([c, p, t, role]) => [c, { played: p / 100, tells: t / 100, role }]));
-/** Kinds of decks, oldest first: how common it was among those that placed (0 to 1), about how many monsters and Traps, and how many of each card. */
-export const KINDS: readonly { name: string; good: number; monsters: number; traps: number; cards: [number, number][] }[] = ([
+/** By passcode: how widely it was played; how much it tells about the kind of deck it's in; its role; the year it came out. */
+export const CARDS: ReadonlyMap<number, { played: number; tells: number; role: number; since: number }> = new Map(([${cards.join()}] as [number, number, number, number, number][]).map(([c, p, t, role, since]) => [c, { played: p / 100, tells: t / 100, role, since }]));
+/** Kinds of decks, oldest first: how common it was among those that placed (0 to 1), its year, about how many monsters and Traps, and how many of each card. */
+export const KINDS: readonly { name: string; good: number; year: number; monsters: number; traps: number; cards: [number, number][] }[] = ([
 ${rows.join(',\n')},
-] as [string, number, number, number, number[]][]).map(([name, good, monsters, traps, l]) => ({ name, good: good / 100, monsters, traps, cards: Array.from({ length: l.length / 2 }, (_, i): [number, number] => [l[2 * i]!, l[2 * i + 1]!]) }));
+] as [string, number, number, number, number, number[]][]).map(([name, good, year, monsters, traps, l]) => ({ name, good: good / 100, year, monsters, traps, cards: Array.from({ length: l.length / 2 }, (_, i): [number, number] => [l[2 * i]!, l[2 * i + 1]!]) }));
 `);
 console.log(`${decks.length} decks, ${kinds.length} kinds, ${cards.length} cards, ${unknown} unknown`);
 process.exit(0);

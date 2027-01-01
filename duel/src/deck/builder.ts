@@ -42,7 +42,7 @@ export const TRAITS = [
     'low', 'lowAtk', 'lowAtk2', 'lowDef', 'mid', 'midAtk', 'high', 'highAtk', 'special', 'selfSummon',
     'effect', 'flip', 'tuner', 'spirit', 'gemini', 'union', 'pendulum',
     'quick', 'continuous', 'equip', 'field', 'ritualSpell',
-    'removalMonster', 'removalSpell', 'removalTrap', 'wipe', 'backrow', 'draw', 'search', 'revive', 'negate', 'steal', 'discards', 'burn', 'heal', 'boost', 'protects', 'stall', 'fuses', 'answers', 'handCost', 'blank', 'played',
+    'removalMonster', 'removalSpell', 'removalTrap', 'wipe', 'backrow', 'draw', 'search', 'revive', 'negate', 'steal', 'discards', 'burn', 'heal', 'boost', 'protects', 'stall', 'fuses', 'answers', 'handCost', 'blank', 'played', 'unplayed',
 ] as const;
 
 export function traitsOf(p: Profile): Record<(typeof TRAITS)[number], number> {
@@ -64,6 +64,8 @@ export function traitsOf(p: Profile): Record<(typeof TRAITS)[number], number> {
         // A Spell or Trap that does nothing the builder can name: filler, unless duels say otherwise.
         blank: on(!monster && !p.links.some((l) => isParticular(l)) && !Object.entries(d).some(([k, x]) => x && k !== 'handCost' && k !== 'discards' && k !== 'heal')),
         played: playedOf(p.canon),
+        // A Spell or Trap no one ever placed with: most are there to fill a pack.
+        unplayed: on(!monster && !playedOf(p.canon)),
     };
 }
 
