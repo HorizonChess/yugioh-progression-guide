@@ -1,6 +1,7 @@
 "use client";
 
 import { rivalOf } from "@/lib/rival";
+import { beforeMatch } from "@/lib/rival-lines";
 import { useWelcome } from "@/lib/guide/welcome";
 import { useTour } from "@/lib/guide/useTour";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
@@ -223,7 +224,7 @@ export default function RecordMatchPage() {
                             {/* Playing here comes first; a duel played somewhere else is recorded from the link under it. */}
                             {playing && series && currentSet && (
                                 <motion.div key="duel" className="rm-act rm-act--scroll" {...motionProps}>
-                                    <DuelLauncher seriesId={series.id} you={series.members.find((m) => m.id === userId)?.duelistName ?? "You"} rival={rival} rivalFace={foe?.member} duelist={foe?.duelist} decks={savedDecks} setDate={currentSet.tcg_date} onBack={() => setAct("record")} />
+                                    <DuelLauncher seriesId={series.id} you={series.members.find((m) => m.id === userId)?.duelistName ?? "You"} rival={rival} rivalFace={foe?.member} duelist={foe?.duelist} says={foe?.duelist && beforeMatch(foe.duelist.id, matchHistory)} decks={savedDecks} setDate={currentSet.tcg_date} onBack={() => setAct("record")} />
                                 </motion.div>
                             )}
                             {stage === "board" && !pending && currentSet && !playing && (

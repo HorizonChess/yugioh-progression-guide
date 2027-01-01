@@ -39,4 +39,30 @@ describe("DuelResult", () => {
         expect(screen.getByLabelText("You 2, Téa Gardner 0")).toBeInTheDocument();
         expect(screen.getByRole("status")).toHaveTextContent("Téa Gardner · Battle City");
     });
+
+    it("a run's bot rival has a word to say about each game, and the match; a practice bot doesn't", () => {
+        const kaiba = { name: "Seto Kaiba", bot: false, speaks: "kaiba" }, words = () => document.querySelector(".rival-says q")?.textContent;
+        const { rerender } = render(<DuelResult result={won} match={match(false, null, [1, 0])} rival={kaiba} onLeave={() => {}} />);
+        const game = words();
+        expect(game).toBeTruthy();
+        rerender(<DuelResult result={won} match={match(true, "me", [2, 0])} rival={kaiba} onLeave={() => {}} />);
+        expect(words()).toBeTruthy();
+        expect(words()).not.toBe(game);
+        rerender(<DuelResult result={{ ...won, calledOff: true }} match={match(true, null, [1, 0])} rival={kaiba} onLeave={() => {}} />);
+        expect(words()).toBeUndefined();
+        rerender(<DuelResult result={won} match={match(true, "me", [2, 0])} rival={tea} onLeave={() => {}} />);
+        expect(words()).toBeUndefined();
+    });
+
+    it("doesn't call the match won before the server has booked the game", () => {
+        const late = (game: number, score: [number, number]) => ({ games: 3, game, score, over: false }) as never, lost = { winner: "opp" as const, reason: "You surrendered." };
+        const kaiba = { name: "Seto Kaiba", bot: false };
+        const { rerender } = render(<DuelResult result={lost} match={late(1, [0, 0])} rival={kaiba} onLeave={() => {}} />);
+        expect(screen.getByRole("heading")).toHaveTextContent("Seto Kaiba wins game 1");
+        expect(screen.getByLabelText("You 0, Seto Kaiba 1")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "On to game 2" })).toBeDisabled();
+        rerender(<DuelResult result={lost} match={late(2, [0, 1])} rival={kaiba} onLeave={() => {}} />);
+        expect(screen.getByRole("heading")).toHaveTextContent("Seto Kaiba wins the match");
+        expect(screen.getByLabelText("You 0, Seto Kaiba 2")).toBeInTheDocument();
+    });
 });

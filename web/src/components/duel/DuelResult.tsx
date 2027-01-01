@@ -2,6 +2,7 @@ import { useEffect, type CSSProperties } from "react";
 import { STARTER_DECKS, borrowedDeck, type DuelState } from "@ygo/shared";
 import { alreadyLent } from "@/lib/guide/arena";
 import CartoucheButton from "@/components/ui/CartoucheButton";
+import { afterGame } from "@/lib/rival-lines";
 import { faceStyle } from "./duelist-face";
 import { uiMoment } from "@/lib/ui-sound";
 
@@ -22,16 +23,21 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
     /** The match this game is part of (a single game against the bot is a match of one). */
     match: DuelState["match"];
     /** `bot`: a practice match, which counts for nothing (a bot rival's does). */
-    rival: { name: string; bot: boolean };
+    rival: { name: string; bot: boolean; /** A run's bot rival has a word to say about it. */ speaks?: string };
     /** The deck won by winning the match (the duelist's own, as `id:era`). */
     prize?: string;
     onLeave: (result: "win" | "loss" | "draw" | null) => void;
     onNext?: (duelId: string) => void;
 }) {
     // (A single game against the bot is a match of one: it reads as a plain duel.)
-    const m = result.calledOff || match?.games === 1 ? undefined : match;
+    const told = result.calledOff || match?.games === 1 ? undefined : match;
+    // The server books the game a moment after it ends: until then, this game is added to the score here.
+    const late = told && !told.over && !told.next && result.winner && told.score[0] + told.score[1] < told.game;
+    const score: [number, number] = told ? [told.score[0] + (late && result.winner === "me" ? 1 : 0), told.score[1] + (late && result.winner === "opp" ? 1 : 0)] : [0, 0];
+    const decided = !!told && Math.max(...score) * 2 > told.games;
+    const m = told && { ...told, score, ...(late && decided ? { over: true, winner: result.winner } : {}) };
     // A game of a match that isn't decided yet: on to the next. Otherwise it's over, and the match's winner counts.
-    const going = m && !m.over && m.next;
+    const going = m && !m.over;
     const winner = m?.over ? (m.winner ?? null) : result.winner;
     const title = result.calledOff ? "Duel called off"
         : going ? (result.winner === "me" ? `You win game ${m.game}!` : result.winner === "opp" ? `${rival.name} wins game ${m.game}` : `Game ${m.game} is a draw`)
@@ -49,6 +55,7 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
         const timer = setTimeout(() => uiMoment("unlock"), 2300);
         return () => clearTimeout(timer);
     }, [lent]);
+    const says = rival.speaks && !result.calledOff ? afterGame(rival.speaks, { over: !going, winner: going ? result.winner : winner, seed: m ? m.game + m.score[0] * 2 + m.score[1] : 0 }) : null;
     const tone = result.calledOff ? "quiet" : (going ? result.winner : winner) ?? "draw";
     return (
         <div className={`df-result df-result--${tone}`}>
@@ -66,6 +73,7 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
                     <div className={`df-result__card df-result__card--${result.winner ?? "draw"}`}>
                         <p>{result.reason}</p>
                         {m && <p className="df-result__score" aria-label={`You ${m.score[0]}, ${rival.name} ${m.score[1]}`}><span>You</span><b>{m.score[0]}</b><i>–</i><b>{m.score[1]}</b><span>{rival.name}</span></p>}
+                        {says && <p className="rival-says"><b>{rival.name}</b><q>{says}</q></p>}
                         {booked && <p className="df-result__note">{booked}</p>}
                         {won && (
                             <div className="df-result__prize" role="status">
@@ -73,7 +81,7 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
                                 <span><small>Deck unlocked</small><b>{won.duelist.name} · {won.label}</b><em>Pick it under Your deck in the Bots Arena.</em></span>
                             </div>
                         )}
-                        {going ? <CartoucheButton className="df-result__go" onClick={() => onNext?.(m.next!)}>On to game {m.game + 1}</CartoucheButton> : (
+                        {going ? <CartoucheButton className="df-result__go" disabled={!m.next} onClick={() => m.next && onNext?.(m.next)}>On to game {m.game + 1}</CartoucheButton> : (
                             <CartoucheButton className="df-result__go" next={winner === "me" && !rival.bot} onClick={() => onLeave(result.calledOff || winner === null ? null : winner === "me" ? "win" : "loss")}>
                                 {rival.bot || result.calledOff || winner === null ? "Back to the board" : winner === "me" ? "To your reward" : "To your pity packs"}
                             </CartoucheButton>

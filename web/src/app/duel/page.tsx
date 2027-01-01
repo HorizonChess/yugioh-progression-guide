@@ -200,6 +200,7 @@ function DuelPageContent() {
                 key={duel.id}
                 duelId={duel.id}
                 counts={countsForRun(duel)}
+                speaks={duel.run ? against : undefined}
                 local={local.game}
                 // A duelist of the Bots Arena lends the deck they play to whoever beats them.
                 prize={(() => {

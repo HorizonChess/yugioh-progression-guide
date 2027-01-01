@@ -28,7 +28,7 @@ export interface SeriesSummary {
     ownerId: string | null;
     members: Member[];
     /** A solo run played against a bot: which duelist from the anime. */
-    rival?: { id: string; duelist: string };
+    rival?: { id: string; duelist: string; shadow?: boolean };
     currentSetIndex: number;
     currentSetName: string | null;
     lastPlayed: number;
@@ -83,6 +83,8 @@ export interface CreateSeriesInput {
     mode?: SeriesMode;
     /** Solo, signed in: the duelist to play the run against (they open packs and build decks too). */
     rival?: string;
+    /** A shadow match: the rival plays their best, and cheats. */
+    shadow?: boolean;
 }
 
 export interface OpenOptions {
