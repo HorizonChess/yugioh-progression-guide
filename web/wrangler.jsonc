@@ -1,6 +1,6 @@
 // The site on Cloudflare Workers: `npm run build:cloudflare -w web`, then `npm run deploy:cloudflare -w web`.
 {
-    "name": "ygo-progression",
+    "name": "ygo",
     "main": "cloudflare/worker.js",
     "compatibility_date": "2026-12-01",
     "assets": {
