@@ -1,9 +1,10 @@
 import { ObjectId } from 'mongodb';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { BOT_LEVELS, CardIdSchema, DeviceAnswersSchema, PregameActionSchema, STARTER_DECKS, borrowKey, borrowedDeck, deckProblem, duelistById, duelistHasEra, ownedCountsById } from '@ygo/shared';
+import { BOT_LEVELS, CardIdSchema, DeviceAnswersSchema, PregameActionSchema, STARTER_DECKS, borrowKey, borrowedDeck, copyLimitsAt, deckProblem, duelistById, duelistHasEra, ownedCountsById } from '@ygo/shared';
 import { z } from 'zod';
 import { DUEL_SOCKETS_PER_PLAYER, duelsCollection, type Deck, type DuelDoc, type DuelProblem, type Seat } from '../duel/hub';
 import type { Team } from '@ygo/duel/session';
+import { dateOf } from '../game/banlist';
 import { findPlayer, findSeries } from '../game/series';
 import { loadUser, requireAuth } from '../middleware/requireAuth';
 import { requireSeriesMember } from '../middleware/requireSeriesMember';
@@ -42,7 +43,7 @@ const AcceptBodySchema = z.strictObject({ deckId: z.string().regex(/^[\w-]{1,64}
 const PROBLEMS: Record<DuelProblem, [number, string]> = {
     'no-set': [404, 'No set by that name'],
     'no-deck': [404, 'No saved deck with that id'],
-    'deck-illegal': [409, 'That deck is not legal right now'],
+    'deck-illegal': [409, 'That deck breaks the current banlist, or has cards you no longer own. Open it in the Deck Builder to fix it'],
     'unknown-card': [409, 'That deck has a card the duel engine does not know yet'],
     busy: [409, 'A duel is already open: finish or leave it first'],
     finished: [409, 'This series has played every set'],
@@ -126,7 +127,7 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
         // The side deck comes along: it's what the main deck trades cards with between a match's games.
         const side = deck.sideDeck ?? [];
         const cards = new Map((await app.catalog.cardsByIds([...deck.mainDeck, ...deck.extraDeck, ...side])).map((c) => [c.id, c]));
-        if (deck.mainDeck.length < 40 || deckProblem({ ...deck, sideDeck: side }, cards, ownedCountsById(player.collection), new Set(series.bannedCardIds))) return 'deck-illegal';
+        if (deck.mainDeck.length < 40 || deckProblem({ ...deck, sideDeck: side }, cards, ownedCountsById(player.collection), new Set(series.bannedCardIds), copyLimitsAt(await dateOf(app, series)))) return 'deck-illegal';
         return { main: deck.mainDeck, extra: deck.extraDeck, side };
     }
 

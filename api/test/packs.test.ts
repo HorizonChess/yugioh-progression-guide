@@ -227,6 +227,24 @@ describe('decks and collection import', () => {
         expect((await player()).savedDecks).toEqual([]);
     });
 
+    it('holds a deck to the banlist of the set the run is at', async () => {
+        const { send } = await setup(), POT = 55144522;
+        const plain = (await cardsCollection(app.db).findOne({ _id: 100 }))!;
+        await cardsCollection(app.db).insertOne({ ...plain, _id: POT, id: POT, name: 'Pot of Greed' });
+        await send('POST', '/collection/import', { cardIds: [POT, POT, POT, 100, 100, 100], mode: 'add' });
+        const at = async (date: string) => {
+            const run = (await seriesCollection(app.db).findOne({}))!;
+            await cardSetsCollection(app.db).updateOne({ set_name: run.currentSetName }, { $set: { tcg_date: date } });
+            app.catalog.invalidate();
+        };
+        // Before the first list three are fine; later one is, though tournaments had forbidden it altogether.
+        await at('2002-03-09');
+        expect((await send('PUT', '/decks/d1', deck([POT, POT, POT]))).statusCode).toBe(200);
+        await at('2006-01-01');
+        expect((await send('PUT', '/decks/d1', deck([POT, POT]))).json<ErrorReply>().error).toBe('The banlist allows one copy of Pot of Greed');
+        expect((await send('PUT', '/decks/d1', deck([POT, 100, 100, 100]))).statusCode).toBe(200);
+    });
+
     it('marks real cards to look at later, once each, and unmarks them', async () => {
         const { send, player } = await setup();
         expect((await player()).marks).toEqual([]);

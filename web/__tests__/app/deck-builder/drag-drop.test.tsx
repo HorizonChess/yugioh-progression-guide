@@ -14,6 +14,7 @@ jest.mock('@/context/ProgressionContext', () => ({
 // Mock API
 jest.mock('@/lib/api', () => ({
     fetchCardsByIds: jest.fn().mockResolvedValue([]),
+    fetchAllSets: jest.fn().mockResolvedValue([]),
 }));
 
 // Mock GuideSprite. (The nav — AppNav — is rendered by the root layout, not by

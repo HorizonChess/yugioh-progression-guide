@@ -42,7 +42,7 @@ jest.mock('@/context/ProgressionContext', () => ({
     alertRepoError: jest.fn(),
 }));
 
-jest.mock('@/lib/api', () => ({ fetchCardsByIds: jest.fn() }));
+jest.mock('@/lib/api', () => ({ fetchCardsByIds: jest.fn(), fetchAllSets: jest.fn().mockResolvedValue([]) }));
 
 jest.mock('@/components/layout/GuideSprite', () => function MockGuideSprite() {
     return null;

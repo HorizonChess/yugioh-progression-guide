@@ -14,6 +14,7 @@ export * from './schemas/series';
 export * from './duel/eras';
 export * from './duel/protocol';
 export * from './duel/versions';
+export * from './duel/banlists';
 export * from './duel/errata-dates';
 export * from './duel/duelists';
 export * from './notifications';
