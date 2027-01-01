@@ -33,7 +33,7 @@ import DragPreview, { DragPreviewHandle, dragPreviewTransform } from "@/componen
 import DeckControls from "@/components/deck-builder/DeckControls";
 import DeckPhone from "@/components/deck-builder/DeckPhone";
 import { ownedPrintings } from "@/components/deck-builder/stage";
-import { useIsPhone } from "@/lib/useIsPhone";
+import { useIsUpright } from "@/lib/useIsPhone";
 import { gameAlert, gameConfirm } from "@/components/ui/GameDialog";
 import "@/components/deck-builder/deck-builder.css";
 
@@ -49,7 +49,7 @@ function mergeCards(base: Card[], extra: Card[]): Card[] {
 
 export default function DeckBuilder() {
     const { activeSeriesId, collection, saveDeck, savedDecks, deleteDeck, bannedCardIds } = useProgression();
-    const isPhone = useIsPhone();
+    const isPhone = useIsUpright();
     useWelcome("deck-builder", true);
     const tour = useTour();
     // Cosmetic ban list (Phase 5): banned cards are greyed in the search panel and

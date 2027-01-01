@@ -1,7 +1,5 @@
 
 import { useState, useEffect } from "react";
-import StonePanel from "@/components/ui/StonePanel";
-import ParchmentInput from "@/components/ui/ParchmentInput";
 import Dropdown from "@/components/ui/Dropdown";
 import { fetchAllSets, CardSet } from "@/lib/api";
 
@@ -115,27 +113,25 @@ export default function CollectionFilters({ onFilterChange, className = "", hide
     const handleReset = () => setFilters(DEFAULT_FILTERS);
 
     return (
-        <div className={`flex flex-col gap-4 w-64 ${className}`}>
-            <StonePanel className="flex-1 overflow-y-auto max-h-[calc(100vh-120px)] hide-scrollbar">
-                <div className="flex flex-col gap-4">
-                    <div className="flex items-center justify-between mb-2">
-                        <h2 className="text-xl font-black text-white">Filters</h2>
-                        <button onClick={handleReset} className="text-xs text-red-400 hover:text-red-300 underline">Reset</button>
+        <div className={`cf ${className}`}>
+                    <div className="cf__head">
+                        <h2>Filters</h2>
+                        <button type="button" onClick={handleReset} className="slots__quiet">Reset</button>
                     </div>
 
                     {/* Search */}
                     {!hideSearch && <div className="flex flex-col gap-1">
-                        <ParchmentInput
+                        <input
                             type="text"
                             placeholder="Search cards..."
                             value={filters.search}
                             onChange={(e) => handleChange('search', e.target.value)}
-                            className="w-full"
+                            className="slots__field"
                         />
                     </div>}
 
                     {/* Filter Groups */}
-                    <div className="flex flex-col gap-2">
+                    <div>
                         <FilterGroup label="Set">
                             <FilterSelect
                                 label="Set"
@@ -213,60 +209,58 @@ export default function CollectionFilters({ onFilterChange, className = "", hide
                         </FilterGroup>
 
                         <FilterGroup label="ATK">
-                            <div className="flex gap-2">
-                                <ParchmentInput
+                            <div className="cf__range">
+                                <input
                                     type="number"
-                                    placeholder="Min"
+                                    placeholder="Min" aria-label="Lowest"
                                     value={filters.atkMin}
                                     onChange={(e) => handleChange('atkMin', e.target.value)}
-                                    className="w-full text-center"
+                                    className="slots__field"
                                 />
-                                <span className="text-white self-center">-</span>
-                                <ParchmentInput
+                                <span>–</span>
+                                <input
                                     type="number"
-                                    placeholder="Max"
+                                    placeholder="Max" aria-label="Highest"
                                     value={filters.atkMax}
                                     onChange={(e) => handleChange('atkMax', e.target.value)}
-                                    className="w-full text-center"
+                                    className="slots__field"
                                 />
                             </div>
                         </FilterGroup>
 
                         <FilterGroup label="DEF">
-                            <div className="flex gap-2">
-                                <ParchmentInput
+                            <div className="cf__range">
+                                <input
                                     type="number"
-                                    placeholder="Min"
+                                    placeholder="Min" aria-label="Lowest"
                                     value={filters.defMin}
                                     onChange={(e) => handleChange('defMin', e.target.value)}
-                                    className="w-full text-center"
+                                    className="slots__field"
                                 />
-                                <span className="text-white self-center">-</span>
-                                <ParchmentInput
+                                <span>–</span>
+                                <input
                                     type="number"
-                                    placeholder="Max"
+                                    placeholder="Max" aria-label="Highest"
                                     value={filters.defMax}
                                     onChange={(e) => handleChange('defMax', e.target.value)}
-                                    className="w-full text-center"
+                                    className="slots__field"
                                 />
                             </div>
                         </FilterGroup>
                     </div>
 
                     {/* Sort */}
-                    <div className="flex flex-col gap-1 mt-2 pt-2 border-t border-white/10">
-                        <label className="text-xs font-bold text-primary uppercase drop-shadow-sm">Sort By</label>
+                    <div className="cf__sort">
+                        <span className="cf__label">Sort by</span>
                         <Dropdown
                             label="Sort by"
                             value={filters.sort}
                             onChange={(sort) => setFilters((prev) => ({ ...prev, sort }))}
                             options={SORT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-                            className="parchment-bg border-2 border-wood-border rounded-xl px-4 py-2 text-ink font-bold font-serif focus:border-primary shadow-inner transition-all opacity-90 focus:opacity-100 w-full"
+                            className="slots__field"
                         />
                     </div>
 
-                </div>
-            </StonePanel>
         </div>
     );
 }
@@ -275,14 +269,11 @@ function FilterGroup({ label, children }: { label: string, children: React.React
     const [isOpen, setIsOpen] = useState(false);
 
     return (
-        <div className="border-b border-white/10 pb-2 last:border-0">
-            <button
-                onClick={() => setIsOpen(!isOpen)}
-                className="flex items-center justify-between w-full text-left py-1 hover:bg-white/5 rounded px-1 transition-colors"
-            >
-                <span className="text-xs font-bold text-primary uppercase drop-shadow-sm">{label}</span>
+        <div className="cf__group">
+            <button type="button" className="cf__toggle" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
+                <span className="cf__label">{label}</span>
                 <svg
-                    className={`w-4 h-4 text-primary transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+                    className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -312,7 +303,7 @@ function FilterSelect({ value, onChange, options, label, disabled = false }: {
             onChange={onChange}
             disabled={disabled}
             options={options.map((o) => ({ value: o, label: o }))}
-            className="parchment-bg border-2 border-wood-border rounded-xl px-3 py-1.5 text-ink font-bold font-serif focus:border-primary shadow-inner transition-all opacity-90 focus:opacity-100 w-full text-xs"
+            className="slots__field"
         />
     );
 }

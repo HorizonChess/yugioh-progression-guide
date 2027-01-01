@@ -304,7 +304,7 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
     const tile = (key: string, on: boolean, label: string, face: ReactNode, sub: string, won: string, pick: () => void) => (
         <button key={key} type="button" role="radio" aria-checked={on} aria-label={label} className={`op-tile ${on ? "is-on" : ""}`} disabled={busy} onClick={() => { pick(); setDoor(true); }}>
             {face}
-            <span className="op-tile__name">{label}</span>
+            <span className="op-tile__name" style={{ "--fit": Math.min(1, 8 / Math.max(...label.split(" ").map((w) => w.length))) } as React.CSSProperties}>{label}</span>
             <small>{sub}</small>
             {won && <em className="op-tile__record" aria-label={`Your record: ${won}`}>{won}</em>}
         </button>

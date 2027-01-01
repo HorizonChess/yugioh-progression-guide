@@ -667,7 +667,7 @@ export function createPackStage(stage: HTMLElement, o: StageOptions): PackStage 
                 turn(el);
                 Sfx.flip();
                 later(() => {
-                    revealFx(el, o.cards[i]!.tier, false);
+                    revealFx(el, o.cards[i]!.tier, false, stage.getBoundingClientRect().top + 8);
                     later(() => {
                         busy = false;
                         if (then) later(() => (putDown(), then()), 500);

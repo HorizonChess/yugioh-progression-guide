@@ -137,11 +137,14 @@ export default function PackStageView({
                 </div>
                 <div className="text-center min-w-0 md:w-1/3">
                     <h2 className="text-base md:text-3xl font-black text-white drop-shadow-md leading-none truncate" style={{ fontFamily: "var(--font-display)" }}>{set.set_name}</h2>
-                    <p className="text-primary font-bold text-sm md:text-lg leading-none mt-1">Pack {packIndex + 1} of {packCount}</p>
+                    <p className="ps-count">Pack {packIndex + 1} of {packCount}</p>
                 </div>
                 <div className="flex justify-end md:w-1/3">
                     <button onClick={toggleSound} className="ps-btn" aria-pressed={sound} aria-label={sound ? "Sound on" : "Sound off"}>
-                        {sound ? "🔊" : "🔈"}
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                            <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" fill="currentColor" />
+                            {sound ? <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /> : <path d="m16 9.5 5 5m0-5-5 5" />}
+                        </svg>
                     </button>
                 </div>
             </header>

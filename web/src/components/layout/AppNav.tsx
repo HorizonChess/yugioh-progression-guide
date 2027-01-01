@@ -52,7 +52,7 @@ const TAB_LABELS: Record<string, string> = { "/collection": "Cards", "/deck-buil
 const stageLine = (series: { currentSetIndex: number; mode?: string; members: Member[]; rival?: { id: string; duelist: string } } | null | undefined, userId?: string | null) => {
     if (!series) return "No run picked";
     const rival = rivalOf(series, userId)?.name;
-    return `Stage ${series.currentSetIndex + 1} · ${rival ? `vs ${rival}` : series.mode === "duo" ? "Duo" : "Solo"}`;
+    return <>Stage {series.currentSetIndex + 1}<span className="stage-rival"> · {rival ? `vs ${rival}` : series.mode === "duo" ? "Duo" : "Solo"}</span></>;
 };
 
 const useNavPath = () => usePathname().replace(/(.)\/$/, "$1"); // trailingSlash makes it "/timeline/"
