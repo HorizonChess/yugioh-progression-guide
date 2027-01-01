@@ -16,8 +16,8 @@ import { WIN_SEARCH, WinSearch } from "@ygo/duel/net/win-search";
  * it fails (an old phone, no connection), the game goes on with the hand-made bot (bot.ts).
  */
 
-/** The net playing: the one before it (now-00240) taught from its look-ahead's own corrections. 51.4% to 51.6% against it on three sets of deals (2,800, ± 0.7 each), and level or better against five other opponents. */
-export const NET_BOT = "taught-00240";
+/** The net playing: the one before it (taught-00240) taught for another round on the decks bot rivals build and on placed tournament decks. 52.6% ± 0.6 against it on rivals' decks, 56.1% ± 1.5 from set 82 on (duel/README.md). */
+export const NET_BOT = "rivals-00001";
 
 /**
  * How each level plays the same net. All make the move they rate best; the easier ones overlook some of their Spells and

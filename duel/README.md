@@ -1,0 +1,95 @@
+# duel: the engine wrapper, the bot, and the bot rivals' deck building
+
+| Where | What |
+| --- | --- |
+| [src/session.ts](src/session.ts), [src/engine.ts](src/engine.ts) | A duel on ocgcore (WebAssembly), and the card scripts and data it needs |
+| [src/net/](src/net/) | The trained bot: what it sees, the net, its look-ahead and its search for a win this turn |
+| [src/bot.ts](src/bot.ts) | The hand-made bot: plays when the net can't be loaded, and is the yardstick the net is measured against |
+| [src/deck/](src/deck/) | How a bot rival builds, keeps and changes its decks, and spends its prizes |
+
+## The bot
+
+Every level plays one neural net (`NET_BOT` in [web/src/lib/duel/net-bot.ts](../web/src/lib/duel/net-bot.ts), files in
+`web/public/bot`), trained by self-play in a separate project (ygo-selfplay). It runs in the player's browser. It sees only
+what a player would: its own cards (with what is left of its deck), the field, both Graveyards, and what the rival has shown.
+
+- **Easy and Normal** overlook some of their Spells and Traps for a turn.
+- **Hard** overlooks nothing, looks for a win this turn, and looks ahead as far as the device can: its likeliest moves are
+  played on in copies of the duel against guesses of the hidden cards.
+
+### The net playing now: `rivals-00001`
+
+The net before it (`taught-00240`) taught for another round on the decks it has to pilot in a run: 2,279 duels (123,734
+decisions, each corrected by look-ahead), 37.5% with decks the rivals built, 37.5% with placed tournament decks, 25% with the
+earlier mix.
+
+Against `taught-00240`, both playing the same decks with sides swapped, without look-ahead (2,500 deals):
+
+| Sets | Won | Elo |
+| --- | --- | --- |
+| 1-19 | 51.8% ± 1.3 | +13 ± 9 |
+| 20-49 | 51.3% ± 0.9 | +9 ± 6 |
+| 50-81 | 53.3% ± 1.1 | +23 ± 8 |
+| 82 on | 56.1% ± 1.5 | +42 ± 10 |
+| All | 52.6% ± 0.6 | +18 ± 4 |
+
+With look-ahead on both sides, as on Hard, the two came out level: 48.8% ± 2.7 over 123 deals. That's too few to tell a small gain from none.
+
+To replace it: export a snapshot with ygo-selfplay's `scripts/export-app-bot.ts`, then change the name in `net-bot.ts`, the
+tests and the lab scripts (search for the old name). Elo here is on the lab's own scale, from bots playing bots; it says
+nothing exact about people.
+
+## Bot rivals: how they build decks
+
+A rival (Kaiba, Joey, Pegasus or Yami Yugi) opens as many packs as the player, by the same rules, and builds only from what it pulled.
+[api/src/game/rival.ts](../api/src/game/rival.ts) runs it on the server; the thinking is here.
+
+1. **Reading the cards** ([profile.ts](src/deck/profile.ts)). Each card's Lua script says what it does (destroy, draw, search,
+   revive...), what it works with, what it can't do without (a Ritual Monster's Spell, a partner by name, the card a monster
+   destroys itself without) and what it costs its own side. There are no rules for single cards.
+2. **Judging a whole deck** ([builder.ts](src/deck/builder.ts), `measure`). Never card by card: what a card is worth counts
+   for as much as it can be used in *this* deck. On top come
+   - its links: searchers with targets, fusions with their parts, Extra Deck monsters it can really make;
+   - **company**: the partners and payoffs a card travelled with in real decks. A package counts once it's together;
+   - the deck's shape: monsters, Tributes, Traps, and cards that get in each other's way;
+   - cards waiting for a partner (a small price) and cards that will hardly ever have one (a large one);
+   - monsters that only stand there, past the number people ran that year.
+3. **The year** ([lore.ts](src/deck/lore.ts), [plans.ts](src/deck/plans.ts)). What was played, which kinds of decks placed and
+   which cards kept company, by year, learned from 1,015 placed tournament decks (Format Library). Copies follow the banlist
+   of the set being played: forbidden and limited cards are one copy, semi-limited two.
+4. **Searching.** It starts from its best cards, from each kind of deck it has cards for, and from packages, then swaps
+   single cards, pairs and whole packages for as long as the deck gets better.
+5. **The weights** ([weights.ts](src/deck/weights.ts)) are learned from 43,135 duels between built decks: which of two decks won.
+   `SENSE` is the small part set by hand.
+
+Then [mind.ts](src/deck/mind.ts) plays the run: it keeps up to three different decks, trusts each more or less by its results,
+switches away from one that keeps losing, and gives more worth to answers to what the player has shown it, most of all in
+duels it lost. Prizes go through the same judgement: the card that betters its decks most (a missing partner counts), the ban that
+hurts the player and not itself, a reroll for a set that did nothing for it.
+
+### Measured
+
+Decks from the same cards, the same bot on both sides, 3,000 duels on 180 collections each:
+
+| Sets | Against the version before | Against the one before that |
+| --- | --- | --- |
+| 1-19 | 52.0% ± 2.3 | 50.3% ± 2.2 |
+| 20-60 | 53.4% ± 1.5 | 51.9% ± 1.4 |
+| 61 on | 65.7% ± 2.4 | 65.4% ± 2.1 |
+| All | 56.4% ± 1.2 | 55.7% ± 1.2 |
+
+(The second column's collections also helped choose the settings; the first's were new.)
+
+Since then attack counts for much less, and cards that call on the Extra Deck bring what they call or stay out. Directly against
+the version measured above (3,000 duels; these collections also helped choose how much attack should count): 54.2% ± 1.1, 54.3% in sets 1-19,
+55.1% in 20-60 and 52.8% from 61 on, with 1.5 monsters a deck that only stand there instead of 5.
+
+**Known limits.** The weights come from bots playing bots, where big attackers win more than they might against a person, even with their worth cut. Late
+decks are often strong cards with a package or two, not a whole theme.
+
+### Changing it
+
+Scripts are in [api/scripts/deck-lab](../api/scripts/deck-lab). `quick.ts` tries one idea in about a minute on saved
+collections; only what wins there deserves a long run. `varied-pairs.ts` and `learn.ts` learn the weights, `lore.ts` reads the
+tournament decks again, `road.ts` with `web/scripts/drivers/draw-decks.mjs` draws decks along a run. Raise `BUILDER` in
+`api/src/game/rival.ts` afterwards, so that rivals in running games think again.
