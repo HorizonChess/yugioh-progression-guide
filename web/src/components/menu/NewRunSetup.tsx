@@ -3,7 +3,7 @@
 import MenuHead from "@/components/menu/MenuHead";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { DUELISTS, PACKS_PER_SET_OPTIONS, duelistById } from "@ygo/shared";
+import { PACKS_PER_SET_OPTIONS, RIVAL_IDS, duelistById } from "@ygo/shared";
 import { faceStyle } from "@/components/duel/duelist-face";
 import Dropdown from "@/components/ui/Dropdown";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
@@ -112,9 +112,10 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
                         <>
                             <span className="slots__label" id="setup-rival">Your rival</span>
                             <div className="setup__rivals" role="group" aria-labelledby="setup-rival">
-                                {DUELISTS.map((d) => (
+                                {RIVAL_IDS.flatMap((id) => duelistById(id) ?? []).map((d) => (
                                     <button key={d.id} type="button" className="setup__rival" aria-pressed={duelist === d.id} aria-label={`${d.name}, rated ${d.rating}`} title={d.name} onClick={() => setDuelist(d.id)}>
                                         <span style={faceStyle(d)} />
+                                        <b>{d.name}</b>
                                         <small>{d.rating}</small>
                                     </button>
                                 ))}

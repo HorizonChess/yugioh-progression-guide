@@ -66,11 +66,13 @@ async function run(duelist = 'joey') {
 const reward = (prizeId: PrizeId): RewardEntry => ({ id: new ObjectId().toHexString(), prizeId, wonFromPackName: TIMELINE[0]!, wonFromSetIndex: 0, wonDate: new Date().toISOString(), status: 'available' });
 
 describe.skipIf(!engineDataAvailable())('a solo run against a bot rival', () => {
-    it('only a solo run has one, and it is a duelist of the roster', async () => {
+    it('only a solo run has one, and it is one of the four rivals', async () => {
         const { call, series } = await run();
         expect(series.rival.duelist).toBe('joey');
         expect((await call('POST', '/api/series', { name: 'X', mode: 'duo', startSetIndex: 0, packsPerSet: 12, rival: 'joey' })).statusCode).toBe(400);
         expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 12, rival: 'nobody' })).statusCode).toBe(400);
+        // A duelist of the arena, but no rival.
+        expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 12, rival: 'yami_marik' })).statusCode).toBe(400);
     });
 
     it('opens as many packs as the player once, and builds legal decks from them', async () => {

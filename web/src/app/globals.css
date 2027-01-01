@@ -1395,9 +1395,10 @@ body:has(.closeup) .guide-spot--card { display: none; }
 .setup__choice:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }
 .setup__sets { margin-top: 10px; }
 /* The duelists to race, weakest to strongest: their faces, and how well they duel. */
-.setup__rivals { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 8px 4px; }
-.setup__rival { display: grid; justify-items: center; gap: 4px; padding: 4px 0; cursor: pointer; }
-.setup__rival span { width: 50px; height: 50px; border-radius: 50%; background: #1a120a no-repeat 50% 1% / auto 330%; box-shadow: inset 0 0 0 2px rgba(224, 181, 79, 0.45), 0 2px 6px rgba(0, 0, 0, 0.6); }
+.setup__rivals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.setup__rival { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 6px; padding: 6px 0; cursor: pointer; }
+.setup__rival b { font: 600 12px/1.2 var(--font-main); color: #e8dcc0; text-align: center; text-wrap: balance; }
+.setup__rival span { width: 64px; height: 64px; border-radius: 50%; background: #1a120a no-repeat 50% 1% / auto 330%; box-shadow: inset 0 0 0 2px rgba(224, 181, 79, 0.45), 0 2px 6px rgba(0, 0, 0, 0.6); }
 .setup__rival small { font: 400 11px/1 var(--font-techno); color: #a99d80; }
 .setup__rival:hover span { box-shadow: inset 0 0 0 2px #ffd76a, 0 2px 6px rgba(0, 0, 0, 0.6); }
 .setup__rival[aria-pressed="true"] span { box-shadow: inset 0 0 0 2px #ffe08a, 0 0 14px rgba(255, 200, 90, 0.7); }
