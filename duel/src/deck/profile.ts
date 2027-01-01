@@ -91,6 +91,8 @@ export interface Profile {
         boost: boolean;
         protects: boolean;
         stall: boolean;
+        /** Keeps monsters of this Level or more from attacking on both sides, its owner's too (Gravity Bind: 4); 0 if it doesn't. */
+        stopsAll: number;
         /** Works as a Fusion Spell. */
         fuses: boolean;
         /** Answers the rival's play (Traps and Quick Effects). */
@@ -322,6 +324,9 @@ function roleOf(zones: number, near: string): Link['role'] {
     return 'use';
 }
 
+/** The head, both arms and both legs. */
+const EXODIA = [33396948, 7902349, 70903634, 44519536, 8124921];
+
 const canonOf = (engine: Engine, code: number) => engine.codeByName(engine.name(code)) ?? code;
 const profiles = new WeakMap<Engine, Map<number, Profile>>();
 
@@ -357,26 +362,61 @@ function read(engine: Engine, code: number): Profile {
         } else links.push(link);
     };
 
+    // A Spell or Trap's own activation: what it can't be played without.
+    const playing = new Set<string>();
+    if (!isMonster) for (const chunk of text.split(/Effect\.CreateEffect\(/).slice(1)) {
+        if (!/EFFECT_TYPE_ACTIVATE/.test(chunk)) continue;
+        for (const m of chunk.split(/\bRegisterEffect\(/)[0]!.matchAll(/Set(?:Condition|Cost|Target)\(s\.(\w+)\)/g)) playing.add(m[1]!);
+    }
+    const sure = new Set<Link>();
+    /** Whether all it does on the rival's side is to cards of one kind or name (Dragon Piper). */
+    let narrow: boolean | null = null;
+
     // Every search of its owner's own zones, in the function it's in.
-    for (const body of functions.values()) {
+    for (const [name, body] of functions) {
         for (const m of body.matchAll(/Duel\.(\w+)\(/g)) {
             const call = m[1]!;
             const args = callArgs(body, m.index + m[0].length);
             const look = LOOKS[call];
             if (look) {
-                if ((args[look.own - 1] ?? 'tp') !== 'tp') continue;
+                if (!/^(tp|\w+:GetControler\(\)|e:GetHandlerPlayer\(\))$/.test(args[look.own - 1] ?? 'tp')) continue;
                 const own = number(args[look.own] ?? '', s.known) ?? 0;
                 const rival = number(args[look.own + 1] ?? '', s.known) ?? 0;
+                // `Card.IsSetCard` with what it tests for at the end of the call.
+                const plain = /^Card\.(Is\w+)$/.exec(args[look.filter] ?? ''), after = args.slice(look.own + (look.count === null ? 3 : 5));
+                const any = plain && after.length ? [testClause(plain[1]!, after, s)] : filterClauses(args[look.filter] ?? '', s);
+                if (rival & (FIELD_ZONES | ZONE.GRAVE)) narrow = (narrow ?? true) && any.every((c) => c.codes || c.race);
                 if (!own || (own & ZONE.EXTRA && !(own & ~ZONE.EXTRA))) continue;
-                const any = filterClauses(args[look.filter] ?? '', s);
                 // The chk line of a target or cost: without one, the effect can't be used (one on the rival's side will do).
                 const need = call.startsWith('IsExisting') && !(rival & (FIELD_ZONES | ZONE.GRAVE)) && !/\bor\b/.test(body.slice(0, m.index).split('\n').pop() ?? '');
                 const near = `${body}\n${args[look.filter]?.startsWith('s.') ? functions.get(args[look.filter]!.slice(2)) ?? '' : ''}`;
                 add({ role: roleOf(own, near), zones: own, any, count: look.count === null ? 1 : Number(args[look.count]) || 1, need });
+                if (need && playing.has(name)) sure.add(links.at(-1)!);
             } else if (/^(Check|Select)ReleaseGroup/.test(call)) {
                 const at = args.findIndex((a) => /^(s\.|aux\.|Card\.|function)/.test(a));
                 if (at >= 0) add({ role: 'cost', zones: ZONE.MZONE, any: filterClauses(args[at]!, s), count: Number(args[at + 1]) || 1, need: true });
             }
+        }
+    }
+
+    // One piece of Exodia is worth nothing without the other four.
+    if (EXODIA.includes(code)) for (const other of EXODIA) if (other !== code) add({ role: 'use', zones: ZONE.HAND, any: [{ codes: [other] }], count: 1, need: true });
+
+    // A monster that comes out by giving up cards named one by one (Gate Guardian): it needs each of them.
+    for (const m of (functions.get('spcon') ?? '').matchAll(/:Filter\(Card\.IsCode,\s*nil,\s*(\w+)\)/g)) {
+        const named = number(m[1]!, s.known);
+        if (named) add({ role: 'cost', zones: ZONE.MZONE, any: [{ codes: [named] }], count: 1, need: true });
+    }
+
+    // A Spell or Trap that waits for something to happen to one of its owner's cards of a kind (D - Counter: an attack on a Destiny HERO).
+    if (!isMonster) for (const m of text.matchAll(/SetCondition\(s\.(\w+)\)/g)) {
+        const own = functions.get(m[1]!) ?? '', said = own + [...own.matchAll(/s\.(\w+)/g)].map((x) => functions.get(x[1]!) ?? '').join('\n');
+        if (!/:Is(Previous)?Controler\(tp\)/.test(said) || /IsControler\(1-tp\)/.test(said)) continue;
+        for (const t of said.matchAll(/(?<!not \w*):(Is(?:Previous)?(?:SetCard|Race|Code|Attribute)(?:OnField)?)\(([^)]*)\)/g)) {
+            const c = testClause(t[1]!.replace(/Previous|OnField/g, ""), t[2]!.split(','), s);
+            if (!Object.keys(c).length) continue;
+            add({ role: 'use', zones: ZONE.MZONE, any: [{ ...c, types: [T.MONSTER] }], count: 1, need: true });
+            sure.add(links.at(-1)!);
         }
     }
 
@@ -431,8 +471,9 @@ function read(engine: Engine, code: number): Profile {
     const draws = [...text.matchAll(/CATEGORY_DRAW,\s*nil,\s*0,\s*(tp|PLAYER_ALL),\s*(\d+)/g)].map((m) => (m[1] === 'tp' ? Number(m[2]) : 0));
 
     const does: Profile['does'] = {
-        removal: removes && !onlyBackrow,
-        wipe: removes && groups && !onlyBackrow && !/Select(MatchingCard|Target)\(/.test(text),
+        // (Not what only ever takes the smallest monsters, or one kind of card.)
+        removal: (removes && !onlyBackrow) && narrow !== true && !/Is(Attack|Defense)Below\(500\)|Get(Attack|Defense)\(\)\s*<=\s*500\b/.test(text),
+        wipe: (removes && groups && !onlyBackrow && !/Select(MatchingCard|Target)\(/.test(text)) && narrow !== true,
         backrow: removes && /LOCATION_(ONFIELD|SZONE)/.test(text) && (spellTraps || /LOCATION_ONFIELD/.test(text)) || (/TYPE_TRAP/.test(text) && /EFFECT_(DISABLE|CANNOT_TRIGGER|CANNOT_ACTIVATE)\b/.test(text) && !/CATEGORY_/.test(text)),
         draw: draws.length ? Math.max(...draws) : harms('DRAW') ? 1 : 0,
         search: links.some((l) => l.zones & ZONE.DECK && l.role !== 'mill'),
@@ -444,14 +485,15 @@ function read(engine: Engine, code: number): Profile {
         heal: harms('RECOVER'),
         boost: links.some((l) => l.role === 'boost' || l.role === 'equip') || /CATEGORY_ATKCHANGE|EFFECT_UPDATE_ATTACK/.test(text),
         protects: /EFFECT_INDESTRUCTABLE|EFFECT_CANNOT_BE_EFFECT_TARGET|EFFECT_IMMUNE_EFFECT|EFFECT_DESTROY_REPLACE/.test(text),
-        stall: /EFFECT_(CANNOT_ATTACK(?!_ANNOUNCE)\w*|AVOID_BATTLE_DAMAGE|CANNOT_SELECT_BATTLE_TARGET)/.test(text) && /SetTargetRange\(\s*(0|LOCATION_MZONE|1)\s*,/.test(text),
+        stopsAll: !isMonster && /EFFECT_CANNOT_ATTACK\)[\s\S]{0,160}SetTargetRange\(LOCATION_MZONE,\s*LOCATION_MZONE\)/.test(text) ? Number(/(?:GetLevel\(\)\s*>=\s*|IsLevelAbove\()(\d+)/.exec(text)?.[1] ?? 1) : 0,
+        stall: /EFFECT_(CANNOT_ATTACK\w*|AVOID_BATTLE_DAMAGE|CANNOT_SELECT_BATTLE_TARGET)/.test(text) && /SetTargetRange\(\s*(0|LOCATION_MZONE|1)\s*,/.test(text),
         fuses,
         answers: !isMonster ? (data.type & T.TRAP) !== 0 || (data.type & T.QUICKPLAY) !== 0 : /EFFECT_TYPE_QUICK_O/.test(text),
         handCost: /DiscardHand|IsDiscardable|Cost\.Discard/.test(text),
     };
 
     // A Spell or Trap with several effects isn't dead without what one of them looks for.
-    if (!isMonster && effects > 2) for (const l of links) if (l.role !== 'equip' && l.role !== 'ritual') l.need = false;
+    if (!isMonster && effects > 2) for (const l of links) if (!sure.has(l) && l.role !== 'equip' && l.role !== 'ritual') l.need = false;
 
     return {
         code, canon: canonOf(engine, code), type: data.type, level: data.level, atk: Math.max(0, data.attack), def: Math.max(0, data.defense), race: Number(data.race), attribute: data.attribute,

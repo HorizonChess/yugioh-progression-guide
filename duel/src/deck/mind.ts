@@ -77,7 +77,7 @@ export function against(engine: Engine, mind: Mind, weights: DeckWeights): DeckW
     // Little seen, little changed: full weight after about three duels.
     const sure = Math.min(1, mind.duels / 3), t = threats(engine, mind);
     const plus: Partial<Record<(typeof TRAITS)[number], number>> = {
-        backrow: 0.16 * t.backrow - 0.05 * (1 - t.backrow),
+        backrow: 0.12 * t.backrow - 0.05 * (1 - t.backrow),
         removalMonster: 0.06 * t.big, removalSpell: 0.08 * t.big, removalTrap: 0.08 * t.big, steal: 0.08 * t.big,
         wipe: 0.1 * t.many, stall: 0.05 * t.big, negate: 0.06 * t.effects,
     };
@@ -194,7 +194,10 @@ export function pickBan(engine: Engine, mind: Mind, may: (code: number) => boole
 
 /** The banned card to free: what it gains from having it back, less what its rival does (if they've shown it). Null: none is worth it yet. */
 export function pickUnban(engine: Engine, mind: Mind, owned: ReadonlyMap<number, number>, banned: readonly number[], weights: DeckWeights): number | null {
-    const value = (c: number) => worthOf(engine, c, weights) * (Math.min(3, owned.get(c) ?? 0) - (mind.seen[c] ? 2 : 0.5));
+    // Worth is only ever more or less than another card's: here, than the middling card of the deck it plays.
+    const main = (mind.decks.find((d) => d.id === mind.playing)?.main ?? []).map((c) => worthOf(engine, c, weights)).sort((a, b) => a - b);
+    const usual = main[main.length >> 1] ?? 0;
+    const value = (c: number) => (worthOf(engine, c, weights) - usual) * (Math.min(3, owned.get(c) ?? 0) - (mind.seen[c] ? 2 : 0.5));
     const best = [...banned].sort((a, b) => value(b) - value(a))[0];
     return best !== undefined && value(best) > 0.05 ? best : null;
 }

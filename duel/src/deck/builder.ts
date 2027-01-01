@@ -16,6 +16,9 @@ import { EXTRA_TYPES, T, ZONE, fitsAny, isParticular, profileOf, type Clause, ty
  * The search starts from several ideas (the strongest cards, and each theme or combination the
  * collection has enough of), swaps cards while the score rises, and keeps the best deck found.
  *
+ * Some of it is sense built in on top (SENSE): a card that can't be played is a hole in the deck, and
+ * every Tribute monster past the first few clogs the hand more than the last.
+ *
  * What everything is worth (weights.ts) was learned from duels between decks built this way:
  * api/scripts/deck-lab.
  */
@@ -38,7 +41,7 @@ export const TRAITS = [
     'low', 'lowAtk', 'lowAtk2', 'lowDef', 'mid', 'midAtk', 'high', 'highAtk', 'special', 'selfSummon',
     'effect', 'flip', 'tuner', 'spirit', 'gemini', 'union', 'pendulum',
     'quick', 'continuous', 'equip', 'field', 'ritualSpell',
-    'removalMonster', 'removalSpell', 'removalTrap', 'wipe', 'backrow', 'draw', 'search', 'revive', 'negate', 'steal', 'discards', 'burn', 'heal', 'boost', 'protects', 'stall', 'fuses', 'answers', 'handCost',
+    'removalMonster', 'removalSpell', 'removalTrap', 'wipe', 'backrow', 'draw', 'search', 'revive', 'negate', 'steal', 'discards', 'burn', 'heal', 'boost', 'protects', 'stall', 'fuses', 'answers', 'handCost', 'blank',
 ] as const;
 
 export function traitsOf(p: Profile): Record<(typeof TRAITS)[number], number> {
@@ -57,6 +60,8 @@ export function traitsOf(p: Profile): Record<(typeof TRAITS)[number], number> {
         removalMonster: on(monster && d.removal), removalSpell: on(spell && d.removal), removalTrap: on(trap && d.removal), wipe: on(d.wipe), backrow: on(d.backrow),
         draw: Math.min(3, d.draw), search: on(d.search), revive: on(d.revive), negate: on(d.negate), steal: on(d.steal), discards: on(d.discards), burn: on(d.burn), heal: on(d.heal),
         boost: on(d.boost), protects: on(d.protects), stall: on(d.stall), fuses: on(d.fuses), answers: on(monster && d.answers), handCost: on(d.handCost),
+        // A Spell or Trap that does nothing the builder can name: filler, unless duels say otherwise.
+        blank: on(!monster && !p.links.some((l) => isParticular(l)) && !Object.entries(d).some(([k, x]) => x && k !== 'handCost' && k !== 'discards' && k !== 'heal')),
     };
 }
 
@@ -75,7 +80,7 @@ const MAIN = 40;
 const buckets = (name: string, tops: number[]) => [...tops.map((t) => `${name}<=${t}`), `${name}>${tops.at(-1)}`];
 const MONSTERS = [11, 14, 16, 18, 20, 22, 25], TRIBUTE1 = [0, 1, 2, 3, 4], TRIBUTE2 = [0, 1, 2, 3], TRAPS = [2, 5, 8, 11], STUCK = [0, 1, 2, 4];
 export const FEATURES = [
-    'dead', 'search', 'summon', 'mill', 'cost', 'use', 'boost', 'equip', 'material', 'ritual', 'bestFusion', 'bestSynchro', 'bestXyz', 'extraDepth', 'sameType', 'copies2', 'copies3',
+    'dead', 'search', 'summon', 'mill', 'cost', 'use', 'boost', 'equip', 'material', 'ritual', 'bestFusion', 'bestSynchro', 'bestXyz', 'extraDepth', 'sameType', 'copies2', 'copies3', 'tributeOver', 'monstersOver', 'trapsOver', 'specialOver', 'ownStall',
     ...buckets('monsters', MONSTERS), ...buckets('tribute1', TRIBUTE1), ...buckets('tribute2', TRIBUTE2), ...buckets('traps', TRAPS), ...buckets('special', STUCK),
 ] as const;
 const AT = Object.fromEntries(FEATURES.map((f, i) => [f, i])) as Record<string, number>;
@@ -221,14 +226,19 @@ export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number
     out.fill(0);
     let monsters = 0, tribute1 = 0, tribute2 = 0, traps = 0, stuck = 0;
     const types = new Map<number, number>();
+    let bodies = 0;
+    for (const i of deck) if (pool.cards[i]!.type & T.MONSTER) bodies += n[i]!;
     for (const i of deck) {
         const p = pool.cards[i]!, copies = n[i]!;
         let l = 1;
         for (const w of pool.wired[i]!) {
             const { zones, count, need } = w.link;
             if (!w.particular && !need) continue;
-            const k = total(w.fit, deck, n, i);
-            const chance = zones & ZONE.DECK ? inDeck(k) : drawn(k, count);
+            // (A monster that only fetches more of itself fetches nothing.)
+            const k = total(w.fit, deck, n, i) - (zones & ZONE.DECK && w.fit[i] ? copies - 1 : 0);
+            // An equip or a boost needs its monster on the field, not just drawn: how many of the deck's monsters it suits.
+            const suits = w.link.role === 'equip' || w.link.role === 'boost' ? Math.min(1, (1.25 * k) / Math.max(1, bodies)) : 1;
+            const chance = (zones & ZONE.DECK ? inDeck(k) : drawn(k, count)) * suits;
             if (need) l *= chance;
             if (w.particular) out[w.role]! += chance * copies;
         }
@@ -253,6 +263,19 @@ export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number
         } else if (p.type & T.TRAP) traps += copies;
     }
     for (const [name, tops, count] of [['monsters', MONSTERS, monsters], ['tribute1', TRIBUTE1, tribute1], ['tribute2', TRIBUTE2, tribute2], ['traps', TRAPS, traps], ['special', STUCK, stuck]] as const) out[bucketAt(name, tops as number[], count)] = 1;
+    // Past a healthy number, each one more is worse: the buckets above stop counting.
+    out[AT.tributeOver!] = Math.max(0, tribute1 + 2 * tribute2 - 3);
+    out[AT.monstersOver!] = monsters <= 22 ? 0 : monsters <= 29 ? (monsters - 22) ** 2 / 12 : 4.1 + 1.8 * (monsters - 29);
+    out[AT.trapsOver!] = Math.max(0, traps - 9);
+    out[AT.specialOver!] = Math.max(0, stuck - 3);
+    // Gravity Bind over one's own attackers.
+    for (const i of deck) {
+        const stops = pool.cards[i]!.does.stopsAll;
+        if (!stops || !monsters) continue;
+        let held = 0;
+        for (const j of deck) if (pool.cards[j]!.type & T.MONSTER && pool.cards[j]!.level >= stops && pool.cards[j]!.atk >= 1000) held += n[j]!;
+        out[AT.ownStall!]! += (n[i]! * held) / monsters;
+    }
     if (monsters) out[AT.sameType!] = Math.max(0, ...types.values()) / monsters;
     let depth = 0;
     for (const e of pool.extras) {
@@ -425,17 +448,19 @@ function shortlisted(pool: Pool, worth: number[], size: number, kept: ReadonlySe
             let partner = -Infinity, count = 0;
             for (let j = 0; j < worth.length; j++) if (w.fit[j] && j !== i) { partner = Math.max(partner, worth[j]!); count += pool.max[j]!; }
             if (count < w.link.count) { if (w.link.need) promise[i]! -= 2; continue; }
-            promise[i]! += 0.1;
-            for (let j = 0; j < worth.length; j++) if (w.fit[j] && j !== i && worth[i]! > 0) promise[j]! += 0.04;
+            promise[i]! += 0.03;
+            for (let j = 0; j < worth.length; j++) if (w.fit[j] && j !== i && worth[i]! > 0) promise[j]! += 0.004;
         }
     });
     for (const e of pool.extras) {
         if (!e.way) continue;
-        for (const part of e.way.parts) for (let j = 0; j < part.length; j++) if (part[j]) promise[j]! += e.way.kind === 'fusion' ? 0.15 * e.way.worth : 0.01;
+        for (const part of e.way.parts) for (let j = 0; j < part.length; j++) if (part[j]) promise[j]! += e.way.kind === 'fusion' ? 0.05 * e.way.worth : 0.002;
     }
     const keep = new Set([...promise.keys()].sort((a, b) => promise[b]! - promise[a]!).slice(0, size));
     // Enough plain bodies to fill a deck, whatever the rest looks like.
     for (const i of [...worth.keys()].filter((j) => pool.cards[j]!.type & T.MONSTER && pool.cards[j]!.level <= 4 && !pool.cards[j]!.special).sort((a, b) => worth[b]! - worth[a]!).slice(0, 25)) keep.add(i);
+    // And the best Spells and Traps.
+    for (const i of [...worth.keys()].filter((j) => !(pool.cards[j]!.type & T.MONSTER) && promise[j]! > -1).sort((a, b) => worth[b]! - worth[a]!).slice(0, 35)) keep.add(i);
     pool.cards.forEach((p, i) => { if (kept.has(p.code)) keep.add(i); });
     const at = [...keep];
     return wire(pool.engine, at.map((i) => ({ p: pool.cards[i]!, n: pool.max[i]! })), pool.extras.filter((e) => e.way).sort((a, b) => b.way!.worth - a.way!.worth).slice(0, 40).map((e) => e.p));
@@ -450,16 +475,16 @@ function ideas(pool: Pool, worth: number[]): number[][] {
         if (copies >= 2) found.push({ cards: unique, promise: extra + unique.map((i) => Math.max(-0.1, worth[i]!) * pool.max[i]!).sort((a, b) => b - a).slice(0, 14).reduce((a, b) => a + b, 0) });
     };
     pool.wired.forEach((ws, i) => {
-        for (const w of ws) if (w.particular) consider([i, ...[...w.fit.keys()].filter((j) => w.fit[j] && j !== i).sort((a, b) => worth[b]! - worth[a]!).slice(0, 8)], 0.1);
+        for (const w of ws) if (w.particular) consider([i, ...[...w.fit.keys()].filter((j) => w.fit[j] && j !== i).sort((a, b) => worth[b]! - worth[a]!).slice(0, 8)], 0.05);
     });
     for (const e of pool.extras) {
         if (!e.way || e.way.kind !== 'fusion') continue;
         const parts = e.way.parts.map((part) => [...part.keys()].filter((j) => part[j]).sort((a, b) => worth[b]! - worth[a]!)[0]!);
-        consider([...parts, ...(e.way.spell ? [...pool.fusers.keys()].filter((j) => pool.fusers[j]) : [])], e.way.worth * 0.3);
+        consider([...parts, ...(e.way.spell ? [...pool.fusers.keys()].filter((j) => pool.fusers[j]) : [])], e.way.worth * 0.15);
     }
     const sets = new Map<number, number[]>();
     pool.cards.forEach((p, i) => { for (const s of p.sets) { const k = s & 0xfff; sets.set(k, [...(sets.get(k) ?? []), i]); } });
-    for (const list of sets.values()) if (list.length > 2) consider(list, 0.2);
+    for (const list of sets.values()) if (list.length > 2) consider(list, 0.1);
     found.sort((a, b) => b.promise - a.promise);
     // Two ideas with the same heart are one.
     const out: number[][] = [[]], hearts = new Set<string>();
@@ -542,6 +567,7 @@ function finish(whole: Pool, pool: Pool, n: Uint8Array, worth: number[]): BuiltD
     const extra = wired.extras.map((e) => ({ code: e.p.code, v: e.way ? reach(wired, e.way, deck, n) * e.way.worth : 0 })).filter((e) => e.v > 0).sort((a, b) => b.v - a.v).slice(0, 15).map((e) => e.code);
     const side = [...worth.keys()]
         .filter((i) => n[i]! < pool.max[i]! && (pool.cards[i]!.does.backrow || pool.cards[i]!.does.removal) && !pool.wired[i]!.some((w) => w.link.need && w.particular))
+        .filter((i) => worth[i]! > 0)
         .sort((a, b) => worth[b]! - worth[a]!).flatMap((i) => Array.from({ length: pool.max[i]! - n[i]! }, () => pool.cards[i]!.code)).slice(0, 15);
     return { main, extra, side };
 }

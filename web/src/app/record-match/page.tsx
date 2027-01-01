@@ -204,7 +204,7 @@ export default function RecordMatchPage() {
                             {pack && <img src={pack} alt={`${currentSet?.set_name ?? ""} pack`} />}
                             <div className="rm-medal" aria-hidden={!won}><b>{won?.short}</b></div>
                         </div>
-                        <small>Your opponent</small>
+                        <small>{foe ? "Dueling on" : "Your opponent"}</small>
                         <b className="rm-foe__name rm-gilt">{pending?.setName ?? currentSet?.set_name ?? "Unknown duelist"}</b>
                         <div className="rm-stats">
                             <div className="rm-stat"><small>Win rate</small><b>{winRate}</b></div>

@@ -1,0 +1,74 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { seededRng } from '@ygo/shared';
+import type { Engine } from '@ygo/duel/engine';
+import { buildDeck } from '@ygo/duel/deck/builder';
+import { chooseDeck, learnFrom, newMind, pickBan, pickCard, pickUnban, rethink, type Mind } from '@ygo/duel/deck/mind';
+import { WEIGHTS } from '@ygo/duel/deck/weights';
+import { engineDataAvailable, loadEngine } from '../src/duel/engine';
+
+/** A first set's worth of plain cards: 45 playable ones, so anything silly in a deck was a choice. */
+const PLAIN = ['Skull Red Bird', 'Uraby', 'Witty Phantom', 'Hitotsu-Me Giant', 'Beaver Warrior', 'Giant Soldier of Stone', 'Celtic Guardian', 'Mystical Elf', 'Silver Fang', 'Tyhone', 'Aqua Madoor', 'Trial of Nightmare', 'Masaki the Legendary Swordsman', 'Neo the Magic Swordsman', 'Gemini Elf'];
+
+describe.skipIf(!engineDataAvailable())('the deck builder', () => {
+    let engine: Engine;
+    const id = (name: string) => { const c = engine.codeByName(name); if (!c) throw new Error(`no card ${name}`); return c; };
+    const own = (...names: (string | [string, number])[]) => new Map([...PLAIN.map((n) => [id(n), 3] as const), ...names.map((n) => (typeof n === 'string' ? [id(n), 3] as const : [id(n[0]), n[1]] as const))]);
+    const build = (owned: Map<number, number>, banned: number[] = []) => buildDeck(engine, owned, new Set(banned), { weights: WEIGHTS, rng: seededRng(1) })!;
+    const thinking = () => ({ weights: WEIGHTS, rng: seededRng(1) });
+    beforeAll(async () => void (engine = await loadEngine()));
+
+    it('builds 40 cards, at most 3 of each and no more than it owns, and none that are banned', () => {
+        const owned = own(['Raigeki', 1], ['Pot of Greed', 2], 'Dark Hole'), deck = build(owned, [id('Dark Hole')]);
+        expect(deck.main).toHaveLength(40);
+        for (const c of new Set(deck.main)) expect(deck.main.filter((x) => x === c).length).toBeLessThanOrEqual(Math.min(3, owned.get(c)!));
+        expect(deck.main).not.toContain(id('Dark Hole'));
+        expect(buildDeck(engine, new Map([[id('Uraby'), 3]]), new Set(), { weights: WEIGHTS, rng: seededRng(1) })).toBeNull();
+    });
+
+    it("plays the staples it owns, and leaves out what can't work in the deck", () => {
+        // Nothing here is a Thunder or Zombie to equip, there's no Toon World, and Gate Guardian's three pieces are missing.
+        const deck = build(own(['Raigeki', 1], ['Pot of Greed', 1], 'Electro-Whip', 'Violet Crystal', ['Blue-Eyes Toon Dragon', 1], ['Gate Guardian', 1], ['Left Leg of the Forbidden One', 1]));
+        for (const n of ['Raigeki', 'Pot of Greed']) expect(deck.main).toContain(id(n));
+        for (const n of ['Electro-Whip', 'Violet Crystal', 'Blue-Eyes Toon Dragon', 'Gate Guardian', 'Left Leg of the Forbidden One']) expect(deck.main, n).not.toContain(id(n));
+    });
+
+    it('takes a card that needs another once it has the other', () => {
+        const without = build(own('Dark Magic Attack')), together = build(own('Dark Magic Attack', 'Dark Magician', 'Skilled Dark Magician'));
+        expect(without.main).not.toContain(id('Dark Magic Attack'));
+        expect(together.score).toBeGreaterThan(without.score);
+    });
+
+    it("doesn't drown in Tribute monsters, however strong they are", () => {
+        const deck = build(own('Summoned Skull', 'Giga Gagagigo', 'Twin-Headed Fire Dragon', 'Flame Cerebrus', 'Blue-Eyes White Dragon', 'Dark Magician', 'Jinzo'));
+        const tributes = deck.main.filter((c) => engine.cardData(c)!.level >= 5).length;
+        expect(tributes).toBeGreaterThan(0);
+        expect(tributes).toBeLessThanOrEqual(8);
+    });
+
+    it('puts a deck that keeps losing away for another, and answers what it keeps losing to', async () => {
+        const two: Mind = { ...newMind(), decks: [1, 0.9].map((score, i) => ({ id: `d${i}`, main: [], extra: [], side: [], score, won: 0, lost: 0, trust: 0, losing: 0 })), playing: 'd0' };
+        expect(chooseDeck(two)!.id).toBe('d0');
+        const traps = [id('Mirror Force'), id('Trap Hole'), id('Sakuretsu Armor'), id('Torrential Tribute'), id('Call of the Haunted')];
+        const beaten = learnFrom(learnFrom(two, 'd0', false, traps), 'd0', false, traps);
+        expect(beaten.playing).toBe('d1');
+        // Winning keeps it.
+        expect(learnFrom(two, 'd0', true, []).playing).toBe('d0');
+        // Against a wall of Set cards, the card that clears them is worth more than it was.
+        const owned = own(['Raigeki', 1]), list = ['Mystical Space Typhoon', 'Trial of Nightmare'].map(id);
+        const mind = await rethink(engine, { ...newMind(), seen: beaten.seen, duels: beaten.duels }, owned, new Set(), thinking());
+        expect(await pickCard(engine, mind, owned, new Set(), list, thinking())).toBe(id('Mystical Space Typhoon'));
+    });
+
+    it('spends its prizes with judgement', async () => {
+        const owned = own(['Raigeki', 1]);
+        let mind = await rethink(engine, newMind(), owned, new Set(), thinking());
+        // A wildcard: the staple, not the filler.
+        expect(await pickCard(engine, mind, owned, new Set(), ['Hinotama', 'Snatch Steal', 'Sparks', 'Kumootoko'].map(id), thinking())).toBe(id('Snatch Steal'));
+        // A ban: what the player beat it with, and never its own card.
+        mind = learnFrom(mind, mind.playing!, false, [id('Raigeki'), id('Jinzo'), id('Kumootoko')]);
+        expect(pickBan(engine, mind, () => true, [], WEIGHTS)).toBe(id('Jinzo'));
+        // An unban: only a card it would play itself.
+        expect(pickUnban(engine, mind, own(['Pot of Greed', 2]), [id('Pot of Greed'), id('Jinzo')], WEIGHTS)).toBe(id('Pot of Greed'));
+        expect(pickUnban(engine, mind, owned, [id('Jinzo')], WEIGHTS)).toBeNull();
+    });
+});

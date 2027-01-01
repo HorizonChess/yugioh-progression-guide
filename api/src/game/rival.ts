@@ -22,7 +22,7 @@ import { findPlayer, findSeries, seriesPlayersCollection, type SeriesDoc, type S
  */
 
 /** Changed when the builder gets better: every rival then thinks again. */
-const BUILDER = 1;
+const BUILDER = 2;
 /** What its mind was made up from: when this changes, it thinks again. */
 const basis = (series: SeriesDoc, player: SeriesPlayerDoc) => [Object.values(player.collection).reduce((a, b) => a + b, 0), [...series.bannedCardIds].sort((a, b) => a - b).join(), BUILDER].join('|');
 
