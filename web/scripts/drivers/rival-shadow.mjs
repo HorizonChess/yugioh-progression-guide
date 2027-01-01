@@ -15,8 +15,9 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("worker", (w) => w.on("console", (m) => notes.push(`${m.type()}: ${m.text()}`)));
 /** The table as it lies: every card's picture, the Life Points and the turn. */
 const table = () => page.evaluate(() => ({
-    cards: [...document.querySelectorAll("img")].map((i) => i.src.split("/").pop()).filter((n) => /^\d+\./.test(n)).sort(),
-    words: (document.body.innerText.match(/LP\s*\d+|Turn \d+|\d+ in hand/g) ?? []).map((w) => w.replace(/\s+/g, " ")).sort(),
+    // (Less the preview beside the board, which is empty after a reload, and the log's own lines.)
+    cards: [...document.querySelectorAll("img")].filter((i) => !i.closest(".df-detail")).map((i) => i.src.split("/").pop()).filter((n) => /^\d+\./.test(n)).sort(),
+    words: (document.body.innerText.match(/LP\s*\d+|\d+ in hand/g) ?? []).map((w) => w.replace(/\s+/g, " ")).sort(),
 }));
 const lines = () => page.locator(".df-log__list li").allTextContents();
 try {
@@ -46,7 +47,7 @@ try {
     }
     const done = !!(await over.count());
     check(done || (await turn()) >= TURNS, `played ${done ? "to the end" : `${await turn()} turns`}`);
-    if (!done) await end.or(pass).first().waitFor({ timeout: 60000 });
+    if (!done) await end.or(pass).or(discard).first().waitFor({ timeout: 60000 });
     await page.waitForTimeout(1500);
     const before = await lines();
     await page.screenshot({ path: outPath(`rival-shadow-${who}.png`) });
@@ -56,8 +57,9 @@ try {
     if (!done) {
         const was = await table();
         await page.reload();
-        await page.locator(".df-phases").waitFor({ timeout: 60000 });
-        await end.or(pass).first().waitFor({ timeout: 60000 });
+        // (When the bot won rock-paper-scissors, the showdown is played again, and waits for Duel!.)
+        await throughPregame(page);
+        await end.or(pass).or(discard).first().waitFor({ timeout: 60000 });
         await page.waitForTimeout(2500);
         const is = await table();
         check(was.cards.length > 3 && JSON.stringify(was) === JSON.stringify(is), `the same table after a reload (${was.cards.length} cards, ${was.words.join(", ")})`);
@@ -65,7 +67,7 @@ try {
     }
 } catch (e) {
     check(false, String(e).slice(0, 500));
-    await page.screenshot({ path: outPath(`rival-shadow-${who}-failed.png`) });
+    await page.screenshot({ path: outPath(`rival-shadow-${who}-failed.png`) }).catch(() => {});
 }
 const bad = notes.filter((n) => /^(warning|error)/.test(n) && !/onnxruntime/.test(n)); // (the runtime notes which chip runs what, as errors)
 check(!errors.length && !bad.length, `no errors ${[...errors, ...bad].slice(0, 3).join(" | ").slice(0, 400)}`);
