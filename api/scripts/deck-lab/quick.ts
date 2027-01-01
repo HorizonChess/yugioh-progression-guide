@@ -1,8 +1,9 @@
 // Deck lab: a small quick test of one idea: main decks from the same saved collections as an older builder's.
 //   OLD=deck-old-a npx tsx scripts/deck-lab/quick.ts save <file.json> <seed> <collections>     collections (half of sets 20 to 60) with the older builder's deck of each
-//   npx tsx scripts/deck-lab/quick.ts try <file.json> <out.json> '{"lonersOver":0}'            this builder's decks of them, with those deck weights instead of its own
+//   npx tsx scripts/deck-lab/quick.ts try <file.json> <out.json> '{"lonersOver":0}'            this builder's decks of them, with those weights (of the deck or a card's traits) instead of its own
 import { readFileSync, writeFileSync } from 'node:fs';
-import { buildMany, poolOf, whenOf } from '@ygo/duel/deck/builder';
+import { TRAITS, buildMany, poolOf, traitsOf, whenOf } from '@ygo/duel/deck/builder';
+import { helps, profileOf } from '@ygo/duel/deck/profile';
 import { WEIGHTS } from '@ygo/duel/deck/weights';
 import { loadEngine } from '../../src/duel/engine';
 import { TIMELINE, cardById, openRun, seededRng } from './pool';
@@ -24,8 +25,13 @@ if (what === 'save') {
     }
     writeFileSync(file!, JSON.stringify(out));
 } else {
-    const weights = { ...WEIGHTS, deck: { ...WEIGHTS.deck, ...(JSON.parse(b ?? '{}') as Record<string, number>) } }, kept = JSON.parse(readFileSync(file!, 'utf8')) as Kept[], out = [];
-    for (const x of kept) out.push({ set: x.set, old: x.old, new: await best({ poolOf, buildMany }, weights, x.set, new Map(x.owned)) });
+    const idea = Object.entries(JSON.parse(b ?? '{}') as Record<string, number>), isTrait = (k: string) => (TRAITS as readonly string[]).includes(k);
+    const weights = { ...WEIGHTS, deck: { ...WEIGHTS.deck, ...Object.fromEntries(idea.filter(([k]) => !isTrait(k))) }, traits: { ...WEIGHTS.traits, ...Object.fromEntries(idea.filter(([k]) => isTrait(k))) } }, kept = JSON.parse(readFileSync(file!, 'utf8')) as Kept[], out = [];
+    for (const x of kept) {
+        const deck = await best({ poolOf, buildMany }, weights, x.set, new Map(x.owned)), { year } = whenOf(TIMELINE[x.set - 1]!.tcg_date), cards = deck.main.map((c) => profileOf(engine, c)!);
+        // How much of it people played that year, and how many of its monsters only stand there.
+        out.push({ set: x.set, old: x.old, new: deck, played: cards.reduce((s, p) => s + traitsOf(p, year).played, 0) / cards.length, loners: cards.filter((p) => p.type & 1 && !helps(p)).length });
+    }
     writeFileSync(a!, JSON.stringify(out));
 }
 process.exit(0);

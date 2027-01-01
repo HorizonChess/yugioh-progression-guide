@@ -17,7 +17,7 @@ for (const d of JSON.parse(readFileSync(from, 'utf-8'))) {
 <h1>After set ${d.n}: ${d.set}</h1><p>Built from ${d.cards} cards (${d.different} different)</p>
 <h2>${d.plan && d.plan !== 'mixed' ? `${d.plan} · ` : ''}Main Deck: ${d.main.length} · ${count(d.main)}</h2>${grid(d.main, 'main')}
 ${d.extra.length ? `<h2>Extra Deck: ${d.extra.length}</h2>${grid(d.extra, 'small')}` : ''}${d.side.length ? `<h2>Side Deck: ${d.side.length}</h2>${grid(d.side, 'small')}` : ''}
-${(d.others ?? []).map((o) => `<h2>Another deck it keeps: ${o.plan} · ${count(o.main)}</h2>${grid([...o.main, ...o.extra], 'small')}`).join('')}`);
+${(d.others ?? []).map((o) => `<h2>Another deck it keeps: ${o.plan} · ${count(o.main)}</h2>${grid(o.main, 'small')}${o.extra.length ? `<h2>Its Extra Deck: ${o.extra.length}</h2>${grid(o.extra, 'small')}` : ''}`).join('')}`);
     const missing = await page.evaluate(async () => { const all = [...document.images]; await Promise.all(all.map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; })))); return all.filter((i) => !i.naturalWidth).length; });
     await page.screenshot({ path: join(to, `rival-deck-set-${String(d.n).padStart(2, '0')}.png`), fullPage: true });
     console.log(d.n, d.set, 'missing pictures:', missing);

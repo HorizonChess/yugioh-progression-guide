@@ -127,6 +127,8 @@ export interface Pool {
     /** For each card that only comes out by another: the cards that bring it out. */
     bringers: (Uint8Array | null)[];
     extras: { p: Profile; way: Way | null }[];
+    /** Cards that do nothing but call on an Extra Deck this collection doesn't have. */
+    idle: boolean[];
     fusers: Uint8Array;
     /** The kinds of decks people play that this collection comes closest to (plans.ts). */
     plans: Plan[];
@@ -214,6 +216,7 @@ function wire(engine: Engine, mains: { p: Profile; n: number }[], extras: Profil
     return {
         engine, cards, max, wired, bringers, friends: [], ...companies(cards, max, ways, now), fusers: Uint8Array.from(cards, (p) => (p.does.fuses ? 1 : 0)),
         extras: ways,
+        idle: cards.map((p) => !!p.calls?.all && !extras.some((e) => fitsAny(p.calls!.any, e))),
         plans: plansFor(cards, max, now),
         now,
     };
@@ -357,6 +360,7 @@ export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number
             if (boosts.length) l *= Math.min(1, (1.5 * Math.max(...boosts.map((w) => total(w.fit, deck, n, i)))) / Math.max(1, bodies));
             l *= 1 - 0.2 * (copies - 1);
         }
+        if (pool.idle[i]) l = 0;
         live[i] = l;
         // With its company it does what people ran it for; on its own it's a stray.
         const c = pool.company[i];
@@ -626,7 +630,17 @@ function shortlisted(pool: Pool, worth: number[], size: number, kept: ReadonlySe
     for (const i of [...worth.keys()].filter((j) => !(pool.cards[j]!.type & T.MONSTER) && promise[j]! > -1).sort((a, b) => worth[b]! - worth[a]!).slice(0, 35)) keep.add(i);
     pool.cards.forEach((p, i) => { if (kept.has(p.code)) keep.add(i); });
     const at = [...keep], company = new Set(at.flatMap((i) => (COMPANY.get(pool.cards[i]!.canon) ?? []).map((x) => x.card)));
-    return wire(pool.engine, at.map((i) => ({ p: pool.cards[i]!, n: pool.max[i]! })), pool.extras.filter((e) => e.way).sort((a, b) => b.way!.worth - a.way!.worth).filter((e, i) => i < 40 || company.has(e.p.canon)).map((e) => e.p), pool.now);
+    return wire(pool.engine, at.map((i) => ({ p: pool.cards[i]!, n: pool.max[i]! })), [...pool.extras.filter((e) => e.way).sort((a, b) => b.way!.worth - a.way!.worth).filter((e, i) => i < 40 || company.has(e.p.canon)).map((e) => e.p), ...called(pool, at).filter((p) => !pool.extras.some((e) => e.p === p && e.way))], pool.now);
+}
+
+/** The Extra Deck monsters these cards bring out by their own effect: the best five each. */
+function called(pool: Pool, cards: readonly number[]): Profile[] {
+    const out = new Set<Profile>();
+    for (const i of cards) {
+        const calls = pool.cards[i]!.calls;
+        if (calls) for (const e of pool.extras.filter((x) => fitsAny(calls.any, x.p)).sort((a, b) => extraWorth(b.p) - extraWorth(a.p)).slice(0, 5)) out.add(e.p);
+    }
+    return [...out];
 }
 
 /** What to build around: nothing in particular first, then each combination and theme there's enough of, the most promising first. */
@@ -741,7 +755,9 @@ function finish(whole: Pool, pool: Pool, n: Uint8Array, worth: number[]): BuiltD
     const main: number[] = [], deck: number[] = [];
     n.forEach((k, i) => { if (k) deck.push(i); for (let c = 0; c < k; c++) main.push(pool.cards[i]!.code); });
     const wired = wire(whole.engine, pool.cards.map((p, i) => ({ p, n: pool.max[i]! })), whole.extras.filter((e) => e.way).map((e) => e.p), whole.now);
-    const extra = wired.extras.map((e) => ({ code: e.p.code, v: e.way ? reach(wired, e.way, deck, n) * e.way.worth : 0 })).filter((e) => e.v > 0).sort((a, b) => b.v - a.v).slice(0, 15).map((e) => e.code);
+    const reached = wired.extras.map((e) => ({ code: e.p.code, v: e.way ? reach(wired, e.way, deck, n) * e.way.worth : 0 })).filter((e) => e.v > 0).sort((a, b) => b.v - a.v).map((e) => e.code);
+    // What its cards call on comes first: without it they do nothing.
+    const extra = [...new Set([...called({ ...pool, extras: whole.extras }, deck).map((p) => p.code), ...reached])].slice(0, 15);
     const side = [...worth.keys()]
         .filter((i) => n[i]! < pool.max[i]! && (pool.cards[i]!.does.backrow || pool.cards[i]!.does.removal) && !pool.wired[i]!.some((w) => w.link.need && w.particular))
         .filter((i) => worth[i]! > 0)

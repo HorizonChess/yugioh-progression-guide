@@ -65,6 +65,13 @@ describe.skipIf(!engineDataAvailable())('the deck builder', () => {
         expect(company('Gladiator Beast Darius', 'Gladiator Beast Laquari', 'Gladiator Beast Bestiari')).toBeGreaterThan(company('Gladiator Beast Darius'));
     });
 
+    it('plays a card that calls on the Extra Deck only with something there to call', () => {
+        const without = build(own('Magical Scientist')), together = build(own('Magical Scientist', 'Thousand Dragon', 'Dark Flare Knight', 'Ryu Senshi'));
+        expect(without.main).not.toContain(id('Magical Scientist'));
+        if (together.main.includes(id('Magical Scientist'))) expect(together.extra).toContain(id('Ryu Senshi'));
+        expect(profileOf(engine, id('Magical Scientist'))!.calls).toMatchObject({ all: true, any: [{ maxLevel: 6 }] });
+    });
+
     it("doesn't drown in Tribute monsters, however strong they are", () => {
         const deck = build(own('Summoned Skull', 'Giga Gagagigo', 'Twin-Headed Fire Dragon', 'Flame Cerebrus', 'Blue-Eyes White Dragon', 'Dark Magician', 'Jinzo'));
         const tributes = deck.main.filter((c) => engine.cardData(c)!.level >= 5).length;

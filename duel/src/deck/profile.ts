@@ -73,6 +73,8 @@ export interface Profile {
     links: Link[];
     /** It destroys itself next to any monster but these (the Burning Abyss). */
     only: Clause[] | null;
+    /** What it brings out of (or uses in) its own Extra Deck by its effect, and whether that's all it does (Magical Scientist). */
+    calls: { any: Clause[]; all: boolean } | null;
     recipe: Recipe | null;
     /** What it does, as far as its script shows. */
     does: {
@@ -354,7 +356,9 @@ export function profileOf(engine: Engine, code: number): Profile | null {
 
 function read(engine: Engine, code: number): Profile {
     const data = engine.cardData(code)!;
-    const text = (engine.readScript(`c${data.alias && Math.abs(data.alias - code) < 20 ? data.alias : code}.lua`) ?? engine.readScript(`c${code}.lua`) ?? '').replace(/\r/g, '').replace(/--\[\[[\s\S]*?\]\]/g, '').replace(/--.*$/gm, '');
+    const text = (engine.readScript(`c${data.alias && Math.abs(data.alias - code) < 20 ? data.alias : code}.lua`) ?? engine.readScript(`c${code}.lua`) ?? '').replace(/\r/g, '').replace(/--\[\[[\s\S]*?\]\]/g, '').replace(/--.*$/gm, '')
+        // Older scripts compare a Level or ATK where newer ones ask for it.
+        .replace(/:Get(Level|Attack)\(\)\s*([<>]=?)\s*(\d+)/g, (_m, what: string, sign: string, n: string) => `:Is${what}${sign[0] === '<' ? 'Below' : 'Above'}(${Number(n) + (sign === '<' ? -1 : sign === '>' ? 1 : 0)})`);
     const functions = new Map<string, string>();
     for (const m of text.matchAll(/^function s\.(\w+)\([^)]*\)([\s\S]*?)^end/gm)) functions.set(m[1]!, m[2]!);
     for (const m of text.matchAll(/^function s\.(\w+)\([^)]*\)([^\n]*)\bend\s*$/gm)) if (!functions.has(m[1]!)) functions.set(m[1]!, m[2]!);
@@ -377,7 +381,7 @@ function read(engine: Engine, code: number): Profile {
         if (!/EFFECT_TYPE_ACTIVATE/.test(chunk)) continue;
         for (const m of chunk.split(/\bRegisterEffect\(/)[0]!.matchAll(/Set(?:Condition|Cost|Target)\(s\.(\w+)\)/g)) playing.add(m[1]!);
     }
-    const sure = new Set<Link>();
+    const sure = new Set<Link>(), called: Clause[] = [];
     /** Whether all it does on the rival's side is to cards of one kind or name (Dragon Piper). */
     let narrow: boolean | null = null;
 
@@ -395,6 +399,7 @@ function read(engine: Engine, code: number): Profile {
                 const plain = /^Card\.(Is\w+)$/.exec(args[look.filter] ?? ''), after = args.slice(look.own + (look.count === null ? 3 : 5));
                 const any = plain && after.length ? [testClause(plain[1]!, after, s)] : filterClauses(args[look.filter] ?? '', s);
                 if (rival & (FIELD_ZONES | ZONE.GRAVE)) narrow = (narrow ?? true) && any.every((c) => c.codes || c.race);
+                if (own === ZONE.EXTRA && !extra && call.startsWith('IsExisting')) called.push(...any);
                 if (!own || (own & ZONE.EXTRA && !(own & ~ZONE.EXTRA))) continue;
                 // The chk line of a target or cost: without one, the effect can't be used (one on the rival's side will do).
                 const need = call.startsWith('IsExisting') && !(rival & (FIELD_ZONES | ZONE.GRAVE)) && !/\bor\b/.test(body.slice(0, m.index).split('\n').pop() ?? '');
@@ -521,7 +526,7 @@ function read(engine: Engine, code: number): Profile {
 
     return {
         code, canon: canonOf(engine, code), type: data.type, level: data.level, atk: Math.max(0, data.attack), def: Math.max(0, data.defense), race: Number(data.race), attribute: data.attribute,
-        sets: data.setcodes, extra, special, selfSummon, links, only: onlyWith(s), does, drawback: isMonster ? drawbackOf(text) : 0, recipe: extra ? recipeOf(s, data.type, data.level) : null,
+        sets: data.setcodes, extra, special, selfSummon, links, only: onlyWith(s), calls: called.length && !does.fuses ? { any: called, all: (/^function s\.initial_effect\(c\)([\s\S]*?)^end/m.exec(text)?.[1] ?? '').split('Effect.CreateEffect(').length === 2 } : null, does, drawback: isMonster ? drawbackOf(text) : 0, recipe: extra ? recipeOf(s, data.type, data.level) : null,
     };
 }
 

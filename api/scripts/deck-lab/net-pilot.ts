@@ -16,7 +16,7 @@ import { OnnxPolicy, type Evaluated, type OrtLike, type Policy } from '@ygo/duel
 import { DUEL_RULES, DuelSession, type Team } from '@ygo/duel/session';
 import { findDataDir } from '../../src/duel/engine';
 
-const NET = 'taught-00240', bot = path.resolve(import.meta.dirname, '../../../web/public/bot');
+const NET = 'rivals-00001', bot = path.resolve(import.meta.dirname, '../../../web/public/bot');
 const selfplay = process.env.SELFPLAY ?? path.resolve(import.meta.dirname, '../../../../ygo-selfplay');
 
 /** Every decision asked for in the same moment goes to the net as one run, filled up to a power of two (a new size costs the card a fresh plan). */
