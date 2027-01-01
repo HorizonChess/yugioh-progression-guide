@@ -44,10 +44,12 @@ type Action = Extract<DuelPrompt, { kind: "actions" }>["actions"][number];
 /** Verbs that put a card from the hand onto the field. */
 const PLACES: ReadonlySet<ActionVerb> = new Set(["summon", "special", "set", "set-spell", "activate"]);
 
-export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
+export default function DuelScreen({ duelId, counts, local, prize, onLeave, onNext }: {
     duelId: string;
     /** The deck won by winning this match (Bots Arena: the duelist's own, as `id:era`), told on the result if it's new. */
     prize?: string;
+    /** The result is booked on the run (a duo rival's match, or a bot rival's). */
+    counts?: boolean;
     /** A practice game against the bot, played on this device. */
     local?: LocalGame;
     /** Leaving once it's all over, with how it went (null: nothing was recorded). */
@@ -477,7 +479,7 @@ export default function DuelScreen({ duelId, local, prize, onLeave, onNext }: {
                     </>}
                 </div>
             )}
-            {result && <DuelResult result={result} match={state.match} rival={{ name: view.opp.name, bot: state.rival.bot }} prize={prize} onLeave={onLeave} onNext={onNext} />}
+            {result && <DuelResult result={result} match={state.match} rival={{ name: view.opp.name, bot: state.rival.bot && !counts }} prize={prize} onLeave={onLeave} onNext={onNext} />}
         </>
     );
 

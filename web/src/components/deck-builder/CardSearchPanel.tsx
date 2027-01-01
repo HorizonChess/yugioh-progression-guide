@@ -15,10 +15,12 @@ interface CardSearchPanelProps {
     onCardDoubleClick?: (card: Card) => void;
     /** Cosmetically-banned card ids (Phase 5): greyed + marked, add is blocked. */
     bannedIds?: Set<number>;
+    /** The banlist: cards held to one or two copies. */
+    limits?: ReadonlyMap<number, number>;
 }
 
 /** The desktop search: today's filters in parchment, then your cards a page at a time. */
-export default function CardSearchPanel({ collectionCards = [], onHover, onDragStart, onDrag, onDragEnd, onCardDoubleClick, bannedIds }: CardSearchPanelProps) {
+export default function CardSearchPanel({ collectionCards = [], onHover, onDragStart, onDrag, onDragEnd, onCardDoubleClick, bannedIds, limits }: CardSearchPanelProps) {
     const { marks } = useProgression();
     const cards = useMemo(() => collectionCards.map((c) => c.card), [collectionCards]);
     const f = useCardFilters(cards);
@@ -58,6 +60,7 @@ export default function CardSearchPanel({ collectionCards = [], onHover, onDragS
                                 onDragEnd={onDragEnd}
                                 onDoubleClick={() => onCardDoubleClick && onCardDoubleClick(card)}
                             />
+                            {!isBanned && limits?.has(card.id) && <span className="db-limit" title={limits.get(card.id) === 1 ? "Banlist: one copy per deck" : "Banlist: two copies per deck"}>{limits.get(card.id)}</span>}
                             <span className="db-left">×{count}</span>
                         </div>
                     );

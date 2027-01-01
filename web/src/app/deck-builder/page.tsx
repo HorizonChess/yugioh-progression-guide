@@ -18,6 +18,8 @@ import {
     DragSource,
     DragPayload,
 } from "@/lib/deck-utils";
+import { copiesAllowed } from "@ygo/shared";
+import { useCopyLimits } from "@/hooks/useCopyLimits";
 import { ownedCardIds, ownedCountsById } from "@/lib/collection";
 import { readDeckDraft, writeDeckDraft } from "@/lib/deck-draft";
 import { isDefined } from "@/lib/utils";
@@ -53,6 +55,11 @@ export default function DeckBuilder() {
     // Cosmetic ban list (Phase 5): banned cards are greyed in the search panel and
     // blocked from being added. Saved decks are never stripped.
     const bannedIds = useMemo(() => new Set(bannedCardIds), [bannedCardIds]);
+    const limits = useCopyLimits();
+    const tooMany = (id: number) => {
+        const most = copiesAllowed(limits, id);
+        return most === 3 ? "A deck can hold at most 3 copies of a card." : `The banlist of this set allows ${most === 1 ? "one copy" : "two copies"} of this card.`;
+    };
     // Two sources, kept apart so neither fetch can overwrite the other's result:
     // the cards you own, and cards a loaded or imported deck needed beyond those.
     const [ownedCards, setOwnedCards] = useState<Card[]>([]);
@@ -148,6 +155,9 @@ export default function DeckBuilder() {
     // --- Actions ---
     const handleSaveDeck = async () => {
         if (!deckName.trim()) return void gameAlert("Give your deck a name first.", { title: "Name your deck" });
+        // A deck loaded or imported can hold more than the banlist allows now.
+        const over = [...new Map([...mainDeck, ...extraDeck, ...sideDeck].map((c) => [c.id, c])).values()].filter((c) => getCopiesInAllDecks(c.id) > copiesAllowed(limits, c.id));
+        if (over.length) return void gameAlert(`Too many copies for this set's banlist: ${over.map((c) => `${c.name} (${copiesAllowed(limits, c.id)} allowed)`).join(", ")}.`, { title: "Deck not saved" });
         if (mainDeck.length < 40) {
             if (!(await gameConfirm(`The Main Deck has ${mainDeck.length} cards; a legal deck needs at least 40.`, { title: "Save anyway?", confirmLabel: "Save" }))) return;
         }
@@ -415,7 +425,7 @@ export default function DeckBuilder() {
         if (zone === 'main' && isExtra) return "Extra Deck monsters cannot go in Main Deck";
         if (zone === 'main' && mainDeck.length >= 60) return "Main Deck Full (Max 60)";
         if (zone !== 'main' && decks[zone].length >= 15) return "Extra/Side Deck Full (Max 15)";
-        if (getCopiesInAllDecks(card.id) >= 3) return "Max 3 copies allowed.";
+        if (getCopiesInAllDecks(card.id) >= copiesAllowed(limits, card.id)) return tooMany(card.id);
         if ((collectionCards.find(entry => entry.card.id === card.id)?.count ?? 0) <= 0) return "Every copy you own is already in.";
         return null;
     };
@@ -461,7 +471,7 @@ export default function DeckBuilder() {
 
         if (from === 'search') {
             if (bannedIds.has(card.id)) return ruleAlert("This card is banned and can't be added.", "Forbidden card");
-            if (getCopiesInAllDecks(card.id) >= 3) return ruleAlert("A deck can hold at most 3 copies of a card.", "Three copies max");
+            if (getCopiesInAllDecks(card.id) >= copiesAllowed(limits, card.id)) return ruleAlert(tooMany(card.id), copiesAllowed(limits, card.id) === 3 ? "Three copies max" : "On the banlist");
             const available = collectionCards.find(entry => entry.card.id === card.id)?.count ?? 0;
             if (available <= 0) return;
             setDeck(to, insertAt(targetDeck, index, card));
@@ -493,7 +503,7 @@ export default function DeckBuilder() {
         if (bannedIds.has(card.id)) return ruleAlert("This card is banned and can't be added.", "Forbidden card");
         if (!isExtra && deck.length >= 60) return ruleAlert("The Main Deck is full (60 cards max).", "Deck full");
         if (isExtra && deck.length >= 15) return ruleAlert("The Extra Deck is full (15 cards max).", "Deck full");
-        if (getCopiesInAllDecks(card.id) >= 3) return ruleAlert("A deck can hold at most 3 copies of a card.", "Three copies max");
+        if (getCopiesInAllDecks(card.id) >= copiesAllowed(limits, card.id)) return ruleAlert(tooMany(card.id), copiesAllowed(limits, card.id) === 3 ? "Three copies max" : "On the banlist");
         if ((collectionCards.find(entry => entry.card.id === card.id)?.count || 0) <= 0) return;
 
         if (isExtra) setExtraDeck([...extraDeck, card]);
@@ -535,6 +545,7 @@ export default function DeckBuilder() {
                     ownedCounts={ownedCounts}
                     printings={printings}
                     bannedIds={bannedIds}
+                    limits={limits}
                     copies={getCopiesInAllDecks}
                     refuse={refuse}
                     onAdd={addCard}
@@ -623,6 +634,7 @@ export default function DeckBuilder() {
                         onHover={handleHover}
                         onCardDoubleClick={handleDoubleClick}
                         bannedIds={bannedIds}
+                        limits={limits}
                     />
                 </div>
 

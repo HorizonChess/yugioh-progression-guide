@@ -1,5 +1,6 @@
 "use client";
 
+import { rivalOf } from "@/lib/rival";
 import { useWelcome } from "@/lib/guide/welcome";
 import { useTour } from "@/lib/guide/useTour";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
@@ -52,8 +53,8 @@ type Stage = "board" | "wheel" | "defeat";
 export default function RecordMatchPage() {
     const { matchHistory, reportMatch, confirmReport, rejectReport, spin, currentSetIndex, series, savedDecks, rewards } = useProgression();
     const userId = useAuth().user?.id;
-    // The rival's match can be played here (duo: accounts on both sides); practice is the Bots Arena's.
-    const canDuel = !!series && !series.finished && !!userId && series.mode === "duo";
+    // The rival's match can be played here (a duo run, or a solo one against a bot rival); practice is the Bots Arena's.
+    const canDuel = !!series && !series.finished && !!userId && (series.mode === "duo" || !!series.rival);
     const router = useRouter();
     const reduceMotion = useReducedMotion();
     const [sets, setSets] = useState<CardSet[]>([]);
@@ -105,7 +106,7 @@ export default function RecordMatchPage() {
     // packs) at once; the act that follows only spends it.
     // In duo the result waits for the rival; the page then shows it as pending.
     // Yugi on the result. In solo the opponent is the set; in duo, the rival.
-    const rivalName = series?.members.find((m) => m.id !== userId)?.duelistName ?? "your rival";
+    const rivalName = rivalOf(series, userId)?.name ?? "your rival";
     const tour = useTour();
     const cheer = (won: boolean) => {
         // On the tour: after his word on the result, where the prize is kept.
@@ -157,7 +158,7 @@ export default function RecordMatchPage() {
 
     // The first time the "how did it go?" board is up.
     const choosing = !loading && stage === "board" && !!sets[currentSetIndex] && !(series?.mode === "duo" && (series.pendingReport ?? answered));
-    useWelcome("record-match", choosing, { mode: series?.mode, rival: series?.members.find((m) => m.id !== userId)?.duelistName });
+    useWelcome("record-match", choosing, { mode: series?.mode, rival: rivalOf(series, userId)?.name });
 
     if (loading) {
         return (
@@ -172,7 +173,8 @@ export default function RecordMatchPage() {
     const wonOn = stage === "wheel" ? rewards.find((r) => r.id === spinRewardId)?.wonFromPackName : undefined;
     const shownName = pending?.setName ?? wonOn;
     const currentSet = (shownName && sets.find((s) => s.set_name === shownName)) || played || sets[currentSetIndex];
-    const rival = series?.members.find((m) => m.id !== userId)?.duelistName ?? "Your rival";
+    const foe = rivalOf(series, userId);
+    const rival = foe?.name ?? "Your rival";
 
     // The acts change on one board: the one leaving fades and sinks, the next rises in.
     const enter = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.97 };
@@ -180,10 +182,10 @@ export default function RecordMatchPage() {
     const leave = reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.97 };
     const motionProps = { initial: enter, animate: shown, exit: leave, transition: { duration: reduceMotion ? 0.2 : 0.35, ease: "easeOut" as const } };
 
-    const head = stage === "wheel" ? "Victory reward" : stage === "defeat" ? "Match result" : pending ? "Duo series" : canDuel && act === "play" ? "Play the duel" : "Record the duel";
-    const pack = currentSet?.set_image;
     /** The duel launcher is up: on a tall phone the board is laid out around it (see record-match.css). */
-    const playing = stage === "board" && !pending && !!currentSet && !!series && canDuel && act === "play";
+    const playing = stage === "board" && !pending && !!currentSet && !!series && canDuel && (act === "play" || !!series.rival);
+    const head = stage === "wheel" ? "Victory reward" : stage === "defeat" ? "Match result" : pending ? "Duo series" : playing ? "Play the duel" : "Record the duel";
+    const pack = currentSet?.set_image;
 
     return (
         <div className="rm-screen">
@@ -202,7 +204,7 @@ export default function RecordMatchPage() {
                             {pack && <img src={pack} alt={`${currentSet?.set_name ?? ""} pack`} />}
                             <div className="rm-medal" aria-hidden={!won}><b>{won?.short}</b></div>
                         </div>
-                        <small>Your opponent</small>
+                        <small>{foe ? "Dueling on" : "Your opponent"}</small>
                         <b className="rm-foe__name rm-gilt">{pending?.setName ?? currentSet?.set_name ?? "Unknown duelist"}</b>
                         <div className="rm-stats">
                             <div className="rm-stat"><small>Win rate</small><b>{winRate}</b></div>
@@ -221,10 +223,10 @@ export default function RecordMatchPage() {
                             {/* Playing here comes first; a duel played somewhere else is recorded from the link under it. */}
                             {playing && series && currentSet && (
                                 <motion.div key="duel" className="rm-act rm-act--scroll" {...motionProps}>
-                                    <DuelLauncher seriesId={series.id} you={series.members.find((m) => m.id === userId)?.duelistName ?? "You"} rival={rival} rivalFace={series.members.find((m) => m.id !== userId)} decks={savedDecks} setDate={currentSet.tcg_date} onBack={() => setAct("record")} />
+                                    <DuelLauncher seriesId={series.id} you={series.members.find((m) => m.id === userId)?.duelistName ?? "You"} rival={rival} rivalFace={foe?.member} duelist={foe?.duelist} decks={savedDecks} setDate={currentSet.tcg_date} onBack={() => setAct("record")} />
                                 </motion.div>
                             )}
-                            {stage === "board" && !pending && currentSet && !(canDuel && act === "play") && (
+                            {stage === "board" && !pending && currentSet && !playing && (
                                 <motion.div key="board" className="rm-act rm-act--choose" {...motionProps}>
                                     <RecordMatch onRecord={handleRecordMatch} rival={series?.mode === "duo" ? rival : undefined} />
                                     {canDuel && <button type="button" className="rm-back" onClick={() => setAct("play")}><svg className="rm-arrow" viewBox="0 0 30 20" aria-hidden="true"><path d="M27 10H4M12 3l-8 7 8 7" /></svg> Play it here instead</button>}
@@ -233,7 +235,7 @@ export default function RecordMatchPage() {
                             {stage === "wheel" && (
                                 <motion.div key="wheel" className="rm-act" {...motionProps}>
                                     <WinnersWheel
-                                        prizes={wheelPrizesFor(series?.mode ?? "solo")}
+                                        prizes={wheelPrizesFor(series?.rival ? "duo" : (series?.mode ?? "solo"))}
                                         spin={() => (spinRewardId ? spin(spinRewardId) : Promise.reject(new RepoError("No reward to spin")))}
                                         onSpinComplete={setWon}
                                         onClaim={toRewards}

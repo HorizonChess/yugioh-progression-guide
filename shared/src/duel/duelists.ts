@@ -198,6 +198,9 @@ export const DUELISTS: readonly Duelist[] = [
 export type DuelistDeck = { main: number[]; extra: number[]; side?: number[]; url: string };
 const DECKS = decks as Record<string, DuelistDeck>;
 
+/** Who can be the bot rival of a run, in the order they're offered; the other duelists are only for practice duels. */
+export const RIVAL_IDS: readonly string[] = ['kaiba', 'joey', 'pegasus', 'yami_yugi'];
+
 export function duelistById(id: string): Duelist | undefined {
     return DUELISTS.find((d) => d.id === id);
 }

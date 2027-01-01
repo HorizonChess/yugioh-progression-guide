@@ -1,5 +1,6 @@
 "use client";
 
+import { rivalOf } from "@/lib/rival";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, ReactNode } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { guide } from '@/lib/guide/store';
@@ -226,7 +227,7 @@ export function ProgressionProvider({ children }: { children: ReactNode }) {
             activeSeriesId,
             series: active?.series ?? null,
             me: active?.me ?? null,
-            rivalName: active?.series.members.find((m) => m.id !== userId)?.duelistName,
+            rivalName: rivalOf(active?.series, userId)?.name,
 
             currentSetIndex: active?.series.currentSetIndex ?? 0,
             collection: active?.me.collection ?? EMPTY_COLLECTION,

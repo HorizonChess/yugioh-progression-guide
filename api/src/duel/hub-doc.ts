@@ -64,6 +64,8 @@ export interface DuelDoc {
     setIndex: number;
     setName: string;
     kind: 'practice' | 'rival';
+    /** A match against the bot rival of a solo run (kind `practice`: only its player sees it): booked on the run when it's over. */
+    run?: true;
     /** `pregame`: a game of a match about to start. `cancelled`: both players agreed to call it off; nothing was recorded. */
     status: 'waiting' | 'pregame' | 'active' | 'finished' | 'declined' | 'cancelled';
     /** The match this duel is a game of. */

@@ -20,6 +20,10 @@ new set in release order by winning duels.
   packs, spins the wheel and checks each reward, so the rules can't be bent.
   Your medallion in the top bar opens the user area: add a photo (shrunk in the
   browser, kept in the database), which your rival sees in place of your initial.
+- **Bot rivals**: a signed-in solo run can have a rival: Kaiba, Joey, Pegasus or Yami Yugi. It opens the same packs, spends its
+  prizes, builds decks from what it pulls, and changes them when it keeps losing. Matches are played in the app.
+- **Banlist**: decks in a run follow the real banlist of the set being played. Forbidden and limited cards are
+  one copy, semi-limited two; only a ban won as a prize removes a card altogether.
 - **Duo series**: invite a rival by duelist name or link. You share the set
   progression and banlist, each result waits for the rival to confirm, Snatch
   Steal copies a card from their binder, and a bell shows their moves live.
@@ -98,7 +102,7 @@ drive these flows end to end against that setup.
 | [web/](web/) | The Next.js app, built as a static export |
 | [api/](api/) | The Fastify server: accounts, series, packs, rewards, duels |
 | [shared/](shared/) | Rules, types and schemas used by both |
-| [duel/](duel/) | The duel engine wrapper and the bot |
+| [duel/](duel/) | The duel engine wrapper, the bot, and how bot rivals build decks ([duel/README.md](duel/README.md)) |
 
 The UI reads and writes through one `GameRepository`
 ([web/src/lib/repo/types.ts](web/src/lib/repo/types.ts)): `LocalRepo` keeps a guest's save in

@@ -31,7 +31,7 @@ export const WHEEL_PRIZES = [
     { id: "redoer-ticket", label: "Redoer Ticket", short: "Redoer" },
 ] as const satisfies readonly PrizeDef[];
 
-/** Snatch Steal needs a rival, so solo wheels leave it off. */
+/** Snatch Steal needs a rival, so solo wheels leave it off (a solo run against a bot rival spins the duo one). */
 export function wheelPrizesFor(mode: "solo" | "duo"): readonly WheelPrize[] {
     return mode === "solo" ? WHEEL_PRIZES.filter((p) => p.id !== "snatch-steal") : WHEEL_PRIZES;
 }

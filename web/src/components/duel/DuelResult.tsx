@@ -21,6 +21,7 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
     result: NonNullable<DuelState["result"]>;
     /** The match this game is part of (a single game against the bot is a match of one). */
     match: DuelState["match"];
+    /** `bot`: a practice match, which counts for nothing (a bot rival's does). */
     rival: { name: string; bot: boolean };
     /** The deck won by winning the match (the duelist's own, as `id:era`). */
     prize?: string;

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDismiss, useSwipeClose } from "@/lib/dismiss";
+import { copiesAllowed } from "@ygo/shared";
 import { Card } from "@/lib/api";
 import { DeckZone, isExtraDeckCard } from "@/lib/deck-utils";
 import { CardCloseUp } from "@/components/card/CardPlate";
@@ -27,7 +28,7 @@ const homeOf = (c: Card): DeckZone => (isExtraDeckCard(c) ? "extra" : "main");
  * copies in each deck go up and down. The rules are the page's (`refuse`).
  */
 export default function DeckPhone({
-    deckName, onDeckNameChange, decks, stats, collectionCards, ownedCounts, printings, bannedIds, copies, refuse, onAdd, onRemove,
+    deckName, onDeckNameChange, decks, stats, collectionCards, ownedCounts, printings, bannedIds, limits, copies, refuse, onAdd, onRemove,
     onSave, onLoad, onClear, onSort, onImport, onExport,
 }: {
     deckName: string;
@@ -39,6 +40,8 @@ export default function DeckPhone({
     ownedCounts: Map<number, number>;
     printings: Map<number, Printing>;
     bannedIds: Set<number>;
+    /** The banlist: cards held to one or two copies. */
+    limits: ReadonlyMap<number, number>;
     copies: (id: number) => number;
     refuse: (card: Card, zone: DeckZone) => string | null;
     onAdd: (card: Card, zone?: DeckZone) => string | null;
@@ -232,6 +235,7 @@ export default function DeckPhone({
                                 <button type="button" className="dp-tile__art" data-card-id={card.id} onClick={() => setOpen(card)} aria-label={card.name}>
                                     <img src={art(card)} alt="" loading="lazy" />
                                     {banned && <span className="dp-banned">Banned</span>}
+                                    {!banned && limits.has(card.id) && <span className="db-limit" aria-label={limits.get(card.id) === 1 ? "Banlist: one copy per deck" : "Banlist: two copies per deck"}>{limits.get(card.id)}</span>}
                                     {marks.has(card.id) && <MarkBadge />}
                                     {inDeck ? <span className="dp-badge dp-badge--in">{inDeck} in</span> : <span className="dp-badge">×{left(card.id)}</span>}
                                 </button>
@@ -262,7 +266,7 @@ export default function DeckPhone({
                                 ))}
                             </div>
                             <p className="dp-act__note">
-                                {bannedIds.has(open.id) ? "Banned: it can't go in a deck." : `${copies(open.id)} of yours in decks · max ${Math.min(3, ownedCounts.get(open.id) ?? 0)}`}
+                                {bannedIds.has(open.id) ? "Banned: it can't go in a deck." : `${copies(open.id)} of yours in decks · max ${Math.min(copiesAllowed(limits, open.id), ownedCounts.get(open.id) ?? 0)}${limits.has(open.id) ? " (banlist)" : ""}`}
                             </p>
                         </div>
                     }

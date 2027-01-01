@@ -1,13 +1,38 @@
-import type { OcgMessage, OcgResponse } from 'ocgcore-wasm';
+import { OcgMessageType as M, OcgResponseType as R, type OcgMessage, type OcgResponse } from 'ocgcore-wasm';
 import { heuristicAnswer } from '../bot';
 import type { DuelSession, Team } from '../session';
 import type { FeatureTable } from './data';
+import { EventLog } from './events';
 import { applyChoice, netAnswers, newMemory, observe, type Pending, type PlayerMemory } from './obs';
 import { skipCancelled } from './cancelled';
 import { overlook } from './overlook';
 import { sample, type Policy } from './policy';
 import type { WinSearch } from './win-search';
 import { cardRows, rng } from './data';
+
+const ORDEAL = 39537362;
+/** What a card in a hand is when nothing is known of it: a Monster, a Spell or a Trap (1,071 hands of built decks). */
+const HELD = [0.77, 0.15, 0.08];
+/**
+ * "Is it a Monster, a Spell or a Trap?" about a card picked at random from the rival's hand (Ordeal of a Traveler). The net
+ * sees three choices without their names, so this is reckoned instead: the cards it has seen in that hand and that haven't
+ * left it since, and the usual odds for the others. A hand of one card that was shown before is no guess at all.
+ */
+export function guessKind(m: OcgMessage, duel: DuelSession): OcgResponse | null {
+    if (m.type !== M.SELECT_OPTION || m.options[0] !== 70n || duel.chain.at(-1)?.code !== ORDEAL) return null;
+    const team = m.player as Team, size = duel.view(team).opp.hand.length, odds = [0, 0, 0];
+    let unknown = size;
+    for (const k of EventLog.of(duel)?.hands[team].known ?? []) {
+        const type = cardRows()[String(k.code)]?.type ?? 0;
+        if (!type || unknown <= 0) continue;
+        // (Cards that left the hand unseen since may have been this one.)
+        const still = Math.min(unknown, size / (size + k.unseen));
+        odds[type & 1 ? 0 : type & 2 ? 1 : 2]! += still;
+        unknown -= still;
+    }
+    const all = odds.map((o, i) => o + unknown * HELD[i]!);
+    return { type: R.SELECT_OPTION, index: all.indexOf(Math.max(...all)) };
+}
 
 /*
  * A trained snapshot as a duel opponent: answers one engine question at a time (a multi-card pick is
@@ -56,6 +81,8 @@ export class NetBot {
 
     async answer(m: OcgMessage, duel: DuelSession, team: Team, key?: string): Promise<OcgResponse> {
         if (!netAnswers(m)) return heuristicAnswer(m, duel, team);
+        const guess = guessKind(m, duel);
+        if (guess) return guess;
         const win = await this.winNow(m, duel, team, key);
         if (win) return win;
         const mem = this.memoryOf(duel, key);

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
-import { canonicalCardId, CardIdSchema, collectionKey, deckProblem, DECK_LIMITS, ownedCountsById } from '@ygo/shared';
+import { canonicalCardId, CardIdSchema, collectionKey, copyLimitsAt, deckProblem, DECK_LIMITS, ownedCountsById } from '@ygo/shared';
 import { z } from 'zod';
+import { dateOf } from '../game/banlist';
 import { findPlayer, seriesPlayersCollection } from '../game/series';
 import { requireAuth } from '../middleware/requireAuth';
 import { requireSeriesMember } from '../middleware/requireSeriesMember';
@@ -37,7 +38,7 @@ export async function deckRoutes(app: FastifyInstance): Promise<void> {
 
         const { mainDeck, extraDeck, sideDeck } = body.data;
         const cards = new Map((await app.catalog.cardsByIds([...mainDeck, ...extraDeck, ...sideDeck])).map((c) => [c.id, c]));
-        const problem = deckProblem(body.data, cards, ownedCountsById(player.collection), new Set(series.bannedCardIds));
+        const problem = deckProblem(body.data, cards, ownedCountsById(player.collection), new Set(series.bannedCardIds), copyLimitsAt(await dateOf(app, series)));
         if (problem) return reply.code(400).send({ error: problem });
 
         const deck = { id: deckId, ...body.data, createdAt: new Date() };

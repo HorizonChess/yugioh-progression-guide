@@ -15,6 +15,8 @@ export interface DuelSummary {
     seriesId: string | null;
     guest?: boolean;
     kind: "practice" | "rival";
+    /** Against the bot rival of a solo run: the result counts for the run, as one against a duo rival does. */
+    run?: boolean;
     /** `pregame`: a game of a match about to start (rock-paper-scissors, who goes first, side decking). */
     status: "waiting" | "pregame" | "active" | "finished" | "declined" | "cancelled";
     /** A game of a match (best of 3, or a single game): which one, of how many, the games won by each of `players`, and once it's over who won it (null: drawn or called off). */
@@ -45,7 +47,7 @@ export type MatchGames = 1 | 3;
 const botBody = (against: string, bot?: BotChoice, games?: MatchGames) => (against === "bot" ? { ...bot, ...(games ? { games } : {}) } : {});
 
 /** `deck`: a saved deck's id, or (practice only) a duelist's deck to borrow, as `id:era`. */
-export const startDuel = async (seriesId: string, deck: string | { borrow: string }, against: PracticeOpponent | "rival", bot?: BotChoice, games?: MatchGames) =>
+export const startDuel = async (seriesId: string, deck: string | { borrow: string }, against: PracticeOpponent | "rival" | "run", bot?: BotChoice, games?: MatchGames) =>
     (await apiRequest<{ duel: DuelSummary }>("POST", `/api/series/${seriesId}/duels`, { ...(typeof deck === "string" ? { deckId: deck } : deck), against, ...botBody(against, bot, games) })).duel;
 
 const TOKENS_KEY = "guestDuelTokens";
@@ -129,6 +131,9 @@ export async function guestPracticeStanding(): Promise<PracticeStanding> {
 /** The first deck of every duelist the record shows a win against. */
 const firstDecksOf = (record: BotRecord) =>
     Object.entries(record).flatMap(([id, r]) => { const d = duelistById(id); return r.won && d ? [borrowKey(d.id, d.eras[0]!.id)] : []; });
+
+/** Whether a duel's result is booked on the run it's played in (practice's isn't). */
+export const countsForRun = (d: Pick<DuelSummary, "kind" | "run">) => d.kind === "rival" || !!d.run;
 
 export const openDuels = async (seriesId: string) => (await apiRequest<{ duels: DuelSummary[] }>("GET", `/api/series/${seriesId}/duels/open`)).duels;
 

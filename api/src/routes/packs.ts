@@ -102,6 +102,9 @@ export async function packRoutes(app: FastifyInstance): Promise<void> {
         const session = await ownSession(request);
         if (!session) return reply.code(404).send({ error: 'No such opening' });
         if (!(await saveSession(app.mongo, app.db, session))) return reply.code(409).send({ error: 'This opening was already saved' });
+        // The bot rival opens its packs and builds its decks meanwhile, to be ready by the time the player is.
+        const series = request.series!;
+        if (series.rival && session.source === 'set') app.runInBackground(() => app.rivals.ready(series._id));
         return reply.code(204).send();
     });
 

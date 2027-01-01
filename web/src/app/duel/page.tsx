@@ -8,7 +8,7 @@ import GuideSprite from "@/components/layout/GuideSprite";
 import { useAuth } from "@/context/AuthContext";
 import { useProgression } from "@/context/ProgressionContext";
 import { fetchAllSets } from "@/lib/api";
-import { acceptDuel, carryGuestToken, concedeDuel, declineDuel, duelPath, getDuel, getDuelRecord, guestDuelToken, pregameAct, type DuelSummary, type PregameStarted } from "@/lib/duel-client";
+import { acceptDuel, carryGuestToken, concedeDuel, countsForRun, declineDuel, duelPath, getDuel, getDuelRecord, guestDuelToken, pregameAct, type DuelSummary, type PregameStarted } from "@/lib/duel-client";
 import type { DuelPregameView, PregameAction } from "@ygo/shared";
 import type { LocalGame } from "@/components/duel/useDuel";
 import PreGame, { RpsResult } from "@/components/duel/PreGame";
@@ -110,7 +110,7 @@ function DuelPageContent() {
     }, [active, duel?.id]);
 
     // Where leaving goes: practice back to the Bots Arena, a duel with the rival to Play / Record.
-    const home = duel?.kind === "rival" ? "/record-match" : "/bots-arena";
+    const home = duel && countsForRun(duel) ? "/record-match" : "/bots-arena";
     if (hasToken === null && !user) return <Message text="Shuffling the decks…" />;
     if (!allowed) return <Message text="Sign in to duel." onBack={() => router.push(home)} />;
     if (error) return <Message text={error} onBack={() => router.push(home)} />;
@@ -119,7 +119,7 @@ function DuelPageContent() {
     // Before the decks are shuffled and dealt (the board loads behind it).
     if (lost) return <RpsResult duelId={id} rps={lost.rps} first={lost.first} rival={lost.rival} onDuel={() => setLost(null)} />;
     if (broken && duel.status === "active") {
-        const rival = duel.kind === "rival";
+        const rival = countsForRun(duel);
         const end = () => void concedeDuel(id).then(() => router.push(home)).catch((e: Error) => setError(e.message));
         // The duel as stored, saved as a file: sent with a bug report, it replays the duel exactly.
         const save = () => void getDuelRecord(id).then((record) => {
@@ -136,7 +136,7 @@ function DuelPageContent() {
                         <p>This duel hit a server error and can&rsquo;t be picked up again. Sorry!</p>
                         <p><small>{broken}</small></p>
                         {/* A duel against a person keeps its record back until the match is over: it would show the other's deck. */}
-                        {!rival && <button type="button" className="dl-btn" onClick={save}>Download the duel record</button>}
+                        {duel.kind !== "rival" && <button type="button" className="dl-btn" onClick={save}>Download the duel record</button>}
                         <button type="button" className="dl-btn" onClick={end}>{rival ? "End it (it counts as a loss)" : "End this duel"}</button>
                         <button type="button" className="dl-btn" onClick={() => router.push(home)}>Back</button>
                     </div>
@@ -180,8 +180,8 @@ function DuelPageContent() {
             }).catch((e: Error) => setError(e.message)).finally(() => setActing(false));
         };
         const giveUp = async () => {
-            const rival = duel.kind === "rival";
-            if (!(await gameConfirm(rival ? <>Give the match up? It counts as a loss for the series.</> : <>End this practice match?</>, { title: "Give up?", confirmLabel: "Give up", cancelLabel: "Keep playing" }))) return;
+            const rival = countsForRun(duel);
+            if (!(await gameConfirm(rival ? <>Give the match up? It counts as a loss for the run.</> : <>End this practice match?</>, { title: "Give up?", confirmLabel: "Give up", cancelLabel: "Keep playing" }))) return;
             await concedeDuel(id).catch((e: Error) => setError(e.message));
             if (duel.seriesId) await refresh(duel.seriesId);
             router.push(rival ? "/rewards" : home);
@@ -198,10 +198,11 @@ function DuelPageContent() {
             <DuelScreen
                 key={duel.id}
                 duelId={duel.id}
+                counts={countsForRun(duel)}
                 local={local.game}
                 // A duelist of the Bots Arena lends the deck they play to whoever beats them.
                 prize={(() => {
-                    const foe = duel.kind === "practice" ? duel.players.find((p) => p.bot && p.duelist) : undefined;
+                    const foe = !countsForRun(duel) ? duel.players.find((p) => p.bot && p.duelist) : undefined;
                     const era = foe && (foe.era ?? duelistById(foe.duelist!)?.eras[0]?.id);
                     return foe && era ? borrowKey(foe.duelist!, era) : undefined;
                 })()}
@@ -213,7 +214,7 @@ function DuelPageContent() {
                 onLeave={async (outcome) => {
                     if (duel.seriesId) await refresh(duel.seriesId);
                     // A duel called off has no reward to go to.
-                    router.push(duel.kind === "practice" || outcome === null ? home : "/rewards");
+                    router.push(!countsForRun(duel) || outcome === null ? home : "/rewards");
                 }}
             />
             {series && <GuideSprite />}

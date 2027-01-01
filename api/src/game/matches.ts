@@ -52,7 +52,7 @@ const rewardFor = (won: boolean, set: CardSet, setIndex: number, at: Date): Rewa
 /**
  * Records the match, advances the set and books each player's reward: a wheel
  * spin for the winner, pity packs for the loser. A null id is solo's offline
- * opponent. False if the series changed meanwhile.
+ * opponent (a bot rival has its own). False if the series changed meanwhile.
  */
 async function applyResult(
     db: Db,
@@ -88,10 +88,11 @@ export async function reportSoloMatch(
 ): Promise<RewardEntry | ReportProblem> {
     const playable = await playableSet(db, series, userId, timeline);
     if (typeof playable === 'string') return playable;
+    const other = series.rival?.id ?? null;
     const tx = mongo.startSession();
     try {
         return await tx.withTransaction(async () => {
-            const rewards = await applyResult(db, tx, { series, ...playable, timeline, winnerId: won ? userId : null, loserId: won ? null : userId });
+            const rewards = await applyResult(db, tx, { series, ...playable, timeline, winnerId: won ? userId : other, loserId: won ? other : userId });
             return rewards ? rewards.get(userId.toHexString())! : ('conflict' as const);
         });
     } finally {
@@ -199,7 +200,7 @@ export async function spinReward(
     db: Db,
     { series, userId, rewardId }: { series: SeriesDoc; userId: ObjectId; rewardId: string },
 ): Promise<WheelPrize | null> {
-    const prizes = wheelPrizesFor(series.mode);
+    const prizes = wheelPrizesFor(series.rival ? 'duo' : series.mode);
     const prize = prizes[Math.floor(cryptoRng() * prizes.length)]!;
     const result = await seriesPlayersCollection(db).updateOne(
         { seriesId: series._id, userId, rewards: { $elemMatch: { id: rewardId, prizeId: SPIN_PRIZE.id, status: 'available' } } },

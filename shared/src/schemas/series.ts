@@ -3,6 +3,7 @@ import { DECK_LIMITS } from '../decks';
 import { isPrizeId, type PrizeId } from '../rewards';
 import { CardIdSchema, canonicalCollection } from '../card-ids';
 import { PACKS_PER_SET_OPTIONS } from '../rules';
+import { RIVAL_IDS } from '../duel/duelists';
 import { DuelistNameSchema } from './auth';
 
 /** A series' display name, e.g. "Kaiba vs Joey" or "Solo run #2". */
@@ -19,7 +20,9 @@ export const CreateSeriesBodySchema = z.strictObject({
     mode: z.enum(['solo', 'duo']),
     startSetIndex: z.number().int().min(0),
     packsPerSet: PacksPerSetSchema,
-});
+    /** Solo only: a duelist from the anime to play the run against, who opens packs and builds decks too. */
+    rival: z.string().max(40).refine((id) => RIVAL_IDS.includes(id)).optional(),
+}).refine((b) => !b.rival || b.mode === 'solo');
 
 export type CreateSeriesBody = z.infer<typeof CreateSeriesBodySchema>;
 

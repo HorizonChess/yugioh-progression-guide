@@ -1,9 +1,10 @@
 import { ObjectId } from 'mongodb';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { BOT_LEVELS, CardIdSchema, DeviceAnswersSchema, PregameActionSchema, STARTER_DECKS, borrowKey, borrowedDeck, deckProblem, duelistById, duelistHasEra, ownedCountsById } from '@ygo/shared';
+import { BOT_LEVELS, CardIdSchema, DeviceAnswersSchema, PregameActionSchema, STARTER_DECKS, borrowKey, borrowedDeck, copyLimitsAt, deckProblem, duelistById, duelistHasEra, ownedCountsById } from '@ygo/shared';
 import { z } from 'zod';
 import { DUEL_SOCKETS_PER_PLAYER, duelsCollection, type Deck, type DuelDoc, type DuelProblem, type Seat } from '../duel/hub';
 import type { Team } from '@ygo/duel/session';
+import { dateOf } from '../game/banlist';
 import { findPlayer, findSeries } from '../game/series';
 import { loadUser, requireAuth } from '../middleware/requireAuth';
 import { requireSeriesMember } from '../middleware/requireSeriesMember';
@@ -17,10 +18,10 @@ const GamesSchema = z.union([z.literal(1), z.literal(3)]);
 /** A duelist's deck to play with, in place of a saved one (practice only): `id:era`, one of the roster's. */
 const BorrowSchema = z.string().max(60).refine((key) => !!borrowedDeck(key));
 const StartBodySchema = z
-    .strictObject({ deckId: z.string().regex(/^[\w-]{1,64}$/).optional(), borrow: BorrowSchema.optional(), against: z.enum(['bot', 'solo', 'rival']), level: z.enum(BOT_LEVELS).optional(), duelist: DuelistSchema.optional(), games: GamesSchema.optional() })
-    .refine((b) => (!b.duelist && !b.games) || b.against === 'bot')
-    // One deck: a saved one, or (never against the rival) a borrowed one.
-    .refine((b) => !!b.deckId !== !!b.borrow && (!b.borrow || b.against !== 'rival'));
+    .strictObject({ deckId: z.string().regex(/^[\w-]{1,64}$/).optional(), borrow: BorrowSchema.optional(), against: z.enum(['bot', 'solo', 'rival', 'run']), level: z.enum(BOT_LEVELS).optional(), duelist: DuelistSchema.optional(), games: GamesSchema.optional() })
+    .refine((b) => (!b.duelist || b.against === 'bot') && (!b.games || b.against === 'bot' || b.against === 'run'))
+    // One deck: a saved one, or (only in practice) a borrowed one.
+    .refine((b) => !!b.deckId !== !!b.borrow && (!b.borrow || (b.against !== 'rival' && b.against !== 'run')));
 /** A guest's practice duel: the deck comes from the browser (guests keep their campaign there). */
 const GuestBodySchema = z.strictObject({
     deck: z.strictObject({ main: z.array(CardIdSchema).min(40).max(60), extra: z.array(CardIdSchema).max(15), side: z.array(CardIdSchema).max(15).optional() }),
@@ -42,7 +43,7 @@ const AcceptBodySchema = z.strictObject({ deckId: z.string().regex(/^[\w-]{1,64}
 const PROBLEMS: Record<DuelProblem, [number, string]> = {
     'no-set': [404, 'No set by that name'],
     'no-deck': [404, 'No saved deck with that id'],
-    'deck-illegal': [409, 'That deck is not legal right now'],
+    'deck-illegal': [409, 'That deck breaks the current banlist, or has cards you no longer own. Open it in the Deck Builder to fix it'],
     'unknown-card': [409, 'That deck has a card the duel engine does not know yet'],
     busy: [409, 'A duel is already open: finish or leave it first'],
     finished: [409, 'This series has played every set'],
@@ -54,6 +55,7 @@ const PROBLEMS: Record<DuelProblem, [number, string]> = {
     'too-many': [409, 'Too many practice duels are open or were started lately: finish or leave one, or try again later'],
     'not-saved': [409, "Save this set's packs before dueling your rival"],
     'rival-not-saved': [409, "Your rival hasn't saved this set's packs yet"],
+    'rival-not-ready': [409, "Your rival couldn't put a deck together: try again in a moment"],
     'report-pending': [409, 'A result is waiting for confirmation: answer it before dueling'],
     'too-long': [413, 'This duel has grown too long to keep'],
 };
@@ -70,6 +72,8 @@ const summary = (d: DuelDoc) => ({
     seriesId: d.seriesId?.toHexString() ?? null,
     guest: !!d.guestTokenHash,
     kind: d.kind,
+    // Against the bot rival of a solo run: its result counts.
+    ...(d.run ? { run: true } : {}),
     status: d.status,
     setName: d.setName,
     mode: d.mode,
@@ -96,7 +100,7 @@ const opponentKey = (d: DuelDoc) => d.players.find((p) => p.bot)?.duelist ?? 'bo
 
 /**
  * Duels, played on the server's rules engine:
- *   POST /series/:seriesId/duels         { deckId, against: bot | solo | rival, level?, duelist?, games? }: practice now, or challenge the rival
+ *   POST /series/:seriesId/duels         { deckId, against: bot | solo | rival | run, level?, duelist?, games? }: practice now, or challenge the rival
  *   POST /duels/practice                  { deck, setName, against: bot | solo, level?, duelist?, games? }: a guest's practice duel; returns its token
  *                                         (duelist { id, era? }: the bot is that duelist from the anime, with their deck and level)
  *                                         (games: 3, best of 3, the default; or 1, a single game: against the bot only)
@@ -123,14 +127,14 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
         // The side deck comes along: it's what the main deck trades cards with between a match's games.
         const side = deck.sideDeck ?? [];
         const cards = new Map((await app.catalog.cardsByIds([...deck.mainDeck, ...deck.extraDeck, ...side])).map((c) => [c.id, c]));
-        if (deck.mainDeck.length < 40 || deckProblem({ ...deck, sideDeck: side }, cards, ownedCountsById(player.collection), new Set(series.bannedCardIds))) return 'deck-illegal';
+        if (deck.mainDeck.length < 40 || deckProblem({ ...deck, sideDeck: side }, cards, ownedCountsById(player.collection), new Set(series.bannedCardIds), copyLimitsAt(await dateOf(app, series)))) return 'deck-illegal';
         return { main: deck.mainDeck, extra: deck.extraDeck, side };
     }
 
     /** The decks won from the bots: `id:era` of every practice match this player won against a duelist, in any series. */
     async function beatenBy(userId: ObjectId): Promise<string[]> {
         const over = await duelsCollection(app.db)
-            .find({ kind: 'practice', challengerId: userId, 'match.over': true, 'players.duelist': { $exists: true } }, { projection: { players: 1, seats: 1, match: 1 } })
+            .find({ kind: 'practice', run: { $exists: false }, challengerId: userId, 'match.over': true, 'players.duelist': { $exists: true } }, { projection: { players: 1, seats: 1, match: 1 } })
             .toArray();
         const keys = new Set<string>();
         for (const d of over) {
@@ -212,7 +216,7 @@ export async function duelRoutes(app: FastifyInstance): Promise<void> {
     app.get('/duels/practice/record', { preHandler: requireAuth }, async (request) => {
         const userId = request.user!._id;
         const over = await duelsCollection(app.db)
-            .find({ kind: 'practice', challengerId: userId, 'match.over': true }, { projection: { players: 1, seats: 1, match: 1 } })
+            .find({ kind: 'practice', run: { $exists: false }, challengerId: userId, 'match.over': true }, { projection: { players: 1, seats: 1, match: 1 } })
             .toArray();
         const record: Record<string, { won: number; lost: number; drawn: number }> = {};
         for (const d of over) {

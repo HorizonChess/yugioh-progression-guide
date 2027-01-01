@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ruleEraFor } from "@ygo/shared";
+import { ruleEraFor, type Duelist } from "@ygo/shared";
 import type { SavedDeck } from "@/lib/storage";
 import { acceptDuel, declineDuel, duelPath, openDuels, startDuel, type DuelSummary } from "@/lib/duel-client";
 import { alertRepoError } from "@/context/ProgressionContext";
 import { latestDeck, markDeckUsed } from "@/lib/deck-choice";
+import { faceStyle } from "./duelist-face";
 import { SwordsGlyph } from "./DuelGlyphs";
 import { CARD_BACK } from "./parts";
 import Medallion from "@/components/ui/Medallion";
@@ -22,17 +23,19 @@ const ART = Object.fromEntries(
 ) as React.CSSProperties;
 
 /**
- * Playing the series' duel here, on the server's rules engine (duo): challenge the rival, answer
- * the rival's challenge, or go back to the match in progress. (Practice against the bots is the
+ * Playing the run's duel here: challenge the rival, answer the rival's challenge, or go back to the
+ * match in progress. A bot rival (`duelist`) has nothing to accept: the match starts at once. (Practice against the bots is the
  * Bots Arena's.)
  */
-export default function DuelLauncher({ seriesId, you, rival, rivalFace, decks, setDate, onBack, onOpenChange }: {
+export default function DuelLauncher({ seriesId, you, rival, rivalFace, duelist, decks, setDate, onBack, onOpenChange }: {
     seriesId: string;
     /** The two duelists' names. */
     you: string;
     rival: string;
     /** The rival as a member of the series (for their photo). */
     rivalFace?: Member;
+    /** A solo run's bot rival. */
+    duelist?: Duelist;
     decks: SavedDeck[];
     /** The current set's release date: the rules the duel is played under. */
     setDate?: string;
@@ -50,20 +53,22 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, decks, s
     const [open, setOpen] = useState<DuelSummary[] | null>(null);
     const [busy, setBusy] = useState(false);
     const era = ruleEraFor(setDate);
+    const bot = !!duelist;
 
     const load = useCallback(async () => {
         try {
-            setOpen((await openDuels(seriesId)).filter((d) => d.kind === "rival"));
+            setOpen((await openDuels(seriesId)).filter((d) => (bot ? d.run : d.kind === "rival")));
         } catch {
             setOpen([]);
         }
-    }, [seriesId]);
+    }, [seriesId, bot]);
     useEffect(() => {
         // The first load, then a slow poll for the rival.
         void load();
+        if (bot) return;
         const t = setInterval(load, 10_000);
         return () => clearInterval(t);
-    }, [load]);
+    }, [load, bot]);
 
     const challenge = open?.[0];
     const mineWaiting = challenge?.status === "waiting" && challenge.challenger !== rival;
@@ -91,6 +96,7 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, decks, s
     const go = (d: DuelSummary) => router.push(duelPath(d.id));
 
     // Your deck's place on the plate: the one you brought to the open duel, or the choice of one for the next.
+    const starting = bot && busy;
     const choosing = !!open && (!challenge || !!theirs);
     const yourDeck = choosing ? (
         legal.length ? (
@@ -105,7 +111,7 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, decks, s
         : theirs ? `${rival} challenges you to a duel on ${challenge.setName}!`
         : mineWaiting ? `Waiting for ${rival} to accept your challenge…`
         : !legal.length ? "Build a deck of 40 to 60 cards in the deck builder first."
-        : "Best of 3 · counts for the series";
+        : starting ? `${rival} is opening packs and building a deck…` : "Best of 3 · counts for the run";
 
     return (
         <div className="dl" style={ART}>
@@ -125,7 +131,7 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, decks, s
                     )}
                 </div>
                 <div className="vs-side vs-side--rival">
-                    <Medallion name={rival} userId={rivalFace?.id} avatar={rivalFace?.avatar} tone="red" />
+                    {duelist ? <span className="medal medal--red" aria-hidden="true"><i className="vs-face" style={faceStyle(duelist)} /></span> : <Medallion name={rival} userId={rivalFace?.id} avatar={rivalFace?.avatar} tone="red" />}
                     <b className="vs-name">{rival}</b>
                     <div className="vs-deck"><img src={CARD_BACK} alt="" /><span>Face-down</span></div>
                 </div>
@@ -141,12 +147,12 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, decks, s
             )}
             {mineWaiting && <button type="button" className="dl-btn dl-btn--quiet" disabled={busy} onClick={() => run(() => declineDuel(challenge.id))}>Withdraw it</button>}
             {open && !challenge && (
-                <button type="button" className="dl-btn dl-btn--main dl-btn--wide" disabled={!deckId || busy} onClick={() => run(() => { markDeckUsed(deckId); return startDuel(seriesId, deckId, "rival"); })}>
-                    <SwordsGlyph /> Challenge {rival}
+                <button type="button" className="dl-btn dl-btn--main dl-btn--wide" disabled={!deckId || busy} onClick={() => run(async () => { markDeckUsed(deckId); if (bot) go(await startDuel(seriesId, deckId, "run")); else await startDuel(seriesId, deckId, "rival"); })}>
+                    <SwordsGlyph /> {bot ? "Duel" : "Challenge"} {rival}
                 </button>
             )}
             <p className="dl-rules">Played by {era.name}: {era.changes[0]?.toLowerCase()}.</p>
-            <button type="button" className="rm-back" onClick={onBack}><span>Played it somewhere else?</span> <span>Record the result <svg className="rm-arrow" viewBox="0 0 30 20" aria-hidden="true"><path d="M3 10h23M18 3l8 7-8 7" /></svg></span></button>
+            {!bot && <button type="button" className="rm-back" onClick={onBack}><span>Played it somewhere else?</span> <span>Record the result <svg className="rm-arrow" viewBox="0 0 30 20" aria-hidden="true"><path d="M3 10h23M18 3l8 7-8 7" /></svg></span></button>}
         </div>
     );
 }

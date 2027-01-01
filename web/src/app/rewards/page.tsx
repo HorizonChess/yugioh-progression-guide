@@ -1,5 +1,6 @@
 "use client";
 
+import { rivalOf } from "@/lib/rival";
 import NavArrow from "@/components/ui/NavArrow";
 import { useWelcome } from "@/lib/guide/welcome";
 import { useTour } from "@/lib/guide/useTour";
@@ -96,9 +97,9 @@ export default function RewardsPage() {
     const current = available[Math.min(at, available.length - 1)];
     const canClaim = (r: RewardEntry) => resolvePrizeKind(r.prizeId) !== "redoer";
 
-    // The rival's claimed rewards (duo only).
-    const duo = series?.mode === "duo";
-    const rivalName = series?.members.find((m) => m.id !== me?.id)?.duelistName ?? "Rival";
+    // The rival's claimed rewards (a duo run, or a bot rival).
+    const duo = series?.mode === "duo" || !!series?.rival;
+    const rivalName = rivalOf(series, me?.id)?.name ?? "Rival";
     const [rivals, setRivals] = useState<RivalReward[]>([]);
     useEffect(() => {
         if (!hasLoaded || !duo) return;

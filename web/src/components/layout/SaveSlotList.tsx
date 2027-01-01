@@ -1,5 +1,6 @@
 "use client";
 
+import { rivalOf } from "@/lib/rival";
 import MenuHead from "@/components/menu/MenuHead";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
 import { useAuth } from "@/context/AuthContext";
@@ -70,10 +71,10 @@ export default function SaveSlotList({ onNew }: { onNew: () => void }) {
 
     /** Who a run is against, from this player's side. */
     const versus = (save: SeriesSummary) => {
-        if (save.mode !== "duo") return "Solo";
+        if (save.mode !== "duo") return save.rival ? `Solo vs ${rivalOf(save, userId)?.name}` : "Solo";
         if (save.status === "awaiting_rival") return "Duo · waiting for a rival";
         if (save.status === "paused") return "Duo · paused, your rival left";
-        return `Duo vs ${save.members.find((m) => m.id !== userId)?.duelistName ?? "?"}`;
+        return `Duo vs ${rivalOf(save, userId)?.name ?? "?"}`;
     };
 
     return (
