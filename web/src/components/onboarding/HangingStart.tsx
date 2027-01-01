@@ -76,6 +76,7 @@ export default function HangingStart() {
         <div ref={rig} className="ob-hang">
             <canvas aria-hidden className="ob-hang__chain ob-hang__chain--left" />
             <canvas aria-hidden className="ob-hang__chain ob-hang__chain--right" />
+            {["left", "right"].map((side) => <img key={side} src={asset("/ui/title/collar.webp")} alt="" className={`ob-hang__collar ob-hang__collar--${side}`} />)}
             {/* Its click bubbles to the title's, which starts. */}
             <button ref={plate} type="button" className="cartouche-btn ob-press" style={{ backgroundImage: `url('${asset("/ui/buttons/cartouche.webp")}')` }}>
                 <span className="cartouche-btn__label">Press Start</span>

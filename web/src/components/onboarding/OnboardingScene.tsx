@@ -16,6 +16,7 @@ import Letter from "./Letter";
 import LetterForms, { type Landing, type LetterView } from "./LetterForms";
 import { LEATHER, LINER, PAPER_GRAIN, PAPER_MOTTLE } from "./textures";
 import { uiMoment } from "@/lib/ui-sound";
+import { asset } from "@/lib/utils";
 import "./onboarding.css";
 
 gsap.registerPlugin(useGSAP);
@@ -133,7 +134,7 @@ export default function OnboardingScene() {
                         <span className="ob-logo__shine" aria-hidden>YGO</span>
                     </h1>
                     <p className="ob-logo-sub">Progression Road</p>
-                    <div className="ob-beam" aria-hidden />
+                    <img src={asset("/ui/title/beam.webp")} alt="" className="ob-beam" />
                     <HangingStart />
                     {banner && <p role="status" className="ob-banner">{banner}</p>}
                     {user && <p className="ob-welcome">Welcome back, {user.duelistName}</p>}
