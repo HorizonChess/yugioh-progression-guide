@@ -198,10 +198,11 @@ export function rejectReport(db: Db, { series, userId, reportId }: { series: Ser
 /** Turns an unspun reward into a prize picked here, once. Null if it isn't spinnable. */
 export async function spinReward(
     db: Db,
-    { series, userId, rewardId }: { series: SeriesDoc; userId: ObjectId; rewardId: string },
+    { series, userId, rewardId, better }: { series: SeriesDoc; userId: ObjectId; rewardId: string; /** Spun twice, and the better kept (Joey's luck in a shadow match). */ better?: (a: WheelPrize, b: WheelPrize) => WheelPrize },
 ): Promise<WheelPrize | null> {
     const prizes = wheelPrizesFor(series.rival ? 'duo' : series.mode);
-    const prize = prizes[Math.floor(cryptoRng() * prizes.length)]!;
+    const roll = () => prizes[Math.floor(cryptoRng() * prizes.length)]!;
+    const prize = better ? better(roll(), roll()) : roll();
     const result = await seriesPlayersCollection(db).updateOne(
         { seriesId: series._id, userId, rewards: { $elemMatch: { id: rewardId, prizeId: SPIN_PRIZE.id, status: 'available' } } },
         { $set: { 'rewards.$.prizeId': prize.id } },

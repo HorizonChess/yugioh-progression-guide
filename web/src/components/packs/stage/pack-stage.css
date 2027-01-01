@@ -151,7 +151,7 @@
 .ps-lv { width: 17px; height: 17px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; color: #ffe27a; background: radial-gradient(circle at 40% 35%, #ffb54a, #d9480f 72%); box-shadow: 0 0 0 1px #5a1a00; }
 .ps-plate__box {
   padding: 8px 10px; border: 2px solid #5b4523; color: #1f150a; background: linear-gradient(#f6ebcd, #e8d5aa);
-  box-shadow: inset 0 0 14px rgba(120, 90, 40, 0.28); font: 400 14px/1.38 Georgia, "Times New Roman", serif; white-space: pre-line;
+  box-shadow: inset 0 0 14px rgba(120, 90, 40, 0.28); font: 400 14px/1.38 Georgia, "Times New Roman", serif; white-space: pre-line; overflow-wrap: anywhere;
   /* a column, so in a box taller than its text the ATK/DEF line sits at the bottom, as on the card */
   display: flex; flex-direction: column;
 }
@@ -161,7 +161,7 @@
 .ps-plate__box p { margin: 0; }
 .ps-plate__box .ps-flavor { font-style: italic; }
 .ps-plate__stats { margin-top: 7px; padding-top: 4px; border-top: 1px solid #1f150a; text-align: right; font-weight: 700; letter-spacing: 0.02em; }
-.ps-plate__foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 7px 2px 0; font: 700 11px/1 var(--font-main); letter-spacing: 0.12em; text-transform: uppercase; color: rgba(20, 13, 5, 0.85); }
+.ps-plate__foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 7px 2px 0; font: 700 11px/1.3 var(--font-main); letter-spacing: 0.12em; text-transform: uppercase; color: rgba(20, 13, 5, 0.85); }
 .ps-stamp-new { padding: 4px 8px; color: #fff5d6; background: #b3261e; border-radius: 3px; transform: rotate(-4deg); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); letter-spacing: 0.2em; }
 .ps-peek { position: fixed; z-index: 270; width: 330px; pointer-events: none; }
 .ps-close-hint { position: absolute; top: 14px; right: 16px; font: 700 12px/1 var(--font-main); letter-spacing: 0.14em; text-transform: uppercase; color: #a99d80; }

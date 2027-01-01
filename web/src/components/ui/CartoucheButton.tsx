@@ -19,6 +19,7 @@ export default function CartoucheButton({
     onClick,
     className = "",
     next = false,
+    disabled,
     "aria-label": ariaLabel,
 }: {
     children: ReactNode;
@@ -26,6 +27,8 @@ export default function CartoucheButton({
     onClick?: () => void;
     className?: string;
     next?: boolean;
+    /** Not yet: a button only, never a link. */
+    disabled?: boolean;
     "aria-label"?: string;
 }) {
     const cls = `cartouche-btn ${next ? "cartouche-btn--next" : ""} ${className}`;
@@ -38,6 +41,6 @@ export default function CartoucheButton({
     return href ? (
         <Link href={href} onClick={onClick} className={cls} style={FACE} aria-label={ariaLabel} data-sound="confirm">{label}</Link>
     ) : (
-        <button type="button" onClick={onClick} className={cls} style={FACE} aria-label={ariaLabel} data-sound="confirm">{label}</button>
+        <button type="button" onClick={onClick} disabled={disabled} className={cls} style={FACE} aria-label={ariaLabel} data-sound="confirm">{label}</button>
     );
 }

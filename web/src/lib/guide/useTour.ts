@@ -12,14 +12,14 @@ import { tourDid, tourStep, type TourStep, type WelcomeContext } from "@/lib/gui
 export function useTour() {
     const { series, activeSeriesId: run, currentSetIndex, rivalName: rival } = useProgression();
     const mode = series?.mode;
+    const duels = series?.matchHistory.length ?? 0;
     const packs = series?.rules.packsPerSet;
-    const who = useMemo<WelcomeContext>(() => ({ mode, stage: currentSetIndex, packs, rival }), [mode, currentSetIndex, packs, rival]);
+    const who = useMemo<WelcomeContext>(() => ({ mode, stage: currentSetIndex, packs, rival, duels }), [mode, currentSetIndex, packs, rival, duels]);
     const did = useCallback(
         (step: TourStep, { quiet = false, only = false, wait = 1500 }: { quiet?: boolean; only?: boolean; wait?: number } = {}) => {
             // `only`: just a visit, which counts only when the tour had led here.
-            if (only && (!run || tourStep(run) !== step)) return undefined;
-            if (quiet) return void tourDid(step, run, who, { quiet });
-            return setTimeout(() => tourDid(step, run, who), wait);
+            if (only) return run && tourStep(run) === step ? setTimeout(() => tourDid(step, run, who), wait) : undefined;
+            return void tourDid(step, run, who, { quiet, wait });
         },
         [run, who],
     );

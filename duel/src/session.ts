@@ -7,6 +7,7 @@ import { freePlace, openZones } from './session-board';
 import { AS_IS, SHARED, copyOf } from './session-clone';
 import { boardView } from './session-views';
 import { ask } from './session-questions';
+import { bendTosses, heartOfTheCards, shadowSetup, unusedHeart, type Shadow } from './shadow';
 import { apply as applyMessages, eventsFor as eventsOf, noteShown } from './session-messages';
 
 export { lockedOf } from './session-board';
@@ -59,6 +60,8 @@ export interface DuelSetup {
      *   4: a player is asked to order cards (Spellbook Organization) and which cards lose counters.
      */
     rules?: number;
+    /** A shadow match: the bot rival cheats (shadow.ts). */
+    shadow?: Shadow;
 }
 
 /** The rules new duels start under (see DuelSetup.rules). */
@@ -271,6 +274,8 @@ export class DuelSession {
         if (!handle) throw new Error('The duel engine could not start a duel');
         this.handle = handle;
         for (const lib of ['constant.lua', 'utility.lua']) core.loadScript(handle, lib, this.engine.readScript(lib) ?? '');
+        const rigged = shadowSetup(this.setup.shadow);
+        if (rigged && !core.loadScript(handle, 'shadow.lua', rigged)) throw new Error('The shadow match could not be set up');
         for (const t of [0, 1] as const) {
             const deck = this.setup.decks[t];
             for (const code of shuffled(deck.main, seed[0] * 2n + BigInt(t)))
@@ -523,8 +528,14 @@ export class DuelSession {
         const core = this.core;
         for (let guard = 0; guard < 200_000 && this.handle; guard++) {
             const status = core.duelProcess(this.handle);
-            const messages = core.duelGetMessage(this.handle);
+            const raw = core.duelGetMessage(this.handle);
+            const messages = this.setup.shadow?.power === 'luck' ? bendTosses(raw, this.told) : raw;
             const events = this.apply(messages);
+            // (The engine stops as a turn starts, before its draw.)
+            if (this.setup.shadow?.power === 'heart' && messages.some((m) => m.type === M.NEW_TURN)) {
+                const lua = heartOfTheCards(this, this.heart);
+                if (lua) this.runScript(lua);
+            }
             if (events.length) this.backPoint = null;
             if (!this.options.unwatched) noteShown(this, events);
             if (events.length && !this.replayQueue.length && !this.options.unwatched) for (const t of [0, 1] as const) this.pushFrame(this.eventsFor(events, t), t);
@@ -582,6 +593,10 @@ export class DuelSession {
             return;
         }
     }
+
+    /** A shadow match's own state: what Yugi has called on so far, and Joey's tosses not shown yet. */
+    heart = unusedHeart();
+    private told = new Map<string, bigint>();
 
     /** Cards of the rival's shown to a player (by uid) until the chain is over: they may see them in a question. */
     revealed: [Set<string>, Set<string>] = [new Set(), new Set()];

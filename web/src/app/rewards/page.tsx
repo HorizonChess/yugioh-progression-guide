@@ -64,20 +64,22 @@ type Line = { key: string; prizeId: PrizeId; from: string; setIndex: number; on?
 
 export default function RewardsPage() {
     const { rewards, bannedCardIds, hasLoaded, claimReward, rivalBinder, rivalRewards, activeOpening, flip, saveOpening, series, collection } = useProgression();
-    useWelcome("rewards", hasLoaded);
+    /** The pity or tournament packs being opened, if any. */
+    const [revealOpening, setRevealOpening] = useState<Opening | null>(null);
+    // (Not over packs being opened: it waits until the altar is back.)
+    const atAltar = hasLoaded && !revealOpening;
+    useWelcome("rewards", atAltar);
     // The tour's last stop: after the welcome here, he sends the player back to the road.
     const { did } = useTour();
     useEffect(() => {
-        if (!hasLoaded) return;
+        if (!atAltar) return;
         const t = did("rewards", { only: true });
         return () => clearTimeout(t);
-    }, [hasLoaded, did]);
+    }, [atAltar, did]);
     const me = useAuth().user;
     /** The reward whose rival-binder picker is open, if any. */
     const [snatchEntry, setSnatchEntry] = useState<RewardEntry | null>(null);
     const router = useRouter();
-    /** The pity or tournament packs being opened, if any. */
-    const [revealOpening, setRevealOpening] = useState<Opening | null>(null);
     /** The reward whose wildcard card-picker modal is open, if any. */
     const [wildcardEntry, setWildcardEntry] = useState<RewardEntry | null>(null);
     /** The reward whose starlight full-catalog search modal is open, if any. */

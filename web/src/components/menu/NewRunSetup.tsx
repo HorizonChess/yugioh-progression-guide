@@ -12,7 +12,7 @@ import { inviteLink, inviteRival } from "@/lib/duo-client";
 import type { SeriesMode } from "@/lib/repo/types";
 
 /** What each pack count means, so the choice reads without Yugi. */
-const PACK_NOTE: Record<number, string> = { 12: "Tight: every pull counts", 24: "A full booster box", 30: "Generous: more to build with" };
+const PACK_NOTE: Record<number, string> = { 10: "Tight: every pull counts", 15: "A bit more to build with", 24: "A full booster box" };
 
 /** One option of a choice: a small tablet with a title and what it means. */
 function Choice({ on, onPick, title, note }: { on: boolean; onPick: () => void; title: ReactNode; note: string }) {
@@ -38,6 +38,7 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
     const [mode, setMode] = useState<SeriesMode | "bot">("solo");
     /** The duelist to race, in a run against a bot. */
     const [duelist, setDuelist] = useState("joey");
+    const [shadow, setShadow] = useState(false);
     const [rivalName, setRivalName] = useState("");
     const [skipAhead, setSkipAhead] = useState(false);
     const [startSetIndex, setStartSetIndex] = useState(0);
@@ -56,7 +57,7 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
         if (!name.trim() || busy) return;
         setBusy(true);
         try {
-            const id = await createSeries({ name: name.trim(), startSetIndex: skipAhead ? startSetIndex : 0, packsPerSet, mode: mode === "bot" ? "solo" : mode, ...(mode === "bot" ? { rival: duelist } : {}) });
+            const id = await createSeries({ name: name.trim(), startSetIndex: skipAhead ? startSetIndex : 0, packsPerSet, mode: mode === "bot" ? "solo" : mode, ...(mode === "bot" ? { rival: duelist, ...(shadow ? { shadow } : {}) } : {}) });
             if (mode !== "duo") return router.push("/timeline");
             // The run exists either way; a name that doesn't work still leaves the link to share.
             let note = "Send your rival this invite link (copied):";
@@ -121,6 +122,11 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
                                 ))}
                             </div>
                             <p className="setup__hint" aria-live="polite"><b>{duelistById(duelist)?.name}</b> opens as many packs as you, builds decks from them, and learns from yours. The rating is how well they duel.</p>
+                            <span className="slots__label" id="setup-shadow">How they duel</span>
+                            <div className="setup__choices" role="group" aria-labelledby="setup-shadow">
+                                <Choice on={!shadow} onPick={() => setShadow(false)} title="Fair match" note="By the same rules as you" />
+                                <Choice on={shadow} onPick={() => setShadow(true)} title="Shadow match" note="At their best, and each has a secret" />
+                            </div>
                         </>
                     )}
                     {mode === "duo" && (

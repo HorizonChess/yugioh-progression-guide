@@ -110,7 +110,7 @@ function PacksPageContent() {
                     setCurrentSet(set);
                     // Reaching a set where the duel rules change: Yugi says what's different.
                     const change = targetSetIndex === currentSetIndex ? ruleChangeAt(set.tcg_date, sets[targetSetIndex - 1]?.tcg_date) : null;
-                    if (change) setTimeout(() => live && guide.sayAll(ruleLines(change)), 1200);
+                    if (change) guide.soon(() => live && guide.sayAll(ruleLines(change, { run: series?.id })), 1200);
                     // Cards the player owns whose errata takes effect with this set (it doesn't hold up the page).
                     const owned = [...ownedCountsById(collection).keys()];
                     const prev = targetSetIndex === currentSetIndex ? sets[targetSetIndex - 1]?.tcg_date : null;
@@ -118,8 +118,8 @@ function PacksPageContent() {
                     if (errata.length && owned.length) {
                         void fetchCardsByIds(owned).then((cards) => {
                             const ownedNames = new Set(cards.map((c) => c.name));
-                            const line = errataLine(errata.map((v) => v.name).filter((n) => ownedNames.has(n)));
-                            if (line && live) setTimeout(() => guide.say(line), 1600);
+                            const line = errataLine(errata.map((v) => v.name).filter((n) => ownedNames.has(n)), series?.id);
+                            if (line && live) guide.soon(() => live && guide.say(line), 1600);
                         }).catch(() => undefined);
                     }
                 }
@@ -250,7 +250,7 @@ function PacksPageContent() {
                         const line = pullLine({ id: card.id, name: card.name, rarity: card.pulled_rarity, isNew: before === 0, copies: before + 1 }, currentSetIndex, seed());
                         if (!line) return;
                         saidOnFlip.current.add(card.id);
-                        setTimeout(() => guide.say(line), 700);
+                        guide.soon(() => guide.say(line), 700, { card: true });
                     }}
                     // The pack leaves the table, and with it whatever he was saying about its cards.
                     onNextPack={() => { guide.dropCards(); pack.handleNextPack(); }}
@@ -287,7 +287,7 @@ function PacksPageContent() {
     return (
         <PacksShell withSprite={!pack.isOpening || pack.showSummary}>
             {viewDetails ? (
-                <SetCardList set={currentSet} cards={setCards} ownedCount={ownedCount} onBack={() => setViewDetails(false)} stage={currentSetIndex} />
+                <SetCardList set={currentSet} cards={setCards} ownedCount={ownedCount} onBack={() => setViewDetails(false)} stage={currentSetIndex} more={repo.freePacks && canOpen} />
             ) : (
                 <OpeningSummary
                     set={currentSet}
@@ -299,6 +299,7 @@ function PacksPageContent() {
                     onOpenMore={repo.freePacks ? handleOpenMore : undefined}
                     onReroll={hasTicket ? handleReroll : undefined}
                     stage={currentSetIndex}
+                    opensOnce={!repo.freePacks}
                     alreadySaid={saidOnFlip.current}
                 />
             )}

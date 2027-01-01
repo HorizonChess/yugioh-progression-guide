@@ -37,13 +37,13 @@ beforeEach(async () => {
 afterEach(async () => void (await app.close()));
 
 /** A player in a solo run against a duelist. */
-async function run(duelist = 'joey') {
+async function run(duelist = 'joey', shadow?: boolean) {
     const res = await app.inject({ method: 'POST', url: '/api/auth/signup', payload: { email: 'yugi@example.com', password: 'heart of the cards', duelistName: 'Yugi' } });
     const cookie = `sid=${res.cookies.find((c) => c.name === 'sid')!.value}`;
     const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
-    const made = await call('POST', '/api/series', { name: 'Against a bot', mode: 'solo', startSetIndex: 0, packsPerSet: 12, rival: duelist });
+    const made = await call('POST', '/api/series', { name: 'Against a bot', mode: 'solo', startSetIndex: 0, packsPerSet: 10, rival: duelist, ...(shadow ? { shadow } : {}) });
     expect(made.statusCode).toBe(201);
-    const series = made.json<{ series: { id: string; rival: { id: string; duelist: string } } }>().series;
+    const series = made.json<{ series: { id: string; rival: { id: string; duelist: string; shadow?: boolean } } }>().series;
     const seriesId = new ObjectId(series.id), rivalId = new ObjectId(series.rival.id);
     const me = (await seriesCollection(app.db).findOne({ _id: seriesId }))!.ownerId;
     /** Opens and saves the set's packs, and lets the rival do the same. */
@@ -69,17 +69,17 @@ describe.skipIf(!engineDataAvailable())('a solo run against a bot rival', () => 
     it('only a solo run has one, and it is one of the four rivals', async () => {
         const { call, series } = await run();
         expect(series.rival.duelist).toBe('joey');
-        expect((await call('POST', '/api/series', { name: 'X', mode: 'duo', startSetIndex: 0, packsPerSet: 12, rival: 'joey' })).statusCode).toBe(400);
-        expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 12, rival: 'nobody' })).statusCode).toBe(400);
+        expect((await call('POST', '/api/series', { name: 'X', mode: 'duo', startSetIndex: 0, packsPerSet: 10, rival: 'joey' })).statusCode).toBe(400);
+        expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 10, rival: 'nobody' })).statusCode).toBe(400);
         // A duelist of the arena, but no rival.
-        expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 12, rival: 'yami_marik' })).statusCode).toBe(400);
+        expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 10, rival: 'yami_marik' })).statusCode).toBe(400);
     });
 
     it('opens as many packs as the player once, and builds legal decks from them', async () => {
         const { open, rival, seriesId, rivalId, call, id } = await run();
         await open();
         const r = await rival(), owned = ownedCountsById(r.collection);
-        expect([...owned.values()].reduce((a, b) => a + b, 0)).toBe(12 * 9);
+        expect([...owned.values()].reduce((a, b) => a + b, 0)).toBe(10 * 9);
         for (const d of r.mind!.decks) {
             expect(d.main).toHaveLength(40);
             const n = new Map<number, number>();
@@ -138,6 +138,38 @@ describe.skipIf(!engineDataAvailable())('a solo run against a bot rival', () => 
         // Never a deck with a banned card in it.
         const s = await now(), r = await rival();
         for (const d of r.mind!.decks) expect(d.main.some((c) => s.bannedCardIds.includes(c))).toBe(false);
+    });
+
+    it('a shadow match is only against a rival, and its cheats stay out of what the player is sent', async () => {
+        const { call, series, id, open, arm, seriesId } = await run('pegasus', true);
+        expect(series.rival.shadow).toBe(true);
+        expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 10, shadow: true })).statusCode).toBe(400);
+        await open();
+        await arm();
+        expect((await call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'run', games: 1 })).statusCode).toBe(201);
+        const duel = (await duelsCollection(app.db).findOne({ seriesId }))!;
+        expect(duel.players.find((p) => p.bot)).toMatchObject({ shadow: 'eye', level: 'hard' });
+        expect((await call('GET', `/api/series/${id}`)).body).not.toMatch(/shopped|"eye"/);
+    });
+
+    it.each([true, false])('Kaiba buys three cards after a match, once, in a shadow run only (%s)', async (shadow) => {
+        const { open, arm, call, id, rival, seriesId, rivalId } = await run('kaiba', shadow);
+        await open();
+        await arm();
+        const { duel } = (await call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'run', games: 1 })).json<{ duel: { id: string } }>();
+        expect((await call('POST', `/api/duels/${duel.id}/concede`)).statusCode).toBe(204);
+        await app.settleBackground();
+        /** His cards, less what came out of packs and wildcards: what he bought. */
+        const bought = async () => {
+            const r = await rival(), sum = (c: Record<string, number>) => Object.values(c).reduce((x, y) => x + y, 0);
+            const packs = (await packSessions(app.db).find({ seriesId, userId: rivalId, stage: 'saved' }).toArray()).reduce((n, x) => n + x.packs.flat().length, 0);
+            return { cards: sum(r.collection) - packs - r.rewards.filter((x) => x.status === 'claimed' && x.prizeId.startsWith('wildcard')).length, shopped: r.shopped };
+        };
+        const once = { cards: shadow ? 3 : 0, shopped: shadow ? 1 : undefined };
+        expect(await bought()).toEqual(once);
+        // Woken again (the server restarted, say), he buys nothing more for the same match.
+        await app.rivals.ready(seriesId);
+        expect(await bought()).toEqual(once);
     });
 
     it('goes with the run when it is deleted', async () => {

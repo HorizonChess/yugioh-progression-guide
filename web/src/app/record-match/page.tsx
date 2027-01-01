@@ -1,6 +1,7 @@
 "use client";
 
 import { rivalOf } from "@/lib/rival";
+import { beforeMatch } from "@/lib/rival-lines";
 import { useWelcome } from "@/lib/guide/welcome";
 import { useTour } from "@/lib/guide/useTour";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
@@ -13,8 +14,9 @@ import RecordMatch from "@/components/record-match/RecordMatch";
 import WinnersWheel from "@/components/record-match/WinnersWheel";
 import DefeatAct from "@/components/record-match/DefeatAct";
 import GuideSprite from "@/components/layout/GuideSprite";
+import RivalSprite from "@/components/layout/RivalSprite";
 import { resultLine, waitingLine } from "@/lib/guide/lines";
-import { guide, seed } from "@/lib/guide/store";
+import { guide } from "@/lib/guide/store";
 import PendingReportPanel from "@/components/record-match/PendingReportPanel";
 import { useAuth } from "@/context/AuthContext";
 import { wheelPrizesFor } from "@ygo/shared";
@@ -112,7 +114,7 @@ export default function RecordMatchPage() {
         // On the tour: after his word on the result, where the prize is kept.
         tour.did("duel");
         const after = won ? (streak > 0 ? streak + 1 : 1) : streak < 0 ? streak - 1 : -1;
-        guide.say(resultLine(won, { mode: series?.mode ?? "solo", rival: rivalName, streak: after, next: sets[currentSetIndex + 1]?.set_name, seed: seed() }));
+        guide.say(resultLine(won, { mode: series?.mode ?? "solo", rival: rivalName, streak: after, next: sets[currentSetIndex + 1]?.set_name, seed: won ? wins : losses }));
     };
 
     const handleRecordMatch = async (winner: "player" | "opponent") => {
@@ -120,7 +122,7 @@ export default function RecordMatchPage() {
         try {
             const outcome = await reportMatch(winner === "player");
             if (outcome.status === "pending") setPlayed(null);
-            if (outcome.status === "pending") return void guide.say(waitingLine(rivalName, seed()));
+            if (outcome.status === "pending") return void guide.say(waitingLine(rivalName, total));
             cheer(winner === "player");
             uiMoment(winner === "player" ? "victory" : "defeat");
             if (winner !== "player") setTimeout(() => uiMoment("deal"), 900); // the pity packs land under the tablet
@@ -175,6 +177,8 @@ export default function RecordMatchPage() {
     const currentSet = (shownName && sets.find((s) => s.set_name === shownName)) || played || sets[currentSetIndex];
     const foe = rivalOf(series, userId);
     const rival = foe?.name ?? "Your rival";
+    /** What a bot rival has to say before the next match. */
+    const before = foe?.duelist && beforeMatch(foe.duelist.id, matchHistory);
 
     // The acts change on one board: the one leaving fades and sinks, the next rises in.
     const enter = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.97 };
@@ -252,6 +256,7 @@ export default function RecordMatchPage() {
                 </div>
             </div>
 
+            {playing && foe?.duelist && before && <RivalSprite duelist={foe.duelist.id} says={before} once={`${series.id}:${matchHistory.length}`} />}
             <GuideSprite />
         </div>
     );

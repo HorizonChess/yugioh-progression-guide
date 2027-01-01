@@ -26,7 +26,8 @@ export interface SeriesDoc {
     memberIds: ObjectId[];
     status: 'active' | 'awaiting_rival' | 'paused';
     /** A solo run against a bot: which duelist, and the id its own player record is kept under (no user's). */
-    rival?: { id: ObjectId; duelist: string };
+    /** `shadow`: the rival cheats, each in their own way (@ygo/duel/shadow, game/rival.ts); the player is never told when. */
+    rival?: { id: ObjectId; duelist: string; shadow?: true };
     rules: SeriesRules;
     currentSetIndex: number;
     /**
@@ -70,6 +71,8 @@ export interface SeriesPlayerDoc {
     /** The bot rival's: its decks, how they've done, what it has seen of the player (game/rival.ts), and what that was made up from. */
     mind?: Mind;
     mindBasis?: string | null;
+    /** Kaiba's in a shadow match: how many matches he has been shopping after. */
+    shopped?: number;
     createdAt: Date;
 }
 
@@ -107,7 +110,7 @@ export async function checkSeriesCap(db: Db, userId: ObjectId, session: ClientSe
 export async function createSeries(
     mongo: MongoClient,
     db: Db,
-    input: { ownerId: ObjectId; name: string; mode: SeriesDoc['mode']; rules: SeriesRules; startSetName: string; rival?: string },
+    input: { ownerId: ObjectId; name: string; mode: SeriesDoc['mode']; rules: SeriesRules; startSetName: string; rival?: string; shadow?: boolean },
 ): Promise<{ series: SeriesDoc; player: SeriesPlayerDoc }> {
     const now = new Date();
     const series: SeriesDoc = {
@@ -117,7 +120,7 @@ export async function createSeries(
         ownerId: input.ownerId,
         memberIds: [input.ownerId],
         status: input.mode === 'duo' ? 'awaiting_rival' : 'active',
-        ...(input.rival ? { rival: { id: new ObjectId(), duelist: input.rival } } : {}),
+        ...(input.rival ? { rival: { id: new ObjectId(), duelist: input.rival, ...(input.shadow ? { shadow: true as const } : {}) } } : {}),
         rules: input.rules,
         currentSetIndex: input.rules.startSetIndex,
         currentSetName: input.startSetName,

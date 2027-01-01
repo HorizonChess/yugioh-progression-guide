@@ -2,6 +2,7 @@
 import { ObjectId, type Db } from 'mongodb';
 import { type BotLevel, type DuelModeId, type MatchDeck, type RpsHand } from '@ygo/shared';
 import { type DuelSetup, type Team } from '@ygo/duel/session';
+import type { ShadowPower } from '@ygo/duel/shadow';
 
 export type MatchGames = 1 | 3;
 
@@ -55,6 +56,8 @@ export interface DuelPlayer {
     /** The bot as a duelist from the anime (shared/src/duel/duelists.ts), and the era of their deck. */
     duelist?: string;
     era?: string;
+    /** A shadow match's bot rival: how they cheat in a duel (@ygo/duel/shadow). */
+    shadow?: ShadowPower;
 }
 
 export interface DuelDoc {

@@ -81,7 +81,7 @@ function react({ record: mine, beaten }: PracticeStanding) {
     const result = practiceResult(mine);
     const won = newlyLent(beaten).map((key) => ({ key, name: ROSTER.find((r) => r.id === key.split(":")[0])?.label })).filter((d) => d.name)[0];
     const lines = [...(result ? practiceLines(result.who, result.won, mine, ROSTER, seed()) : []), ...(won ? [lentLine(won.name!, won.key, seed())] : [])];
-    if (lines.length) setTimeout(() => guide.sayAll(lines), 900);
+    if (lines.length) guide.soon(() => guide.sayAll(lines), 900);
 }
 /** "3–1", or "3–1–1" with draws; nothing before the first match. */
 const recordText = (r?: BotRecord[string]) => (r && r.won + r.lost + r.drawn ? `${r.won}–${r.lost}${r.drawn ? `–${r.drawn}` : ""}` : "");
@@ -291,9 +291,9 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
     const deckless = ready && !legal.length;
     useEffect(() => {
         if (!deckless) return;
-        const t = setTimeout(() => guide.say(noDeckLine()), 1400);
+        const t = setTimeout(() => guide.say(noDeckLine(seriesId)), 1400);
         return () => clearTimeout(t);
-    }, [deckless]);
+    }, [deckless, seriesId]);
 
     const duelist = duelistOf(choice);
     const era = duelist && choice.kind === "duelist" ? duelistDeck(duelist, choice.era) : null;

@@ -44,7 +44,7 @@ function publicSeries(series: SeriesDoc, timeline: readonly CardSet[], faces: Re
         })),
         ownerId: series.ownerId.toHexString(),
         /** The bot this solo run is played against. */
-        ...(series.rival ? { rival: { id: series.rival.id.toHexString(), duelist: series.rival.duelist } } : {}),
+        ...(series.rival ? { rival: { id: series.rival.id.toHexString(), duelist: series.rival.duelist, ...(series.rival.shadow ? { shadow: true } : {}) } } : {}),
         members: series.memberIds.map((id) => ({ id: id.toHexString(), duelistName: faces.get(id.toHexString())?.duelistName ?? '?', avatar: faces.get(id.toHexString())?.avatar ?? null })),
         createdAt: series.createdAt.toISOString(),
         updatedAt: series.updatedAt.toISOString(),
@@ -98,6 +98,7 @@ export async function seriesRoutes(app: FastifyInstance, options: { catalog: Car
                 name: body.data.name,
                 mode: body.data.mode,
                 rival: body.data.rival,
+                shadow: body.data.shadow,
                 rules,
                 startSetName: timeline[rules.startSetIndex]!.set_name,
             });

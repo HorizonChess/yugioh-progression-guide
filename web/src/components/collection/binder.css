@@ -167,10 +167,11 @@ button.binder-pocket { cursor: pointer; }
 .coll__head { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 16px 4px; }
 @media (max-width: 767px) { .coll__head .store__meta { font-size: 11px; letter-spacing: 0.06em; } }
 .coll__title { flex: 1; min-width: 0; }
-.coll__title h1 { margin: 0; font: 800 clamp(20px, 1.6vw + 12px, 32px)/1.05 var(--font-display); color: #fff; text-shadow: 0 3px 10px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.coll__title h1 { margin: 0; font: 800 clamp(20px, 2.2vw + 4px, 32px)/1.05 var(--font-display); color: #fff; text-shadow: 0 3px 10px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .coll__bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 16px 8px; }
 .coll__search { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 999px; background: rgba(10, 7, 4, 0.7); box-shadow: 0 0 0 1px rgba(224, 181, 79, 0.4); }
 .coll__search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #f1e7cc; font: 600 14px var(--font-main); }
+.coll__search:focus-within { box-shadow: 0 0 0 1.5px #ffe08a, 0 0 10px rgba(212, 175, 55, 0.3); }
 .coll__search svg { width: 16px; height: 16px; color: #c7b99a; flex: none; }
 .coll__n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; border-radius: 9px; background: #e0b54f; color: #2a1c05; font-size: 11px; letter-spacing: 0; }
 .coll__menu { position: relative; }
@@ -202,7 +203,6 @@ button.binder-pocket { cursor: pointer; }
   .coll__title h1 { font-size: 21px; }
   .coll__bar { padding: 6px 12px 2px; }
   .coll__search { height: 36px; }
-  .coll__bar .ps-btn, .coll__head .ps-btn { padding-top: 7px; padding-bottom: 7px; }
   .binder-stage { padding: 2px 5px 0; }
   .binder { margin-top: 30px; }
   /* a slimmer spine and rings, and the sheet out to the edge */
@@ -214,14 +214,17 @@ button.binder-pocket { cursor: pointer; }
   .binder-rings i { height: 10%; }
   .binder-pocket { --fit: min(95cqh, 95cqw * 1185 / 813); }
   .binder-page__foot { display: none; }
-  /* the heading is one row: title and stats, then search (a button), filters, more */
-  .coll__head { gap: 6px; padding: 6px 10px 0; }
-  .coll__title h1 { font-size: 19px; }
-  .coll__head .store__meta { margin-top: 2px; font-size: 10.5px; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .coll__head .ps-btn { padding: 7px 10px; font-size: 12px; }
-  .coll__icon { display: grid; place-items: center; width: 36px; padding: 0 !important; height: 33px; }
+  /* the heading: the set's whole name on a line of its own, and under it the stats beside the buttons
+     (search, filters, view, more), all one height; room below for the buttons' own shadow */
+  .coll__head { flex-wrap: wrap; gap: 6px; padding: 10px 12px 10px; }
+  .coll__title { display: contents; }
+  .coll__title h1 { flex: 1 0 100%; font-size: min(19px, 4.7vw); line-height: 1.15; white-space: normal; text-wrap: balance; }
+  .coll__head .store__meta { flex: 1 1 0; min-width: 0; margin: 0; font-size: 11px; line-height: 1.35; letter-spacing: 0.03em; text-wrap: balance; }
+  .coll__head .ps-btn { display: flex; align-items: center; justify-content: center; height: 36px; padding: 0 12px; font-size: 12px; }
+  .coll__head .coll__icon, .coll__menu .ps-btn { width: 36px; padding: 0; }
+  .coll__head .ps-btn[aria-expanded="true"] { color: #ffe08a; border-color: #ffe08a; }
   .coll__icon svg { width: 16px; height: 16px; }
-  .coll__bar { padding: 6px 10px 0; }
+  .coll__bar { padding: 0 12px 8px; }
   /* the sheet takes more of the width: a slimmer spine and rings, tighter page margins */
   .binder-stage { padding: 0 4px; }
   .binder-spine { width: 8%; }
@@ -274,7 +277,7 @@ button.binder-pocket { cursor: pointer; }
 .cscroll__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 26px 20px; padding-top: 6px; }
 
 /* a card on the velvet: bare, its spare copies fanned behind, a caption beneath */
-.cvault { margin: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; animation: cvault-in 0.5s calc(var(--i, 0) * 18ms) both cubic-bezier(0.2, 0.9, 0.3, 1); }
+.cvault { margin: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; animation: cvault-in 0.5s calc(var(--i, 0) * 18ms) both cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes cvault-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
 .cvault__card {
   position: relative; width: 100%; aspect-ratio: 813 / 1185; padding: 0; border: 0; background: none; cursor: pointer; color: inherit;
@@ -313,9 +316,9 @@ button.binder-pocket { cursor: pointer; }
 /* the caption: set number and rarity, a dot in the rarity's colour */
 .cvault figcaption {
   display: flex; align-items: center; gap: 5px; max-width: 100%; white-space: nowrap; overflow: hidden;
-  font: 700 10px/1 var(--font-main); letter-spacing: 0.08em; text-transform: uppercase; color: rgba(199, 185, 154, 0.6);
+  font: 700 10px/1.4 var(--font-main); letter-spacing: 0.08em; text-transform: uppercase; color: rgba(199, 185, 154, 0.6);
 }
-.cvault figcaption b { font: 800 10.5px/1 var(--font-display); letter-spacing: 0.06em; color: rgba(224, 181, 79, 0.85); }
+.cvault figcaption b { font: 800 10.5px/1.4 var(--font-display); letter-spacing: 0.06em; color: rgba(224, 181, 79, 0.85); }
 .cvault figcaption i { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--tc); box-shadow: 0 0 6px var(--tc); }
 
 .cvault__rarity { overflow: hidden; text-overflow: ellipsis; }
@@ -324,10 +327,10 @@ button.binder-pocket { cursor: pointer; }
 .cscroll__more { padding: 22px 0; text-align: center; font: 600 12px/1 var(--font-main); letter-spacing: 0.12em; text-transform: uppercase; color: rgba(199, 185, 154, 0.6); }
 .cscroll__empty { margin: 60px 0; text-align: center; font: 600 14px/1.4 var(--font-main); color: #c7b99a; }
 @media (max-width: 767px) {
-  .cscroll { margin: 4px 6px 0; padding: 0 12px 20px; border-radius: 12px 12px 0 0; }
+  .cscroll { margin: 0 6px; padding: 0 12px 20px; border-radius: 12px 12px 0 0; }
   .cscroll__chips { margin: 0 -12px 4px; padding: 8px 12px 10px; }
   .cscroll__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 12px; }
-  .cvault { gap: 6px; }
+  .cvault { gap: 9px; }
   .cvault figcaption { font-size: 8.5px; letter-spacing: 0.04em; }
   .cvault figcaption b { font-size: 9px; }
   .cvault__count { right: -5px; min-width: 22px; padding: 3px 5px; font-size: 10px; }

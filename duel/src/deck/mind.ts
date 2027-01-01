@@ -55,6 +55,25 @@ export interface Thinking {
     breathe?: () => Promise<void>;
     /** The time it plays in, and the banlist then (`whenOf`). */
     when?: When;
+    /** Coins and dice lean its way (Joey in a shadow match): cards that gamble are worth more to it. */
+    lucky?: boolean;
+}
+
+/** What a card that gambles is worth more to one whose luck holds, on the builder's scale: about what a good removal card is over a plain one. */
+const LUCK = 0.15;
+function lucky(engine: Engine, weights: DeckWeights, codes: Iterable<number>): DeckWeights {
+    const cards = { ...weights.cards };
+    for (const c of codes) {
+        const p = profileOf(engine, c);
+        if (p?.gamble) cards[p.canon] = (weights.cards[p.canon] ?? 0) + LUCK;
+    }
+    return { ...weights, cards };
+}
+
+/** What a pile of cards is worth to it: its ten best, by themselves. */
+export function haul(engine: Engine, codes: readonly number[], { weights, when, lucky: luck }: Thinking): number {
+    const w = luck ? lucky(engine, weights, codes) : weights;
+    return [...new Set(codes)].map((c) => worthOf(engine, c, w, when?.year)).filter(Number.isFinite).sort((a, b) => b - a).slice(0, 10).reduce((a, b) => a + b, 0);
 }
 
 /** How much of each threat the rival has shown, 0 (none) to 1 (plenty). */
@@ -98,8 +117,9 @@ export function chooseDeck(mind: Mind): MindDeck | null {
 }
 
 /** After its cards, the banlist or what it knows of its rival changed: its decks improved, new ideas weighed, the deck for the next duel picked. */
-export async function rethink(engine: Engine, mind: Mind, owned: ReadonlyMap<number, number>, banned: ReadonlySet<number>, { weights, rng, breathe, when }: Thinking): Promise<Mind> {
+export async function rethink(engine: Engine, mind: Mind, owned: ReadonlyMap<number, number>, banned: ReadonlySet<number>, { weights: plain, rng, breathe, when, lucky: luck }: Thinking): Promise<Mind> {
     await prepare(engine, owned.keys(), breathe);
+    const weights = luck ? lucky(engine, plain, owned.keys()) : plain;
     const pool = poolOf(engine, owned, banned, when);
     const built = await buildMany(pool, { weights: against(engine, mind, weights), rng, decks: mind.decks.map((d) => d.main), starts: 10, keep: 8 }, breathe);
     if (!built.length) return { ...mind, decks: [], playing: null };
@@ -157,9 +177,10 @@ const most = (when: When | undefined, code: number) => (when?.limits ? copiesAll
 const LOOKED_AT = 60;
 
 /** Which of `candidates` to take (a wildcard, or a copy of a rival's card): the one that betters its decks most. */
-export async function pickCard(engine: Engine, mind: Mind, owned: ReadonlyMap<number, number>, banned: ReadonlySet<number>, candidates: readonly number[], { weights, rng, breathe, when }: Thinking): Promise<number | null> {
+export async function pickCard(engine: Engine, mind: Mind, owned: ReadonlyMap<number, number>, banned: ReadonlySet<number>, candidates: readonly number[], { weights: plain, rng, breathe, when, lucky: luck }: Thinking): Promise<number | null> {
     const may = [...new Set(candidates)].filter((c) => !banned.has(c) && (owned.get(c) ?? 0) < most(when, c));
     await prepare(engine, may, breathe);
+    const weights = luck ? lucky(engine, plain, [...owned.keys(), ...may]) : plain;
     const w = against(engine, mind, weights);
     const known = may.filter((c) => profileOf(engine, c));
     if (!known.length) return candidates.find((c) => !banned.has(c)) ?? candidates[0] ?? null;

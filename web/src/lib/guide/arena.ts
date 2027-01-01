@@ -23,17 +23,17 @@ const tileOf = (label: string) => `.op-tile[aria-label="${label}"]`;
 /** Picking an opponent: who they are, and how to duel them. `who`: a duelist's id, "bot" or "solo". */
 export function meetLine(who: string, seed = 0): Line | null {
     const lines = WHO[who]?.meet;
-    return lines?.length ? { key: `arena:meet:${who}`, text: pick(lines, seed), mood: "neutral", priority: PRIORITY.details } : null;
+    return lines?.length ? { key: `arena:meet:${who}`, text: pick(lines, seed), mood: "neutral", priority: PRIORITY.details, here: true } : null;
 }
 
 /** Choosing a duelist's competitive build for the first time. */
 export function competitiveLine(name: string): Line {
-    return { key: "arena:competitive", text: fill(arenaJson.competitive, { name }), mood: "neutral", priority: PRIORITY.details };
+    return { key: "arena:competitive", text: fill(arenaJson.competitive, { name }), mood: "neutral", priority: PRIORITY.details, here: true };
 }
 
-/** No deck of their own of a legal size yet: two can be borrowed, and there's the way to the deck builder. */
-export function noDeckLine(): Line {
-    return { key: "arena:no-deck", text: arenaJson.noDeck, mood: "neutral", priority: PRIORITY.pull, go: { label: "Build a deck", href: "/deck-builder" } };
+/** No deck of their own of a legal size yet: two can be borrowed, and there's the way to the deck builder. Said once to a run. */
+export function noDeckLine(run?: string): Line {
+    return { key: "arena:no-deck", here: true, once: run, text: arenaJson.noDeck, mood: "neutral", priority: PRIORITY.pull, go: { label: "Build a deck", href: "/deck-builder" } };
 }
 
 /**
@@ -42,11 +42,11 @@ export function noDeckLine(): Line {
  * the one below. `roster`: the duelists, weakest first; `record`: with this match counted.
  */
 export function practiceLines(who: string, won: boolean, record: ArenaRecord, roster: readonly RosterEntry[], seed = 0): Line[] {
-    const mine = WHO[who];
-    const said = won ? mine?.won : mine?.lost;
+    const theirs = WHO[who];
+    const said = won ? theirs?.won : theirs?.lost;
     const { won: w = 0, lost: l = 0 } = record[who] ?? {};
     const lines: Line[] = [];
-    if (said?.length) lines.push({ key: `arena:${won ? "won" : "lost"}:${who}:${w + l}`, text: pick(said, seed), mood: won ? "happy" : "sad", priority: PRIORITY.result });
+    if (said?.length) lines.push({ key: `arena:${won ? "won" : "lost"}:${who}:${w + l}`, text: pick(said, seed), mood: won ? "happy" : "sad", priority: PRIORITY.result, here: true });
     const at = roster.findIndex((r) => r.id === who);
     if (at === -1) return lines;
     const me = roster[at]!;
@@ -65,6 +65,11 @@ export function lentLine(name: string, key: string, seed = 0): Line {
     return { key: `arena:lent:${key}`, text: fill(pick(arenaJson.lent, seed), { name }), mood: "happy", priority: PRIORITY.result, target: ".op .dl-deck" };
 }
 
+/** Whose record it is: a guest's under the plain keys, each account's under its own, so signing in or out isn't taken for a result. */
+let player: string | null = null;
+export const arenaPlayer = (id: string | null) => void (player = id);
+const mine = (key: string) => (player ? `${key}:${player}` : key);
+
 const LENT_KEY = "ygo-arena-decks-seen";
 /**
  * The decks won since the arena was last open (`beaten`: every deck won, as `id:era`). None on the
@@ -72,8 +77,8 @@ const LENT_KEY = "ygo-arena-decks-seen";
  */
 export function newlyLent(beaten: readonly string[]): string[] {
     try {
-        const before = JSON.parse(localStorage.getItem(LENT_KEY) ?? "null") as string[] | null;
-        localStorage.setItem(LENT_KEY, JSON.stringify(beaten));
+        const before = JSON.parse(localStorage.getItem(mine(LENT_KEY)) ?? "null") as string[] | null;
+        localStorage.setItem(mine(LENT_KEY), JSON.stringify(beaten));
         return before ? beaten.filter((k) => !before.includes(k)) : [];
     } catch {
         return [];
@@ -83,7 +88,7 @@ export function newlyLent(beaten: readonly string[]): string[] {
 /** Whether the arena already knew this deck as won when it was last open (so winning it again is nothing new). */
 export function alreadyLent(key: string): boolean {
     try {
-        return ((JSON.parse(localStorage.getItem(LENT_KEY) ?? "null") as string[] | null) ?? []).includes(key);
+        return ((JSON.parse(localStorage.getItem(mine(LENT_KEY)) ?? "null") as string[] | null) ?? []).includes(key);
     } catch {
         return false;
     }
@@ -99,8 +104,8 @@ const SEEN_KEY = "ygo-arena-record-seen";
 export function practiceResult(record: ArenaRecord): { who: string; won: boolean } | null {
     let before: ArenaRecord | null = null;
     try {
-        before = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "null") as ArenaRecord | null;
-        localStorage.setItem(SEEN_KEY, JSON.stringify(record));
+        before = JSON.parse(localStorage.getItem(mine(SEEN_KEY)) ?? "null") as ArenaRecord | null;
+        localStorage.setItem(mine(SEEN_KEY), JSON.stringify(record));
     } catch {
         return null;
     }

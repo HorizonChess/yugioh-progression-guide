@@ -41,6 +41,10 @@ reports the assertions each driver checks.
   pictures, the gaps between its parts, nothing spilling out, and the versus
   plate's two sides level with a 20-character rival name. Needs the test API
   (`API_BASE`); pauses between cases for its sign-up limit.
+- `spacing-audit.mjs` — every screen and dialog at five widths: texts touching a
+  field or each other, lines on top of each other, words cut off, and what moves or
+  is covered when a control is hovered or focused; a picture of each to look at.
+  Needs the test API (`API_BASE`). `ONLY=`, `WIDTHS=` and `STATES=0` narrow it.
 - `user-area.mjs` — the medallion in the bar and its drop-down: adding, changing
   and removing a photo, the guide switch, signing out (desktop and phone). Needs
   the test API.
@@ -53,6 +57,9 @@ reports the assertions each driver checks.
   released before the won pack), confirm-in-details, and the granted card landing
   in the collection at Starlight Rare.
 
+- `guide-repeats.mjs` — everything Yugi says over a whole guest session and a second
+  visit, with page and time, and a list of the lines told more than once. A line may come
+  up twice only if it was cut short the first time.
 - `auth.mjs` — accounts end to end: sign-up with the live name check, the
   confirmation and password-reset email links, sign in by name and by email, and
   bad-link handling. Needs the in-memory test API and a web dev server pointed at

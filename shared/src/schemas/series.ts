@@ -2,14 +2,14 @@ import { z } from 'zod';
 import { DECK_LIMITS } from '../decks';
 import { isPrizeId, type PrizeId } from '../rewards';
 import { CardIdSchema, canonicalCollection } from '../card-ids';
-import { PACKS_PER_SET_OPTIONS } from '../rules';
+import { isPacksPerSet, type PacksPerSet } from '../rules';
 import { RIVAL_IDS } from '../duel/duelists';
 import { DuelistNameSchema } from './auth';
 
 /** A series' display name, e.g. "Kaiba vs Joey" or "Solo run #2". */
 export const SeriesNameSchema = z.string().trim().min(1, 'Give the series a name').max(40, 'At most 40 characters');
 
-const PacksPerSetSchema = z.union(PACKS_PER_SET_OPTIONS.map((n) => z.literal(n)) as [z.ZodLiteral<12>, z.ZodLiteral<24>, z.ZodLiteral<30>]);
+const PacksPerSetSchema = z.custom<PacksPerSet>(isPacksPerSet);
 
 /**
  * Creating a series. A duo series starts out waiting for its rival, who is
@@ -22,7 +22,9 @@ export const CreateSeriesBodySchema = z.strictObject({
     packsPerSet: PacksPerSetSchema,
     /** Solo only: a duelist from the anime to play the run against, who opens packs and builds decks too. */
     rival: z.string().max(40).refine((id) => RIVAL_IDS.includes(id)).optional(),
-}).refine((b) => !b.rival || b.mode === 'solo');
+    /** Against a bot rival: a shadow match, where they cheat in a way of their own. */
+    shadow: z.boolean().optional(),
+}).refine((b) => (!b.rival || b.mode === 'solo') && (!b.shadow || !!b.rival));
 
 export type CreateSeriesBody = z.infer<typeof CreateSeriesBodySchema>;
 

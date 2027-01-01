@@ -12,6 +12,7 @@ import { DUEL_RULES, DuelSession, type DuelSetup, type Team } from '@ygo/duel/se
 import { WS_TRY_AGAIN_LATER, hangUp, messageBudget } from '../ws-limits';
 import { decodeAnswer as decode, encodeAnswer as encode } from '@ygo/duel/answers';
 import { sideDeck } from '@ygo/duel/side';
+import { SHADOW_POWER } from '@ygo/duel/shadow';
 import { duelsCollection, type DuelDoc, type DuelPlayer, type MatchGames, type MatchInfo, type Seat } from './hub-doc';
 import { DUEL_MESSAGES, DUEL_MESSAGES_WAITING, DUEL_SOCKETS_PER_PLAYER, GUEST_DUEL_MS, GUEST_KEPT_BYTES, GUEST_OPEN_DUELS, GUEST_STORED_DUELS, OPEN, USER_DAILY_PRACTICE, USER_OPEN_PRACTICE, hashGuestToken } from './hub-limits';
 import type { Deck, DuelHub, DuelProblem, Opponent, PracticeDuelist } from './hub-types';
@@ -357,13 +358,14 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         const shown: Record<string, number> = {};
         const date = await setDate(duel);
         const decks = [await playedAt(pre.decks[seats[0]]!, date, shown), await playedAt(pre.decks[seats[1]]!, date, shown)] as DuelSetup['decks'];
-        const botLevel = players.find((p) => p.bot)?.level;
+        const botLevel = players.find((p) => p.bot)?.level, power = players.find((p) => p.shadow)?.shadow;
         // Against the bot, the game is played on the player's device: the server only keeps its answers.
         const onDevice = players.some((p) => p.bot) && (await deviceReady());
         const setup: DuelSetup = {
             seed: newSeed(), mode: duel.mode, decks, names: [players[0]!.name, players[1]!.name], bots: [players[0]!.bot, players[1]!.bot], shown, rules: DUEL_RULES,
             ...(botLevel ? { botLevel } : {}),
             ...(onDevice ? { onDevice } : {}),
+            ...(power ? { shadow: { team: players.findIndex((p) => p.shadow) as Team, power, v: 1 as const } } : {}),
         };
         const match: MatchInfo = { ...m, current: [pre.decks[0]!, pre.decks[1]!] };
         // Rock-paper-scissors, kept by team (the seats are now in turn order) for the showdown.
@@ -683,7 +685,9 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                 const built = await app.rivals.deckFor(at.series);
                 if (!built) return 'rival-not-ready';
                 await unknownCards([...built.main, ...built.extra, ...built.side]);
-                theirs = { bot: { userId: null, name: rival.name, deckId: built.id, bot: true, level: rival.level, duelist: rival.id }, deck: { main: built.main, extra: built.extra, side: built.side } };
+                // A shadow match: they play their best, and cheat.
+                const power = at.series.rival!.shadow && SHADOW_POWER[rival.id];
+                theirs = { bot: { userId: null, name: rival.name, deckId: built.id, bot: true, level: at.series.rival!.shadow ? 'hard' : rival.level, duelist: rival.id, ...(power ? { shadow: power } : {}) }, deck: { main: built.main, extra: built.extra, side: built.side } };
             }
             const engine = await loadEngine();
             const mode = ruleEraFor(at.set.tcg_date).id;

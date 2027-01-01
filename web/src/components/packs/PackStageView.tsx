@@ -130,8 +130,8 @@ export default function PackStageView({
             <header className="ps-head flex items-center justify-between gap-3 px-3 md:px-4 pt-2 pb-2 shrink-0">
                 <div className="flex gap-2 md:w-1/3">
                     <button onClick={onBack} className="ps-btn" aria-label={backLabel}>
-                        <span className="md:hidden">‹</span>
-                        <span className="hidden md:inline">{backLabel}</span>
+                        <span className="lg:hidden">‹</span>
+                        <span className="hidden lg:inline">{backLabel}</span>
                     </button>
                     <button onClick={onOpenAll} className="ps-btn">Open All</button>
                 </div>
@@ -146,7 +146,7 @@ export default function PackStageView({
                 </div>
             </header>
 
-            <div ref={host} data-own-swipe className="ps-stage flex-1 min-h-0 mx-2 md:mx-6" />
+            <div ref={host} data-own-swipe className="ps-stage flex-1 min-h-0 md:mx-6" />
 
             <div className="ps-bar shrink-0">
                 {isPhone && <button className="ps-btn ps-btn--round" onClick={() => stage.current?.spin(-1)} disabled={!ready} aria-label="Turn left">‹</button>}

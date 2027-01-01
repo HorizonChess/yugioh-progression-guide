@@ -19,9 +19,10 @@ export type Go = { label: string; href?: string; run?: () => void };
  * `target`: a CSS selector for what he points at while the line is up (the welcome's spotlight).
  * `card`: the card the line is about; it's ringed wherever it shows in a list on the page.
  * `go`: a button under his words. `tour`: which step of the first-run tour this is.
+ * `here`: it's only for the screen it's said on. `once`: news for the run with this id, given once.
  * `links`: stretches of `text` that are links (a set he names: its card list).
  */
-export type Line = { key: string; text: string; mood: Mood; priority: number; target?: string; card?: number; go?: Go; tour?: { step: number; of: number }; links?: Link[] };
+export type Line = { key: string; text: string; mood: Mood; priority: number; target?: string; card?: number; go?: Go; tour?: { step: number; of: number }; links?: Link[]; here?: boolean; once?: string };
 /** `length` characters of a line's text from `at`, leading to `href`. */
 export type Link = { at: number; length: number; href: string };
 export type GuideCard = { id: number; name: string; rarity?: string };
@@ -130,9 +131,10 @@ const byRarity = (a: GuideCard, b: GuideCard) => rarityRank(a) - rarityRank(b);
 
 /**
  * Opening a set's card list. Before you own any of it: what the set brings. After: a
- * card from it you already have, or one you're still missing.
+ * card from it you already have, or one you're still missing. `more`: the player can open more
+ * of its packs (a set's packs open once, except for guests), so "keep opening" makes sense.
  */
-export function setDetails(setCode: string, setName: string, cards: GuideCard[], owned: (id: number) => number, stage: number, seed = 0): Line | null {
+export function setDetails(setCode: string, setName: string, cards: GuideCard[], owned: (id: number) => number, stage: number, seed = 0, more = true): Line | null {
     const note = NOTES[setCode];
     const anyOwned = cards.some((c) => owned(c.id) > 0);
     const noted = cards.filter((c) => notesAt(c.name, stage)).sort(byRarity);
@@ -149,13 +151,13 @@ export function setDetails(setCode: string, setName: string, cards: GuideCard[],
             about = pick(have.slice(0, 3), seed);
             said = cardSaid(about, stage, seed);
         } else if (missing.length) {
-            const lines = ["No {name} yet... it's in here somewhere. Keep opening!", "Still looking for {name}? The heart of the cards will bring it!"];
+            const lines = [...(more ? ["No {name} yet... it's in here somewhere. Keep opening!"] : []), "Still looking for {name}? The heart of the cards will bring it!"];
             about = pick(missing.slice(0, 3), seed);
             said = { text: fill(pick(lines, seed), { name: about.name }), links: [] };
         }
     }
     if (!said || said.text.length > 140) return null;
-    return { key: `details:${setCode}:${anyOwned ? "owned" : "new"}`, text: said.text, mood: "neutral", priority: PRIORITY.details, ...(about ? { card: about.id } : {}), ...linked(said) };
+    return { key: `details:${setCode}:${anyOwned ? "owned" : "new"}`, text: said.text, mood: "neutral", priority: PRIORITY.details, here: true, ...(about ? { card: about.id } : {}), ...linked(said) };
 }
 
 export type HaulCard = GuideCard & { isNew: boolean; copies: number };
@@ -181,10 +183,13 @@ export function pullLine(card: HaulCard, stage: number, seed = 0): Line | null {
     return said ? { key: `pull:${card.id}`, text: said.text, mood: "happy", priority: PRIORITY.pull, card: card.id, ...linked(said) } : null;
 }
 
+/** Super Rare or better: no "quiet packs" with one of these in them, even if he has no story about it. */
+const isBigPull = (c: GuideCard) => !["Rare", "Short Print", "Common"].includes(c.rarity ?? "Common");
+
 /**
  * The haul, once it's all laid out: his words on up to three of its best cards (the
  * rarest new ones first), leaving out any he already talked about as they flipped. If
- * there's nothing to say and he said nothing while you flipped, a word of comfort.
+ * there's nothing to say, nothing rare came out and he said nothing while you flipped, a word of comfort.
  */
 export function haulLines(cards: HaulCard[], stage: number, seed = 0, alreadySaid: ReadonlySet<number> = new Set()): Line[] {
     const lines: Line[] = [];
@@ -199,28 +204,30 @@ export function haulLines(cards: HaulCard[], stage: number, seed = 0, alreadySai
             done.add(card.id);
         }
     }
-    if (!lines.length && !alreadySaid.size) {
+    if (!lines.length && !alreadySaid.size && !cards.some(isBigPull)) {
         const quiet = [
             "No big pulls this time... but every card counts. Let's see what we can build!",
             "Not much luck in these packs. Don't worry, the next ones could be different!",
             "Hmm, quiet packs. Sometimes the heart of the cards makes us wait.",
         ];
-        lines.push({ key: `quiet:${cards.map((c) => c.id).join(",")}`, text: pick(quiet, seed), mood: "neutral", priority: PRIORITY.pull });
+        lines.push({ key: `quiet:${cards.map((c) => c.id).join(",")}`, text: pick(quiet, seed), mood: "neutral", priority: PRIORITY.pull, here: true });
     }
     return lines;
 }
 
-/** After recording a duel. In solo the opponent is the set; in duo it's the rival. `streak` counts this result: +3 is a third win in a row. */
+/** After a duel's result is booked (in duo: once both have confirmed it). In solo the opponent is the set; in duo it's the rival. No `next`: the road ends here. `seed`: count the wins (or losses) before it, and the wordings take turns. `streak` counts this result: +3 is a third win in a row. */
 export function resultLine(won: boolean, o: { mode: "solo" | "duo"; rival?: string; streak: number; next?: string; seed?: number }): Line {
     const seed = o.seed ?? 0;
-    const vars = { rival: o.rival ?? "your rival", next: o.next ?? "the next set", n: Math.abs(o.streak) };
+    const vars = { rival: o.rival ?? "your rival", next: o.next ?? "", n: Math.abs(o.streak) };
     const duo = o.mode === "duo";
     let lines: string[];
     if (won) {
         lines = duo
             ? o.streak >= 3
-                ? ["{n} wins in a row against {rival}! Once they confirm, the wheel is yours."]
-                : ["You beat {rival}! Once they confirm it, the wheel is yours to spin.", "That's one for us! Now {rival} has to confirm it... no backing out!"]
+                ? ["{n} wins in a row against {rival}! The wheel is yours to spin."]
+                : ["You beat {rival}! It's confirmed, so the wheel is yours to spin.", "That's one for us, and {rival} can't back out now! Go on, spin the wheel!"]
+            : !o.next
+              ? ["We did it! That was the last set on the road. Go on, spin the wheel!"]
             : o.streak >= 3
               ? ["{n} wins in a row! The heart of the cards is really with you. On to {next}!"]
               : ["We did it! {next} is open now. Let's see what it brings!", "That's the game! Spin the wheel, then on to {next}!"];
@@ -229,11 +236,12 @@ export function resultLine(won: boolean, o: { mode: "solo" | "duo"; rival?: stri
             ? o.streak <= -2
                 ? ["{rival} got us again... Let's look at your deck together before the rematch."]
                 : ["{rival} took this one. We'll get them back! Your pity packs are waiting.", "Good duel, even if {rival} won. Let's open those pity packs!"]
-            : o.streak <= -2
+            : o.streak <= -2 && o.next
               ? ["{n} losses in a row... let's look at your deck together before {next}."]
               : ["We'll get them next time. Three pity packs are waiting for you.", "Don't give up! Every loss teaches us something. Your pity packs are ready."];
     }
-    return { key: `result:${won}:${seed}`, text: fill(pick(lines, seed), vars), mood: won ? "happy" : "sad", priority: PRIORITY.result };
+    const text = fill(pick(lines, seed), vars);
+    return { key: `result:${text}`, text, mood: won ? "happy" : "sad", priority: PRIORITY.result };
 }
 
 /** A duo result reported, waiting on the rival. */
@@ -265,19 +273,28 @@ const RULE_LINES: Record<DuelModeId, string[]> = {
     ],
 };
 
-export function ruleLines(era: RuleEra): Line[] {
-    return RULE_LINES[era.id].map((text, i) => ({ key: `rules:${era.id}:${i}`, text, mood: "neutral" as const, priority: PRIORITY.pull }));
+/** The same rules when they came in on an earlier set, for a run that starts under them: nothing "changed with this set". */
+const RULES_ALREADY: Partial<Record<DuelModeId, string>> = {
+    MR2: "A word on the rules here: a monster's Ignition Effect can't jump in right after its Summon.",
+    MR3: "A word on the rules here: whoever goes first doesn't draw on turn one.",
+    MR4: "We duel by the Link rules: Extra Deck monsters go to an Extra Monster Zone, or a zone a Link Monster points to.",
+};
+
+/** `run`: the run they're for, which hears them once. `changed`: this set brought them in. */
+export function ruleLines(era: RuleEra, { run, changed = true }: { run?: string; changed?: boolean } = {}): Line[] {
+    const [first, ...rest] = RULE_LINES[era.id];
+    return [(!changed && RULES_ALREADY[era.id]) || first!, ...rest].map((text, i) => ({ once: run, key: `rules:${era.id}:${i}`, text, mood: "neutral" as const, priority: PRIORITY.pull }));
 }
 
 /**
  * Cards you own whose errata takes effect with this set (from the errata dates in @ygo/shared):
  * same cards in the binder, read and played by their new text from now on.
  */
-export function errataLine(names: string[]): Line | null {
+export function errataLine(names: string[], run?: string): Line | null {
     if (!names.length) return null;
     const list = names.length === 1 ? names[0]! : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]}, ${names[1]} and ${names.length - 2} more`;
     const text = names.length === 1
         ? `Heads up: ${list} got errata with this set. Your copies play by the new text from now on!`
         : `Errata day! ${list} play by their new text from this set on. Same cards, new rules!`;
-    return { key: `errata:${names.join(",")}`, text, mood: "neutral", priority: PRIORITY.pull };
+    return { key: `errata:${names.join(",")}`, once: run, text, mood: "neutral", priority: PRIORITY.pull };
 }
