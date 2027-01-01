@@ -1,6 +1,7 @@
 import { DUELISTS, duelistDeck } from '@ygo/shared';
 import type { Engine } from './engine';
 import type { DuelSession, Team } from './session';
+import { sees } from './shadow';
 
 /*
  * What the bot believes about the cards it can't see, for its look-ahead (bot-sim.ts): in each copy
@@ -129,16 +130,20 @@ export function guessScript(duel: DuelSession, team: Team, belief: Belief, rand:
         const j = Math.floor(rand() * (i + 1));
         [own[i], own[j]] = [own[j]!, own[i]!];
     }
+    // (One who sees the rival's hand and Set cards has nothing to guess there: they stay as they are in the copy.)
+    const eye = sees(duel, team);
     const skip = 1 + Math.floor(rand() * 1000);
     return [
         // The copy carries the duel's own random numbers: without this it would know how the real coins, dice and shuffles to come fall.
         `for i=1,${skip} do Duel.GetRandomNumber(0,1) end`,
         'local function re(c,code) if code and code>0 and c:GetOriginalCode()~=code then c:Recreate(code,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,true) end end',
         'local function each(g,list) local i=1 for c in aux.Next(g) do re(c,list[i]) i=i+1 end end',
-        `each(Duel.GetFieldGroup(${rival},LOCATION_HAND,0),${list(view.opp.hand.length, belief.any)})`,
+        ...(eye ? [] : [`each(Duel.GetFieldGroup(${rival},LOCATION_HAND,0),${list(view.opp.hand.length, belief.any)})`]),
         `each(Duel.GetFieldGroup(${rival},LOCATION_DECK,0),${list(view.opp.deck, belief.any)})`,
-        `each(Duel.GetMatchingGroup(Card.IsFacedown,${rival},LOCATION_SZONE,0,nil),${list(setCount, belief.set)})`,
-        `each(Duel.GetMatchingGroup(Card.IsFacedown,${rival},LOCATION_MZONE,0,nil),${list(monsterCount, belief.monster)})`,
+        ...(eye ? [] : [
+            `each(Duel.GetMatchingGroup(Card.IsFacedown,${rival},LOCATION_SZONE,0,nil),${list(setCount, belief.set)})`,
+            `each(Duel.GetMatchingGroup(Card.IsFacedown,${rival},LOCATION_MZONE,0,nil),${list(monsterCount, belief.monster)})`,
+        ]),
         `local g=Duel.GetFieldGroup(${team},LOCATION_DECK,0) local codes={} for c in aux.Next(g) do codes[#codes+1]=c:GetOriginalCode() end`,
         `each(g,(function() local P={${own.join(',')}} local out={} for i,p in ipairs(P) do out[i]=codes[p] end return out end)())`,
     ].join('\n');

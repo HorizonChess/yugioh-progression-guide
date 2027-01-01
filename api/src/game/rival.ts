@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { ObjectId } from 'mongodb';
 import { WEIGHTS } from '@ygo/duel/deck/weights';
-import { chooseDeck, disappointing, learnFrom, newMind, pickBan, pickCard, pickUnban, rethink, type Mind, type MindDeck, type Thinking } from '@ygo/duel/deck/mind';
-import { banlistAt, duelistById, existedByCutoff, ownedCountsById, parseCollectionKey, resolvePrizeKind, resolveSetIndex, starlightGrant, wildcardGrant, SPIN_PRIZE, type RewardEntry } from '@ygo/shared';
+import { chooseDeck, disappointing, haul, learnFrom, newMind, pickBan, pickCard, pickUnban, rethink, type Mind, type MindDeck, type Thinking } from '@ygo/duel/deck/mind';
+import { WHEEL_PRIZES, banlistAt, collectionKey, duelistById, existedByCutoff, ownedCountsById, parseCollectionKey, resolvePrizeKind, resolveSetIndex, starlightGrant, wildcardGrant, SPIN_PRIZE, type RewardEntry } from '@ygo/shared';
 import { whenOf } from '@ygo/duel/deck/builder';
 import { loadEngine } from '../duel/engine';
 import { dateOf } from './banlist';
@@ -20,6 +20,9 @@ import { findPlayer, findSeries, seriesPlayersCollection, type SeriesDoc, type S
  * mind. The player never sees them, but for what a duo rival would show (its claimed rewards, and its binder
  * to someone holding a Snatch Steal).
  *
+ * In a shadow match some of them cheat here too, and nothing tells the player: Kaiba buys three cards after every match, any
+ * printed by then; Joey's luck has him open the better of two boxes and take the better of two spins (the rest is @ygo/duel/shadow).
+ *
  * Everything here can be stopped anywhere and started again: each step looks at what's already done.
  */
 
@@ -27,6 +30,15 @@ import { findPlayer, findSeries, seriesPlayersCollection, type SeriesDoc, type S
 const BUILDER = 5;
 /** What its mind was made up from: when this changes, it thinks again. */
 const basis = (series: SeriesDoc, player: SeriesPlayerDoc, date: string | undefined) => [Object.values(player.collection).reduce((a, b) => a + b, 0), [...series.bannedCardIds].sort((a, b) => a - b).join(), BUILDER, banlistAt(date), date?.slice(0, 4)].join('|');
+
+/** Who cheats how, between the duels. */
+const rich = (series: SeriesDoc) => !!series.rival?.shadow && series.rival.duelist === 'kaiba';
+const lucky = (series: SeriesDoc) => !!series.rival?.shadow && series.rival.duelist === 'joey';
+/** How many cards Kaiba buys after a match. */
+const BOUGHT = 3;
+/** The wheel's prizes, the best for a bot first. */
+const BEST_PRIZES = ['wildcard-starlight', 'snatch-steal', 'wildcard-ultimate-secret', 'wildcard-ultra', 'wildcard-super'];
+const place = (id: string) => (BEST_PRIZES.indexOf(id) + 1 || BEST_PRIZES.length + 1);
 
 /** Lets the server answer others between its thoughts. */
 const breathe = () => new Promise<void>((done) => setImmediate(done));
@@ -65,7 +77,7 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
     /** How it thinks at this point of the run: by the year and the banlist of the set being played. */
     async function thinkingAt(series: SeriesDoc): Promise<Thinking> {
         const date = await dateOf(app, series);
-        return { weights: WEIGHTS, rng: cryptoRng, breathe, ...(date ? { when: whenOf(date) } : {}) };
+        return { weights: WEIGHTS, rng: cryptoRng, breathe, ...(date ? { when: whenOf(date) } : {}), ...(lucky(series) ? { lucky: true } : {}) };
     }
 
     async function load(seriesId: ObjectId) {
@@ -96,7 +108,14 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
         const mine = { seriesId, userId: at.rival.id, setIndex, source: 'set' as const, active: true };
         let session = await packSessions(app.db).findOne(mine);
         if (session?.stage === 'saved') return;
-        const roll = async () => rollPacks(await app.catalog.cardsInSet(set.set_name), set, at.series.rules.packsPerSet);
+        const box = async () => rollPacks(await app.catalog.cardsInSet(set.set_name), set, at.series.rules.packsPerSet);
+        const roll = async () => {
+            const one = await box();
+            if (!lucky(at.series)) return one;
+            const two = await box(), codes = (b: typeof one) => b.flat().map((p) => p.id), thinking = await thinkingAt(at.series), engine = await loadEngine();
+            await app.duels.unknownCards([...codes(one), ...codes(two)]);
+            return haul(engine, codes(two), thinking) > haul(engine, codes(one), thinking) ? two : one;
+        };
         if (!session) {
             session = { _id: new ObjectId(), ...mine, setName: set.set_name, packs: await roll(), flipped: [], stage: 'opening', createdAt: new Date() } satisfies PackSessionDoc;
             await packSessions(app.db).insertOne(session);
@@ -124,7 +143,7 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
             const reward = at?.player.rewards.find((r) => r.status === 'available' && !kept.has(r.id));
             if (!at || !reward) break;
             if (reward.prizeId === SPIN_PRIZE.id) {
-                await spinReward(app.db, { series: at.series, userId: at.rival.id, rewardId: reward.id });
+                await spinReward(app.db, { series: at.series, userId: at.rival.id, rewardId: reward.id, ...(lucky(at.series) ? { better: (a, b) => (place(b.id) < place(a.id) ? b : a) } : {}) });
                 continue;
             }
             const choice = await choose(at.series, at.player, reward);
@@ -190,6 +209,27 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
         return cardId === null ? null : { cardId };
     }
 
+    /** Kaiba after a match: three cards of his choice, from every set up to the one just played. Once a match, all three or none. */
+    async function shop(seriesId: ObjectId) {
+        const at = await load(seriesId), last = at?.series.matchHistory.at(-1), n = at?.series.matchHistory.length ?? 0;
+        if (!at || !last || !rich(at.series) || (at.player.shopped ?? 0) >= n) return;
+        const setDates = await app.catalog.setDates(), date = setDates.get(last.setName);
+        if (!date) return;
+        const pool = new Map((await everyCardUpTo(date, setDates)).map((c) => [c.id, c])), unknown = new Set(await app.duels.unknownCards([...pool.keys()]));
+        const engine = await loadEngine(), thinking = await thinkingAt(at.series), owned = await cardsOf(at.player), banned = new Set(at.series.bannedCardIds);
+        const bought: Record<string, number> = {};
+        for (let i = 0; i < BOUGHT; i++) {
+            const id = await pickCard(engine, at.player.mind ?? newMind(), owned, banned, [...pool.keys()].filter((c) => !unknown.has(c)), thinking);
+            if (id === null) break;
+            owned.set(id, (owned.get(id) ?? 0) + 1);
+            // (The printing he'd find first: the earliest, as it was printed.)
+            const printing = (pool.get(id)!.card_sets ?? []).filter((p) => (setDates.get(p.set_name) ?? '9') <= date).sort((a, b) => setDates.get(a.set_name)!.localeCompare(setDates.get(b.set_name)!))[0];
+            const key = `collection.${collectionKey(id, printing?.set_code, printing?.set_rarity)}`;
+            bought[key] = (bought[key] ?? 0) + 1;
+        }
+        await seriesPlayersCollection(app.db).updateOne({ _id: at.player._id, $or: [{ shopped: { $exists: false } }, { shopped: { $lt: n } }] }, { $inc: bought, $set: { shopped: n } });
+    }
+
     async function everyCardUpTo(date: string, setDates: ReadonlyMap<string, string>) {
         const names = [...setDates].filter(([, d]) => d <= date).map(([name]) => name);
         const ids = new Set<number>();
@@ -202,6 +242,7 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
     return {
         ready: (seriesId) => serial(seriesId, async () => {
             await claim(seriesId);
+            await shop(seriesId);
             await open(seriesId);
             await thinkAgain(seriesId);
         }),
@@ -214,6 +255,7 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
             if (!at) return;
             await saveMind(at.player, learnFrom(at.player.mind ?? newMind(), deckId, won, shown, games), null);
             await claim(series._id);
+            await shop(series._id);
         }),
     };
 }

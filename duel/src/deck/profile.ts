@@ -111,6 +111,8 @@ export interface Profile {
     };
     /** What it costs its own side to have it fight, in the script's own terms: 1 is every other attack (it turns to Defense), or half its player's life on a coin. */
     drawback: number;
+    /** It tosses a coin or rolls a die. */
+    gamble: boolean;
 }
 
 // --- The scripts' constants ------------------------------------------------------------------------
@@ -526,7 +528,7 @@ function read(engine: Engine, code: number): Profile {
 
     return {
         code, canon: canonOf(engine, code), type: data.type, level: data.level, atk: Math.max(0, data.attack), def: Math.max(0, data.defense), race: Number(data.race), attribute: data.attribute,
-        sets: data.setcodes, extra, special, selfSummon, links, only: onlyWith(s), calls: called.length && !does.fuses ? { any: called, all: (/^function s\.initial_effect\(c\)([\s\S]*?)^end/m.exec(text)?.[1] ?? '').split('Effect.CreateEffect(').length === 2 } : null, does, drawback: isMonster ? drawbackOf(text) : 0, recipe: extra ? recipeOf(s, data.type, data.level) : null,
+        gamble: /^s\.toss_(coin|dice)\s*=\s*true/m.test(text), sets: data.setcodes, extra, special, selfSummon, links, only: onlyWith(s), calls: called.length && !does.fuses ? { any: called, all: (/^function s\.initial_effect\(c\)([\s\S]*?)^end/m.exec(text)?.[1] ?? '').split('Effect.CreateEffect(').length === 2 } : null, does, drawback: isMonster ? drawbackOf(text) : 0, recipe: extra ? recipeOf(s, data.type, data.level) : null,
     };
 }
 

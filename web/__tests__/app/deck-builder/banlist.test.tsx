@@ -11,7 +11,7 @@ const card = (id: number) => ({
 });
 const mockProgression = {
     activeSeriesId: 's1',
-    series: { currentSetName: 'Later Set', rules: { packsPerSet: 24 }, members: [], mode: 'solo' },
+    series: { currentSetName: 'Later Set', rules: { packsPerSet: 24 }, members: [], mode: 'solo', matchHistory: [] },
     matchHistory: [],
     rewards: [],
     currentSetIndex: 1,

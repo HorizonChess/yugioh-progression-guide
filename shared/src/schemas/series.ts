@@ -22,7 +22,9 @@ export const CreateSeriesBodySchema = z.strictObject({
     packsPerSet: PacksPerSetSchema,
     /** Solo only: a duelist from the anime to play the run against, who opens packs and builds decks too. */
     rival: z.string().max(40).refine((id) => RIVAL_IDS.includes(id)).optional(),
-}).refine((b) => !b.rival || b.mode === 'solo');
+    /** Against a bot rival: a shadow match, where they cheat in a way of their own. */
+    shadow: z.boolean().optional(),
+}).refine((b) => (!b.rival || b.mode === 'solo') && (!b.shadow || !!b.rival));
 
 export type CreateSeriesBody = z.infer<typeof CreateSeriesBodySchema>;
 

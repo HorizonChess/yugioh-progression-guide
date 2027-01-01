@@ -29,6 +29,8 @@ export function matchView(duel: DuelDoc, team: Team): DuelMatchView | undefined 
 
 export const BEATS: Record<RpsHand, RpsHand> = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 
+/** Joey's hand in a shadow match: a winning one a little more than half the time. */
+const luckyHand = (theirs: RpsHand): RpsHand => (randomBytes(1)[0]! < 77 ? (Object.keys(BEATS) as RpsHand[]).find((h) => BEATS[h] === theirs)! : randomHand());
 export const randomHand = (): RpsHand => (['rock', 'paper', 'scissors'] as const)[randomBytes(1)[0]! % 3]!;
 
 /**
@@ -41,7 +43,9 @@ export function settle(duel: DuelDoc): boolean {
     for (;;) {
         for (const s of [0, 1] as const) {
             if (!duel.players[s]!.bot) continue;
-            if (pre.chooser === null && !pre.rps[s]) pre.rps[s] = randomHand();
+            // (Joey's luck in a shadow match is settled once the player's hand is in.)
+            const lucky = duel.players[s]!.shadow === 'luck', theirs = pre.rps[1 - s];
+            if (pre.chooser === null && !pre.rps[s] && (!lucky || theirs)) pre.rps[s] = lucky ? luckyHand(theirs!) : randomHand();
             if (pre.chooser === s && pre.first === null) pre.first = true;
             pre.decks[s] ??= m.current[s];
         }
