@@ -34,3 +34,6 @@ api/scripts/bot-lab/prev0/
 tools/blender/out/
 tools/comfy/out/
 __pycache__/
+
+# Cloudflare's local state (wrangler dev)
+.wrangler/
