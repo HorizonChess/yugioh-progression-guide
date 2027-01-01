@@ -37,7 +37,7 @@ const RECENT = 3, ENOUGH = 4;
 export interface Plan {
     name: string;
     /** Cards of the pool, how many of each, and how much each copy makes it that kind of deck (all of them together: 1 at most). */
-    cards: { i: number; want: number; worth: number }[];
+    cards: { i: number; want: number; worth: number; /** It only does the job of a card that's missing. */ stand?: boolean }[];
     /** What it's all there for, where that only comes out its own way (a Chaos monster): a deck without one of these isn't it. */
     hearts: number[];
     /** What it runs in twos and threes, which is what it's about: the ones the collection has, and how many there are in all. */
@@ -60,7 +60,7 @@ export function plansFor(cards: readonly Profile[], max: readonly number[], now:
     for (const l of byRole.values()) l.sort((a, b) => playedOf(cards[b]!.canon, now) - playedOf(cards[a]!.canon, now) || cards[b]!.atk - cards[a]!.atk);
     const all = KINDS.map((kind): Plan => {
         const sum = kind.cards.reduce((s, [c, n]) => s + n * CARDS.get(c)!.tells, 0);
-        const got = new Map<number, { want: number; worth: number }>();
+        const got = new Map<number, { want: number; worth: number; stand?: boolean }>();
         const missing: { role: string; n: number; worth: number }[] = [];
         let exact = 0;
         for (const [c, n] of kind.cards) {
@@ -73,7 +73,7 @@ export function plansFor(cards: readonly Profile[], max: readonly number[], now:
             if (m.n < 0.5) break;
             if (got.has(i)) continue;
             const take = Math.min(m.n, max[i]!);
-            got.set(i, { want: take, worth: m.worth / 2 });
+            got.set(i, { want: take, worth: m.worth / 2, stand: true });
             whole += (take * m.worth) / 2;
             m.n -= take;
         }
@@ -100,6 +100,13 @@ function different(): (p: Plan) => boolean {
         kept.push(mine);
         return true;
     };
+}
+
+/** How much of a plan's own cards a deck has, 0 to 1, whatever stands in for the rest. */
+export function realShare(plan: Plan, n: ArrayLike<number>): number {
+    let s = 0;
+    for (const c of plan.cards) if (!c.stand) s += Math.min(n[c.i]!, c.want) * c.worth;
+    return s;
 }
 
 /** How much of a plan a deck has, 0 to 1. */

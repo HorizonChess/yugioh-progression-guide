@@ -2,7 +2,7 @@
 // measures (each card's worth times how live it is, and the deck's shape and links), written to duel/src/deck/weights.ts.
 //   npx tsx scripts/deck-lab/learn.ts <games.jsonl>...   (options: --dry, --cards=<prior spread of a card's own worth, 0.08>)
 import { readFileSync, writeFileSync } from 'node:fs';
-import { FEATURES, TRAITS, traitsOf, type DeckWeights } from '@ygo/duel/deck/builder';
+import { FEATURES, TRAITS, isKind, traitsOf, type DeckWeights } from '@ygo/duel/deck/builder';
 import { playedOf } from '@ygo/duel/deck/plans';
 import { profileOf } from '@ygo/duel/deck/profile';
 import { HAND_WEIGHTS, SENSE } from '@ygo/duel/deck/weights';
@@ -12,7 +12,9 @@ import { TIMELINE } from './pool';
 const engine = await loadEngine();
 const files = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const option = (name: string, or: number) => Number(process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? or);
-type Row = { f: number[]; c: [number, number][] };
+type Row = { f: number[]; c: [number, number][]; k?: [string, number] };
+// (Kinds of decks are learned beside the cards, as if each were one: under numbers below zero.)
+const KIND = new Map<string, number>(), kindCode = (name: string) => { if (!KIND.has(name)) KIND.set(name, -1 - KIND.size); return KIND.get(name)!; };
 const F = FEATURES.length, N = TRAITS.length;
 const cardAt = new Map<number, number>(), codes: number[] = [];
 const traits = new Map<number, Float64Array>();
@@ -26,6 +28,7 @@ for (const file of files) for (const line of readFileSync(file, 'utf-8').split('
     const now = Number(TIMELINE[g.to]!.tcg_date!.slice(0, 4));
     const sides = g.decks.map((d): Side => {
         const t = new Float64Array(N), idx: number[] = [], val: number[] = [];
+        if (d.k && !process.argv.includes('--no-kinds') && isKind(Math.sqrt(d.k[1]))) { const code = kindCode(d.k[0]); let at = cardAt.get(code); if (at === undefined) { cardAt.set(code, (at = codes.length)); codes.push(code); appear.push(0); } idx.push(F + N + at); val.push(isKind(Math.sqrt(d.k[1]))); }
         for (const [code, x] of d.c) {
             let tr = traits.get(code * 100 + (now % 100));
             if (!tr) traits.set(code * 100 + (now % 100), (tr = Float64Array.from(Object.values(traitsOf(profileOf(engine, code)!, now)))));
@@ -51,7 +54,7 @@ TRAITS.forEach((f, i) => { prior[F + i] = HAND_WEIGHTS.traits[f] ?? 0; });
 w.set(prior);
 const spread = option('cards', 0.08);
 // How far results may move each thing from its hand-made value: a card's own worth the most.
-const lambda = Float64Array.from({ length: D }, (_, i) => 1 / (i < F ? 0.12 : i < F + N ? 0.03 : spread) ** 2);
+const lambda = Float64Array.from({ length: D }, (_, i) => 1 / (i < F ? 0.12 : i < F + N ? 0.03 : codes[i - F - N]! < 0 ? option('kinds', 0.3) : spread) ** 2);
 let first = 0, mf = 0, vf = 0;
 const logit = (g: (typeof games)[number]) => {
     let s = first;
@@ -108,20 +111,23 @@ console.log(`learned: ${report()}; going first ${first.toFixed(2)}`);
 // A builder that picks the best of a thousand cards picks the luckiest guesses: of each card's own worth, only what's beyond its margin of error counts.
 const sure = new Float64Array(D);
 for (const g of train) { const q = sigmoid(logit(g)), info = q * (1 - q); for (const side of [g.a, g.b]) side.idx.forEach((d, k) => { sure[d]! += info * side.val[k]! ** 2; }); }
-for (let d = F + N; d < D; d++) { const off = w[d]! - prior[d]!, margin = 1.3 / Math.sqrt(lambda[d]! + sure[d]!); w[d] = prior[d]! + Math.sign(off) * Math.max(0, Math.abs(off) - margin); }
+// (Not so the kinds of decks: there are few, in many decks each, and held near zero as it is.)
+for (let d = F + N; d < D; d++) { if (codes[d - F - N]! < 0) continue; const off = w[d]! - prior[d]!, margin = 1.3 / Math.sqrt(lambda[d]! + sure[d]!); w[d] = prior[d]! + Math.sign(off) * Math.max(0, Math.abs(off) - margin); }
 console.log(`without the lucky guesses: ${report()}`);
 const r = (x: number) => Math.round(x * 1000) / 1000;
 const learned: DeckWeights = {
     deck: Object.fromEntries(FEATURES.map((f, i) => [f, r(w[i]! + (SENSE.deck[f] ?? 0))])),
     traits: Object.fromEntries(TRAITS.map((f, i) => [f, r(w[F + i]! + (SENSE.traits[f] ?? 0))])),
     cards: { ...SENSE.cards },
+    kinds: Object.fromEntries([...KIND].map(([name, code]): [string, number] => [name, r(w[F + N + cardAt.get(code)!]!)]).filter(([, x]) => Math.abs(x) >= 0.01).sort((a, b) => b[1] - a[1])),
 };
+console.log('KINDS', JSON.stringify(learned.kinds));
 // (What the lab's pilot loves and no one ever placed with is more likely its own blind spot than a secret: half.)
 // (And what a since mended mistake of the pilot's taught isn't so: it always guessed Ordeal of a Traveler wrong.)
 const MISTAUGHT = new Set([39537362]);
-codes.forEach((c, i) => { const own = MISTAUGHT.has(c) ? 0 : w[F + N + i]!, x = r((own > 0 && !playedOf(c) ? own / 2 : own) + (SENSE.cards[c] ?? 0)); if (Math.abs(x) >= 0.01) learned.cards[c] = x; });
+codes.forEach((c, i) => { if (c < 0) return; const own = MISTAUGHT.has(c) ? 0 : w[F + N + i]!, x = r((own > 0 && !playedOf(c) ? own / 2 : own) + (SENSE.cards[c] ?? 0)); if (Math.abs(x) >= 0.01) learned.cards[c] = x; });
 console.log(JSON.stringify(learned.deck), '\n', JSON.stringify(learned.traits));
-const worth = codes.map((c, i) => ({ c, n: appear[i]!, x: w[F + N + i]! + Object.values(traitsOf(profileOf(engine, c)!)).reduce((s, t, k) => s + t * w[F + k]!, 0) })).filter((x) => x.n > option('seen', 200)).sort((a, b) => b.x - a.x);
+const worth = codes.map((c, i) => ({ c, i })).filter(({ c }) => c > 0).map(({ c, i }) => ({ c, n: appear[i]!, x: w[F + N + i]! + Object.values(traitsOf(profileOf(engine, c)!)).reduce((s, t, k) => s + t * w[F + k]!, 0) })).filter((x) => x.n > option('seen', 200)).sort((a, b) => b.x - a.x);
 const show = (l: typeof worth) => l.map((x) => `${engine.name(x.c)} ${x.x.toFixed(2)}`).join(', ');
 console.log('BEST', show(worth.slice(0, 50)), '\nWORST', show(worth.slice(-25)));
 if (!process.argv.includes('--dry')) {

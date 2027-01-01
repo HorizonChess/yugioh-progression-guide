@@ -8,13 +8,15 @@ import { lonersIn, poolOf } from '@ygo/duel/deck/builder';
 import { loadEngine } from '../../src/duel/engine';
 import { TIMELINE, cardById } from './pool';
 
-interface Deck { format: string; date: string; kind: string; seen: number; main: number[] }
+interface Deck { format: string; date: string; kind: string; seen: number; main: number[]; extra?: number[] }
 const engine = await loadEngine();
 for (const c of cardById.values()) engine.learn(c.id, c.name);
 const decks = readFileSync(new URL('./data/tournaments.jsonl', import.meta.url), 'utf-8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as Deck).map((d) => {
     const n = new Map<number, number>();
     for (const c of d.main) { const k = canonOf(engine, c); n.set(k, (n.get(k) ?? 0) + 1); }
-    return { ...d, n };
+    const all = new Map(n);
+    for (const c of d.extra ?? []) { const k = canonOf(engine, c); all.set(k, (all.get(k) ?? 0) + 1); }
+    return { ...d, n, all };
 });
 const mean = (list: { n: Map<number, number> }[]) => { const m = new Map<number, number>(); for (const d of list) for (const [c, k] of d.n) m.set(c, (m.get(c) ?? 0) + k / list.length); return m; };
 const alike = (a: Map<number, number>, b: Map<number, number>) => { let s = 0, t = 0; for (const [c, k] of a) s += Math.min(k, b.get(c) ?? 0); for (const k of b.values()) t += k; return s / t; };
@@ -63,6 +65,21 @@ for (const [c, share] of [...played].sort((a, b) => a[0] - b[0])) {
     if (!roles.includes(role)) roles.push(role);
     cards.push(`[${c},${Math.round(share * 100)},${Math.round(100 * Math.max(0.1, Math.log(kinds.length / (holds.get(c) ?? 1)) / Math.log(kinds.length)))},${roles.indexOf(role)},${since.get(c) ?? 9999},"${times.get(c)!.map((x) => Math.round(x * 35).toString(36)).join('')}"]`);
 }
+// The company a card keeps: what decks with it run far more often than other decks of those years. One that's always seen with a
+// certain few is no use without them, its payoff in the Extra Deck among them; a staple goes with anything, and has none.
+const company: string[] = [], SEEN_IN = 4;
+for (const c of [...played.keys()].sort((a, b) => a - b)) {
+    const have = decks.filter((d) => d.all.has(c));
+    if (have.length < SEEN_IN || !profileOf(engine, c)) continue;
+    const beside = new Map<number, { k: number; copies: number }>(), near = new Map<number, number>();
+    for (const d of have) {
+        const y = year(d.date), others = decks.filter((x) => !x.all.has(c) && Math.abs(year(x.date) - y) <= 1);
+        for (const [b, n] of d.all) if (b !== c) { const x = beside.get(b) ?? { k: 0, copies: 0 }; x.k++; x.copies += n; beside.set(b, x); if (others.length) near.set(b, (near.get(b) ?? 0) + others.filter((o) => o.all.has(b)).length / others.length); }
+    }
+    const list = [...beside].map(([b, x]) => ({ b, often: x.k / have.length, more: x.k / have.length - (near.get(b) ?? 0) / x.k, copies: x.copies / x.k })).filter((x) => x.often >= 0.5 && x.more >= 0.35 && profileOf(engine, x.b)).sort((a, b) => b.more - a.more).slice(0, 12);
+    if (list.length) company.push(`[${c},[${list.map((x) => `${x.b},${Math.round(x.more * 100)},${Math.round(x.copies * 10) / 10}`).join()}]]`);
+}
+console.log('company', company.length, 'cards');
 // Monsters that only stand there: how many the decks of each year got away with. (Years with few decks go by their neighbours.)
 const standing = decks.map((d) => { const pool = poolOf(engine, d.n, undefined, { year: Number(d.date.slice(0, 4)) }), n = Uint8Array.from(pool.cards, (p) => d.n.get(p.code) ?? 0); return { at: year(d.date), k: lonersIn(pool, [...n.keys()], n) }; });
 const loners = Array.from({ length: YEARS }, (_, i) => { const y = FIRST + i + 0.5; let w = 1; for (;; w++) { const near = standing.filter((s) => Math.abs(s.at - y) <= w); if (near.length >= 20 || w > 15) return Math.round((10 * near.reduce((a, s) => a + s.k, 0)) / Math.max(1, near.length)) / 10; } });
@@ -75,6 +92,8 @@ writeFileSync(new URL('../../../duel/src/deck/lore.ts', import.meta.url), `// Wr
 export const ROLES: readonly string[] = ${JSON.stringify(roles)};
 /** By passcode: how widely it was played; how much it tells about the kind of deck it's in; its role; the year it came out; how widely it was played in each year from ${FIRST} (a digit each, to 35). */
 export const CARDS: ReadonlyMap<number, { played: number; tells: number; role: number; since: number; times: string }> = new Map(([${cards.join()}] as [number, number, number, number, number, string][]).map(([c, p, t, role, since, times]) => [c, { played: p / 100, tells: t / 100, role, since, times }]));
+/** The company a card keeps, by passcode: cards that decks with it run far more often (by how much, 0 to 1) than others of their time, and how many of each. */
+export const COMPANY: ReadonlyMap<number, { card: number; more: number; copies: number }[]> = new Map(([${company.join()}] as [number, number[]][]).map(([c, l]) => [c, Array.from({ length: l.length / 3 }, (_, i) => ({ card: l[3 * i]!, more: l[3 * i + 1]! / 100, copies: l[3 * i + 2]! }))]));
 /** In each year from ${FIRST}: how many monsters that only stand there (builder.ts, \`lonersIn\`) the decks that placed ran. */
 export const LONERS: readonly number[] = ${JSON.stringify(loners)};
 /** Kinds of decks, oldest first: how common it was among those that placed (0 to 1), its year, about how many monsters and Traps, and how many of each card. */

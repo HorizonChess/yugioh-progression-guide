@@ -415,6 +415,9 @@ function read(engine: Engine, code: number): Profile {
         else for (const l of links) if (l.role === 'cost' && l.zones & ZONE.GRAVE && isParticular(l)) l.need = true;
     }
 
+    // A monster that destroys itself unless something is there (a field Spell, a card by name, one of a kind): it's only as good as that is likely.
+    if (isMonster) for (const any of staysWith(s)) add({ role: 'use', zones: ZONE.HAND | ZONE.MZONE, any, count: 1, need: true });
+
     // One piece of Exodia is worth nothing without the other four.
     if (EXODIA.includes(code)) for (const other of EXODIA) if (other !== code) add({ role: 'use', zones: ZONE.HAND, any: [{ codes: [other] }], count: 1, need: true });
 
@@ -552,6 +555,23 @@ export const helps = (p: Profile): boolean => {
     const d = p.does;
     return p.selfSummon || (p.type & (T.TUNER | T.PENDULUM)) !== 0 || d.removal || d.wipe || d.backrow || d.draw > 0 || d.search || d.revive || d.negate || d.steal || d.discards || d.burn || d.heal || d.boost || d.protects || d.stall || d.fuses || d.answers || d.loads || d.usesBanished;
 };
+
+/** What a self-destroying monster stays for: its condition is that there's none of it. (Each of the list is asked for; any clause of one will do.) */
+function staysWith(s: Script): Clause[][] {
+    const out: Clause[][] = [];
+    for (const m of s.text.matchAll(/EFFECT_SELF_DESTROY\)(?:(?!CreateEffect)[\s\S])*?SetCondition\(s\.(\w+)\)/g)) {
+        const body = s.functions.get(m[1]!) ?? '', any: Clause[] = [];
+        for (const x of body.matchAll(/not\s*\(?\s*Duel\.(IsExistingMatchingCard|IsEnvironment)\(/g)) {
+            const args = callArgs(body, x.index + x[0].length);
+            if (x[1] === 'IsEnvironment') { const code = number(args[0] ?? '', s.known); if (code) any.push({ codes: [code] }); continue; }
+            if (/LOCATION_FZONE/.test(body)) { any.push({ types: [T.FIELD] }); continue; }
+            const plain = /^Card\.(Is\w+)$/.exec(args[0] ?? '');
+            any.push(...(plain && args.length > 6 ? [testClause(plain[1]!, args.slice(6), s)] : filterClauses(args[0] ?? '', s)));
+        }
+        if (any.length && any.every((c) => Object.keys(c).length)) out.push(any);
+    }
+    return out;
+}
 
 /** The monsters a self-destroying one bears beside it: its condition looks for any that is "not" of them. */
 function onlyWith(s: Script): Clause[] | null {

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { seededRng } from '@ygo/shared';
 import type { Engine } from '@ygo/duel/engine';
-import { buildDeck, buildFrom, poolOf, traitsOf, whenOf } from '@ygo/duel/deck/builder';
+import { FEATURES, buildDeck, buildFrom, measure, poolOf, traitsOf, whenOf } from '@ygo/duel/deck/builder';
 import { chooseDeck, learnFrom, newMind, pickBan, pickCard, pickUnban, rethink, type Mind } from '@ygo/duel/deck/mind';
 import { helps, profileOf } from '@ygo/duel/deck/profile';
 import { WEIGHTS } from '@ygo/duel/deck/weights';
@@ -49,6 +49,20 @@ describe.skipIf(!engineDataAvailable())('the deck builder', () => {
         const without = build(own('Dark Magic Attack')), together = build(own('Dark Magic Attack', 'Dark Magician', 'Skilled Dark Magician'));
         expect(without.main).not.toContain(id('Dark Magic Attack'));
         expect(together.score).toBeGreaterThan(without.score);
+    });
+
+    it('leaves a monster that destroys itself without its partner, and knows which partner that is', () => {
+        const needs = (name: string) => profileOf(engine, id(name))!.links.filter((l) => l.need).flatMap((l) => l.any);
+        expect(needs('Giant Kozaky')).toContainEqual({ codes: [id('Kozaky')] });
+        expect(build(own('Giant Kozaky')).main).not.toContain(id('Giant Kozaky'));
+    });
+
+    it('knows the company cards keep: partners in the deck count, and a package comes in together', () => {
+        const pool = poolOf(engine, own('Gladiator Beast Darius', 'Gladiator Beast Laquari', 'Gladiator Beast Bestiari', 'Gladiator Beast Equeste'), new Set(), whenOf('2009-01-01'));
+        const at = (name: string) => pool.cards.findIndex((p) => p.code === id(name)), out = new Float64Array(FEATURES.length), live = new Float64Array(pool.cards.length);
+        const company = (...names: string[]) => { const n = new Uint8Array(pool.cards.length); for (const x of names) n[at(x)] = 2; measure(pool, names.map(at), n, out, live); return out[FEATURES.indexOf('company')]!; };
+        expect(pool.packages.length).toBeGreaterThan(0);
+        expect(company('Gladiator Beast Darius', 'Gladiator Beast Laquari', 'Gladiator Beast Bestiari')).toBeGreaterThan(company('Gladiator Beast Darius'));
     });
 
     it("doesn't drown in Tribute monsters, however strong they are", () => {
