@@ -40,8 +40,8 @@ services:
       # Entered in the Render dashboard, never committed (Render asks for each one).
       - key: MONGODB_URI
         sync: false
-      # The service's own https URL, e.g. https://ygo-progression.onrender.com:
-      # email links and the Google redirect are built from it.
+      # The site's own address, https://ygo.progression-road.workers.dev (Cloudflare serves it and passes /api on
+      # to this service, web/cloudflare/worker.js). Pages opened at this service's address go there, and email links and the Google redirect are built from it.
       - key: PUBLIC_URL
         sync: false
       - key: GOOGLE_CLIENT_ID
