@@ -15,8 +15,9 @@ for (const d of JSON.parse(readFileSync(from, 'utf-8'))) {
     await page.setContent(`<style>body{margin:0;background:#1a140d;color:#e9d7a8;font:16px Georgia,serif;padding:24px}h1{font-size:26px;margin:0 0 4px;color:#f3cf72}h2{font-size:17px;margin:18px 0 6px;color:#f3cf72}p{margin:0 0 12px;opacity:.8}
 .g{display:grid;gap:6px;background:#2a2116;border:1px solid #6b5426;padding:10px}.main{grid-template-columns:repeat(10,1fr)}.small{grid-template-columns:repeat(15,1fr)}img{width:100%;display:block;aspect-ratio:421/614}</style>
 <h1>After set ${d.n}: ${d.set}</h1><p>Built from ${d.cards} cards (${d.different} different)</p>
-<h2>Main Deck: ${d.main.length} · ${count(d.main)}</h2>${grid(d.main, 'main')}
-${d.extra.length ? `<h2>Extra Deck: ${d.extra.length}</h2>${grid(d.extra, 'small')}` : ''}${d.side.length ? `<h2>Side Deck: ${d.side.length}</h2>${grid(d.side, 'small')}` : ''}`);
+<h2>${d.plan && d.plan !== 'mixed' ? `${d.plan} · ` : ''}Main Deck: ${d.main.length} · ${count(d.main)}</h2>${grid(d.main, 'main')}
+${d.extra.length ? `<h2>Extra Deck: ${d.extra.length}</h2>${grid(d.extra, 'small')}` : ''}${d.side.length ? `<h2>Side Deck: ${d.side.length}</h2>${grid(d.side, 'small')}` : ''}
+${(d.others ?? []).map((o) => `<h2>Another deck it keeps: ${o.plan} · ${count(o.main)}</h2>${grid([...o.main, ...o.extra], 'small')}`).join('')}`);
     const missing = await page.evaluate(async () => { const all = [...document.images]; await Promise.all(all.map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; })))); return all.filter((i) => !i.naturalWidth).length; });
     await page.screenshot({ path: join(to, `rival-deck-set-${String(d.n).padStart(2, '0')}.png`), fullPage: true });
     console.log(d.n, d.set, 'missing pictures:', missing);

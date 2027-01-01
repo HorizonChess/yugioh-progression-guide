@@ -257,6 +257,12 @@ export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number
         }
         const by = pool.bringers[i];
         if (by) l *= drawn(total(by, deck, n));
+        // A field Spell is for a deck of the monsters it suits, and one at a time.
+        if (p.type & T.FIELD && p.type & T.SPELL) {
+            const boosts = pool.wired[i]!.filter((w) => w.link.role === 'boost');
+            if (boosts.length) l *= Math.min(1, (1.5 * Math.max(...boosts.map((w) => total(w.fit, deck, n, i)))) / Math.max(1, bodies));
+            l *= 1 - 0.2 * (copies - 1);
+        }
         live[i] = l;
         out[AT.dead!]! += (1 - l) * copies;
         if (copies === 2) out[AT.copies2!]!++;

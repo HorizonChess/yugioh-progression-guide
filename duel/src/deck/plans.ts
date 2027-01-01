@@ -34,6 +34,8 @@ export interface Plan {
     name: string;
     /** Cards of the pool, how many of each, and how much each copy makes it that kind of deck (all of them together: 1 at most). */
     cards: { i: number; want: number; worth: number }[];
+    /** What it's all there for, where that only comes out its own way (a Chaos monster): a deck without one of these isn't it. */
+    hearts: number[];
     /** How much of it the collection has. */
     whole: number;
     /** How well that kind of deck did, 0.8 to 1.2: rare ones less, the ones everybody feared more. */
@@ -71,9 +73,10 @@ export function plansFor(cards: readonly Profile[], max: readonly number[], most
         }
         // What only comes out its own way is what the rest is there for: Chaos without a Chaos monster is no Chaos.
         const hearts = kind.cards.filter(([c]) => ROLES[CARDS.get(c)!.role]!.startsWith('special'));
-        if (hearts.length && !hearts.some(([c]) => at.has(c)) && !cards.some((p, i) => got.has(i) && p.special)) exact = 0;
+        const mine = hearts.length ? [...got.keys()].filter((i) => cards[i]!.special) : [];
+        if (hearts.length && !mine.length) exact = 0;
         // (Without a fair part of the real cards it's another deck by the same name.)
-        return { name: kind.name, cards: [...got].map(([i, x]) => ({ i, ...x })), whole: exact < 0.25 ? 0 : whole, good: 0.8 + 0.4 * kind.good, year: kind.year, monsters: kind.monsters, traps: kind.traps };
+        return { name: kind.name, cards: [...got].map(([i, x]) => ({ i, ...x })), hearts: mine, whole: exact < 0.25 ? 0 : whole, good: 0.8 + 0.4 * kind.good, year: kind.year, monsters: kind.monsters, traps: kind.traps };
     }).filter((p) => p.whole >= 0.4).sort((a, b) => b.whole * b.good - a.whole * a.good).filter(different());
     // Players build what their time plays: kinds of the last few years, and older ones only while there aren't enough of those.
     const recent = all.filter((p) => p.year > now - RECENT);
@@ -94,6 +97,7 @@ function different(): (p: Plan) => boolean {
 
 /** How much of a plan a deck has, 0 to 1. */
 export function follows(plan: Plan, n: ArrayLike<number>): number {
+    if (plan.hearts.length && !plan.hearts.some((i) => n[i])) return 0;
     let s = 0;
     for (const c of plan.cards) s += Math.min(n[c.i]!, c.want) * c.worth;
     return s;
