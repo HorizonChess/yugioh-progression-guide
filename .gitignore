@@ -37,3 +37,6 @@ __pycache__/
 
 # Cloudflare's local state (wrangler dev)
 .wrangler/
+
+# The deck lab's card dump and self-play records (api/scripts/deck-lab)
+api/scripts/deck-lab/data/
