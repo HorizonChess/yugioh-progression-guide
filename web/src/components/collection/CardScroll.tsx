@@ -49,7 +49,7 @@ export default function CardScroll({ slots, chapters, activeChapter, onChapter, 
     /** Scrolled on to another chapter's cards. */
     onSpot?: (key: string) => void;
     onOpen: (s: BinderSlot) => void;
-    bind: (s: BinderSlot) => object;
+    bind: (s: BinderSlot) => { onPointerLeave?: (e: React.PointerEvent<HTMLElement>) => void };
     empty?: string;
     /** Keep this card in view (the close-up stepping through cards). */
     showKey?: string | null;
@@ -294,10 +294,12 @@ export default function CardScroll({ slots, chapters, activeChapter, onChapter, 
             <div className="cscroll__grid" ref={gridRef} style={{ paddingTop: PAD + above * pitch, paddingBottom: below * pitch }}>
                 {items.slice(from, to).map((s, n) => {
                     const art = s.card.card_images[0]!.image_url_small;
+                    // (The peek listens for the pointer leaving too: both are told, or the card stays tipped.)
+                    const peek = bind(s);
                     return (
                         <figure key={s.key} data-key={s.key} data-chapter={s.chapter} className="cvault" data-tier={s.tier} style={{ "--i": n % cols } as React.CSSProperties}>
                             <button type="button" className="cvault__card" data-card-id={s.card.id} onClick={() => onOpen(s)} aria-label={s.count > 1 ? `${s.card.name}, ${s.count} copies` : s.card.name}
-                                onPointerMove={tilt} onPointerLeave={untilt} {...bind(s)}>
+                                {...peek} onPointerMove={tilt} onPointerLeave={(e) => { untilt(e); peek.onPointerLeave?.(e); }}>
                                 {/* the spare copies: the edges of up to two more cards under it, the deepest drawn first */}
                                 {[2, 1].filter((k) => k < Math.min(s.count, 3)).map((k) => (
                                     <span key={k} className="cvault__stack" style={{ "--k": k } as React.CSSProperties} aria-hidden="true" />

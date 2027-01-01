@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { DUEL_ANSWER_MAX_LENGTH, DUEL_MAX_ANSWERS, DUEL_MAX_ANSWER_BYTES, cardVersionAt, collectionKey, duelistById, duelistDeck, type DuelAnswer, type DuelMatchView, type DuelOnDevice, type DuelPrompt, type DuelServerMessage, type DuelState } from '@ygo/shared';
 import { cardSetsCollection, cardsCollection } from '../src/cards/sync';
 import { engineDataAvailable, loadEngine } from '../src/duel/engine';
-import { DUEL_SOCKETS_PER_PLAYER, GUEST_OPEN_DUELS, GUEST_STORED_DUELS, decode, encode } from '../src/duel/hub';
+import { DUEL_SOCKETS_PER_PLAYER, GUEST_OPEN_DUELS, GUEST_KEPT_BYTES, GUEST_STORED_DUELS, USER_DAILY_PRACTICE, decode, encode } from '../src/duel/hub';
 import { DuelSession, type DuelSetup, type Team } from '@ygo/duel/session';
 import { packSessions } from '../src/game/packs';
 import { seriesCollection, seriesPlayersCollection } from '../src/game/series';
@@ -818,6 +818,71 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         expect((await away.call('GET', '/api/notifications')).json<NotificationsReply>().notifications).toMatchObject([{ type: 'duel-result', payload: { youWon: true, from: mover.name } }]);
         expect((await mover.call('GET', '/api/notifications')).json<NotificationsReply>().notifications).toEqual([]);
         expect(pushed.map((p) => p.endpoint)).toEqual([`https://fcm.googleapis.com/fcm/send/${away.name.toLowerCase()}`]);
+    });
+
+    it('writes nothing more of a duel once a player deletes their account, and tells the rival at the board', async () => {
+        const yami = await player('Yugi');
+        const kaiba = await player('Kaiba');
+        const id = (await yami.call('POST', '/api/series', { name: 'Battle City', mode: 'duo', startSetIndex: 0, packsPerSet: 12 })).json<NewSeriesReply>().series.id;
+        const { code } = (await yami.call('POST', `/api/series/${id}/invites`)).json<InviteCodeReply>();
+        await kaiba.call('POST', '/api/invites/accept', { code });
+        for (const userId of [await withDeck(yami, id), await withDeck(kaiba, id)]) {
+            await packSessions(app.db).insertOne({ _id: new ObjectId(), seriesId: new ObjectId(id), userId, setIndex: 0, setName: TIMELINE[0]!, source: 'set', packs: [], flipped: [], stage: 'saved', active: true, createdAt: new Date(), updatedAt: new Date() } as never);
+        }
+        const duel = (await yami.call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'rival' })).json<DuelReply>().duel;
+        await kaiba.call('POST', `/api/duels/${duel.id}/accept`, { deckId: 'main' });
+        await ready(duel.id, [{ cookie: yami.cookie }, { cookie: kaiba.cookie }]);
+        const open = async (p: Player) => {
+            const socket = await app.injectWS(`/api/duels/${duel.id}/live`, { headers: { cookie: p.cookie }, socket: { remoteAddress: '127.0.0.1' } } as never);
+            const seen: DuelState[] = [];
+            socket.on('message', (raw: Buffer) => seen.push((JSON.parse(raw.toString()) as DuelServerMessage).state));
+            return { socket, seen, closed: new Promise<number>((done) => socket.on('close', (c: number) => done(c))) };
+        };
+        const [y, k] = [await open(yami), await open(kaiba)];
+        await expect.poll(() => Math.min(y.seen.length, k.seen.length)).toBeGreaterThan(0);
+
+        // Gone from storage first, as the deletion does it, with a move still on its way: it isn't written.
+        const stored = () => app.db.collection('duels').find<DuelDoc>({}).toArray();
+        await app.db.collection('duels').updateOne({ _id: new ObjectId(duel.id) }, { $set: { status: 'cancelled' } });
+        y.socket.send(JSON.stringify({ type: 'concede' }));
+        await new Promise((r) => setTimeout(r, 300));
+        expect(await stored()).toMatchObject([{ status: 'cancelled', reason: null, winner: null }]);
+        await app.db.collection('duels').updateOne({ _id: new ObjectId(duel.id) }, { $set: { status: 'active' } });
+
+        expect((await yami.call('POST', '/api/account/delete', { password: 'heart of the cards' })).statusCode).toBe(204);
+        expect(await k.closed).toBe(4404);
+        expect(k.seen.at(-1)!.result).toMatchObject({ winner: null, reason: 'The other duelist deleted their account', calledOff: true });
+        await app.settleBackground();
+        const left = await stored();
+        expect(left).toHaveLength(1);
+        expect(left[0]!.status).toBe('cancelled');
+        expect(JSON.stringify(left)).not.toContain('Yugi');
+    });
+
+    it("keeps a player's practice within bounds: so many games started in a day, and none too big to have been played", async () => {
+        const yami = await player('Yami');
+        const id = (await yami.call('POST', '/api/series', { name: 'Alone', mode: 'solo', startSetIndex: 0, packsPerSet: 12 })).json<NewSeriesReply>().series.id;
+        await withDeck(yami, id);
+        const start = () => yami.call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'solo' });
+        const duels = app.db.collection<DuelDoc>('duels');
+        const end = async (answers: string[]) => {
+            const _id = new ObjectId((await start()).json<DuelReply>().duel.id);
+            await duels.updateOne({ _id }, { $set: { answers } });
+            expect((await yami.call('POST', `/api/duels/${_id.toHexString()}/concede`)).statusCode).toBeLessThan(300);
+            return (await duels.findOne({ _id }))!;
+        };
+        expect((await end(['{}'])).expiresAt).toBeUndefined();
+        const big = await end(['x'.repeat(GUEST_KEPT_BYTES)]);
+        expect(big.status).toBe('finished');
+        expect(big.expiresAt!.getTime()).toBeGreaterThan(Date.now());
+
+        await duels.insertMany(Array.from({ length: USER_DAILY_PRACTICE }, () => ({ ...big, _id: new ObjectId(), answers: [] })));
+        const refused = await start();
+        expect(refused.statusCode).toBe(409);
+        expect(refused.json<ErrorReply>().error).toMatch(/Too many/);
+        // A day later there's room again.
+        await duels.updateMany({}, { $set: { createdAt: new Date(Date.now() - 25 * 60 * 60_000) } });
+        expect((await start()).statusCode).toBeLessThan(300);
     });
 
     it('calls a rival duel off only when both players agree: nothing is recorded, and a new challenge can be sent', async () => {

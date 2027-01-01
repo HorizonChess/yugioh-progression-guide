@@ -61,10 +61,16 @@ export default function SideExtraDeckGrid({
         return slots;
     };
 
+    // Anywhere on a panel takes the card, at the end of its deck (a slot under the pointer has taken it already).
+    const panel = (cards: Card[], zone: SideZone) => ({
+        onDragOver: handleDragOver,
+        onDrop: (e: React.DragEvent) => { if (!e.defaultPrevented) onDrop(e, zone, cards.length); },
+    });
+
     return (
         <div className="flex flex-col h-full gap-2 overflow-hidden">
             {/* Side Deck Section */}
-            <div className="db-panel flex-1">
+            <div className="db-panel flex-1" {...panel(sideDeck, "side")}>
                 <div className="db-band db-band--side">Side Deck <small>{sideDeck.length} / 15</small></div>
                 <div className="db-zone custom-scrollbar">
                     <div className="flex flex-wrap gap-0.5 content-start">
@@ -74,7 +80,7 @@ export default function SideExtraDeckGrid({
             </div>
 
             {/* Extra Deck Section */}
-            <div className="db-panel flex-1">
+            <div className="db-panel flex-1" {...panel(extraDeck, "extra")}>
                 <div className="db-band db-band--extra">Extra Deck <small>{extraDeck.length} / 15</small></div>
                 <div className="db-zone custom-scrollbar">
                     <div className="flex flex-wrap gap-0.5 content-start">

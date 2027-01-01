@@ -34,7 +34,8 @@ export async function accountRoutes(app: FastifyInstance, options: { secureCooki
             return reply.code(403).send({ error: "That isn't your duelist name" });
         }
 
-        const { left } = await deleteAccount(app.mongo, app.db, user);
+        const { left, closed } = await deleteAccount(app.mongo, app.db, user);
+        await app.duels.closed(closed);
         // The rival is told their series paused, without the name of the account that's gone.
         for (const series of left) {
             for (const id of series.memberIds.filter((m) => !m.equals(user._id))) {

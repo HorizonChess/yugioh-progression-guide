@@ -15,11 +15,14 @@ export const GUEST_STORED_DUELS = 80;
 /**
  * A guest's finished duel is kept for good (the bots learn from played games), if it is the size
  * of a played game: the longest of 40 measured games took 33 KB. Anything bigger goes after a day
- * like an unfinished one, so finishing duels can't be used to fill the database.
+ * like an unfinished one, so finishing duels can't be used to fill the database. A signed-in
+ * player's practice game is held to the same.
  */
 export const GUEST_KEPT_BYTES = 200_000;
 /** Practice duels a signed-in player has open at once, over all their series (each series has one at most). */
 export const USER_OPEN_PRACTICE = 10;
+/** Practice games a signed-in player starts in a day (a best of 3 is up to three): past this, no more for now. */
+export const USER_DAILY_PRACTICE = 150;
 /** Live sockets one player has on one duel (tabs, a phone and a computer). */
 export const DUEL_SOCKETS_PER_PLAYER = 4;
 /**

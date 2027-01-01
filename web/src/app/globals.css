@@ -711,7 +711,7 @@ html::-webkit-scrollbar-corner,
 /* Desktop: the phone bar's lacquer and gold meander at full width, with gold-engraved links.
    The current page glows, with a gold rule and a diamond under it. */
 .app-bar {
-  position: relative; z-index: 100; height: 66px; align-items: center; gap: 14px; padding: 0 22px;
+  position: relative; z-index: 100; height: 66px; align-items: center; gap: 14px; padding: 0 22px; min-width: 0; /* a grid row of the page: never wider than the screen */
   background: radial-gradient(120% 140% at 20% 0%, #2a1f3a, transparent 60%), linear-gradient(#1a1324, #0a070f);
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6);
 }
@@ -791,6 +791,15 @@ html::-webkit-scrollbar-corner,
 }
 .app-bar__sep { flex: none; width: 5px; height: 5px; transform: rotate(45deg); background: #5c4a25; }
 @media (max-width: 1100px) { .app-bar__links a, .app-bar__links span[aria-disabled] { padding: 10px 9px; font-size: 13px; letter-spacing: 0.1em; } .app-bar__sub { letter-spacing: 0.1em; } }
+/* upright tablets: the links close up, so the name keeps its place and Menu stays on the screen */
+@media (max-width: 1000px) {
+  .app-bar { gap: 10px; padding: 0 14px; }
+  .app-bar__links { gap: 0; }
+  .app-bar__sep { display: none; }
+  .app-bar__links a, .app-bar__links span[aria-disabled] { padding: 12px 7px; font-size: 12px; letter-spacing: 0.04em; }
+  .app-bar__sub { overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.04em; }
+  .app-bar__end { flex: 0 1 auto; }
+}
 
 /* The bell, in both bars: a dark lacquer disc with a gold rim. */
 .nav-bell {
