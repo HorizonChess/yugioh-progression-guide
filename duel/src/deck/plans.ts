@@ -20,11 +20,15 @@ export function roleOf(p: Profile): string {
     return `${size}${p.type & T.TUNER ? '!' : ''}:${does}`;
 }
 
-/** How widely a card was played, 0 to 1: the share of decks that ran it, in the formats that liked it most. */
-export const playedOf = (canon: number): number => CARDS.get(canon)?.played ?? 0;
+/** How widely a card was played, 0 to 1: the share of decks that ran it around the year `now`, or without one in the formats that liked it most. */
+export function playedOf(canon: number, now?: number): number {
+    const c = CARDS.get(canon);
+    if (!c || !now) return c?.played ?? 0;
+    return parseInt(c.times[Math.max(0, Math.min(c.times.length - 1, Math.floor(now) - 2002))]!, 36) / 35;
+}
 
 /** The time a collection is from: the year the newest dozen of its cards that people ever won with came out. */
-const timeOf = (cards: readonly Profile[]): number => cards.map((p) => CARDS.get(p.canon)?.since ?? 0).filter((y) => y < 9999).sort((a, b) => b - a)[11] ?? 0;
+export const timeOf = (cards: readonly Profile[]): number => cards.map((p) => CARDS.get(p.canon)?.since ?? 0).filter((y) => y < 9999).sort((a, b) => b - a)[11] ?? 0;
 
 /** How many years a kind of deck stays in fashion, and how many kinds are choice enough. */
 const RECENT = 3, ENOUGH = 4;
@@ -36,6 +40,9 @@ export interface Plan {
     cards: { i: number; want: number; worth: number }[];
     /** What it's all there for, where that only comes out its own way (a Chaos monster): a deck without one of these isn't it. */
     hearts: number[];
+    /** What it runs in twos and threes, which is what it's about: the ones the collection has, and how many there are in all. */
+    core: number[];
+    cores: number;
     /** How much of it the collection has. */
     whole: number;
     /** How well that kind of deck did, 0.8 to 1.2: rare ones less, the ones everybody feared more. */
@@ -46,12 +53,11 @@ export interface Plan {
 }
 
 /** The kinds this collection comes closest to, the most promising first. */
-export function plansFor(cards: readonly Profile[], max: readonly number[], most = 10): Plan[] {
+export function plansFor(cards: readonly Profile[], max: readonly number[], now: number, most = 10): Plan[] {
     const at = new Map(cards.map((p, i) => [p.canon, i]));
     const byRole = new Map<string, number[]>();
     cards.forEach((p, i) => { const r = roleOf(p); byRole.set(r, [...(byRole.get(r) ?? []), i]); });
-    for (const l of byRole.values()) l.sort((a, b) => playedOf(cards[b]!.canon) - playedOf(cards[a]!.canon) || cards[b]!.atk - cards[a]!.atk);
-    const now = timeOf(cards);
+    for (const l of byRole.values()) l.sort((a, b) => playedOf(cards[b]!.canon, now) - playedOf(cards[a]!.canon, now) || cards[b]!.atk - cards[a]!.atk);
     const all = KINDS.map((kind): Plan => {
         const sum = kind.cards.reduce((s, [c, n]) => s + n * CARDS.get(c)!.tells, 0);
         const got = new Map<number, { want: number; worth: number }>();
@@ -75,8 +81,9 @@ export function plansFor(cards: readonly Profile[], max: readonly number[], most
         const hearts = kind.cards.filter(([c]) => ROLES[CARDS.get(c)!.role]!.startsWith('special'));
         const mine = hearts.length ? [...got.keys()].filter((i) => cards[i]!.special) : [];
         if (hearts.length && !mine.length) exact = 0;
+        const core = kind.cards.filter(([, n]) => n >= 1.8).map(([c]) => c);
         // (Without a fair part of the real cards it's another deck by the same name.)
-        return { name: kind.name, cards: [...got].map(([i, x]) => ({ i, ...x })), hearts: mine, whole: exact < 0.25 ? 0 : whole, good: 0.8 + 0.4 * kind.good, year: kind.year, monsters: kind.monsters, traps: kind.traps };
+        return { name: kind.name, cards: [...got].map(([i, x]) => ({ i, ...x })), hearts: mine, core: core.filter((c) => at.has(c)).map((c) => at.get(c)!), cores: core.length, whole: exact < 0.25 ? 0 : whole, good: 0.8 + 0.4 * kind.good, year: kind.year, monsters: kind.monsters, traps: kind.traps };
     }).filter((p) => p.whole >= 0.4).sort((a, b) => b.whole * b.good - a.whole * a.good).filter(different());
     // Players build what their time plays: kinds of the last few years, and older ones only while there aren't enough of those.
     const recent = all.filter((p) => p.year > now - RECENT);
@@ -100,5 +107,9 @@ export function follows(plan: Plan, n: ArrayLike<number>): number {
     if (plan.hearts.length && !plan.hearts.some((i) => n[i])) return 0;
     let s = 0;
     for (const c of plan.cards) s += Math.min(n[c.i]!, c.want) * c.worth;
-    return s;
+    // With less than half of what it's about, it's that kind of deck by name only.
+    if (!plan.cores) return s;
+    let core = 0;
+    for (const i of plan.core) if (n[i]) core++;
+    return s * Math.min(1, (2 * core) / plan.cores);
 }

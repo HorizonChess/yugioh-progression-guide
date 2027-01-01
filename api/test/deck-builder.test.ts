@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { seededRng } from '@ygo/shared';
 import type { Engine } from '@ygo/duel/engine';
-import { buildDeck } from '@ygo/duel/deck/builder';
+import { buildDeck, buildFrom, poolOf, traitsOf, whenOf } from '@ygo/duel/deck/builder';
 import { chooseDeck, learnFrom, newMind, pickBan, pickCard, pickUnban, rethink, type Mind } from '@ygo/duel/deck/mind';
+import { profileOf } from '@ygo/duel/deck/profile';
 import { WEIGHTS } from '@ygo/duel/deck/weights';
 import { engineDataAvailable, loadEngine } from '../src/duel/engine';
 
@@ -23,6 +24,18 @@ describe.skipIf(!engineDataAvailable())('the deck builder', () => {
         for (const c of new Set(deck.main)) expect(deck.main.filter((x) => x === c).length).toBeLessThanOrEqual(Math.min(3, owned.get(c)!));
         expect(deck.main).not.toContain(id('Dark Hole'));
         expect(buildDeck(engine, new Map([[id('Uraby'), 3]]), new Set(), { weights: WEIGHTS, rng: seededRng(1) })).toBeNull();
+    });
+
+    it('plays by the year: its banlist, and what had grown old by then', () => {
+        const owned = own('Pot of Greed', 'Raigeki', 'Dark Hole', 'Mechanicalchaser', 'Kycoo the Ghost Destroyer', 'Breaker the Magical Warrior', 'Cyber Dragon', 'D.D. Warrior Lady');
+        const deck = buildFrom(poolOf(engine, owned, new Set(), whenOf('2005-08-17')), { weights: WEIGHTS, rng: seededRng(1) })!;
+        const count = (n: string) => deck.main.concat(deck.side).filter((c) => c === id(n)).length;
+        for (const n of ['Pot of Greed', 'Raigeki', 'Dark Hole', 'Breaker the Magical Warrior']) expect(count(n), n).toBeLessThanOrEqual(1);
+        expect(count('Pot of Greed')).toBe(1);
+        // Giant Soldier of Stone was everywhere in 2002, and nowhere three years on.
+        const soldier = profileOf(engine, id('Giant Soldier of Stone'))!;
+        expect(traitsOf(soldier, 2002).played).toBeGreaterThan(0.5);
+        expect(traitsOf(soldier, 2005).played).toBeLessThan(0.05);
     });
 
     it("plays the staples it owns, and leaves out what can't work in the deck", () => {

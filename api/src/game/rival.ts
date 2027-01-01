@@ -2,8 +2,10 @@ import type { FastifyInstance } from 'fastify';
 import { ObjectId } from 'mongodb';
 import { WEIGHTS } from '@ygo/duel/deck/weights';
 import { chooseDeck, disappointing, learnFrom, newMind, pickBan, pickCard, pickUnban, rethink, type Mind, type MindDeck, type Thinking } from '@ygo/duel/deck/mind';
-import { duelistById, existedByCutoff, ownedCountsById, parseCollectionKey, resolvePrizeKind, resolveSetIndex, starlightGrant, wildcardGrant, SPIN_PRIZE, type RewardEntry } from '@ygo/shared';
+import { banlistAt, duelistById, existedByCutoff, ownedCountsById, parseCollectionKey, resolvePrizeKind, resolveSetIndex, starlightGrant, wildcardGrant, SPIN_PRIZE, type RewardEntry } from '@ygo/shared';
+import { whenOf } from '@ygo/duel/deck/builder';
 import { loadEngine } from '../duel/engine';
+import { dateOf } from './banlist';
 import { ClaimError, claimReward } from './claims';
 import { spinReward } from './matches';
 import { packSessions, rerollSession, rollPacks, saveSession, type PackSessionDoc } from './packs';
@@ -22,13 +24,12 @@ import { findPlayer, findSeries, seriesPlayersCollection, type SeriesDoc, type S
  */
 
 /** Changed when the builder gets better: every rival then thinks again. */
-const BUILDER = 2;
+const BUILDER = 3;
 /** What its mind was made up from: when this changes, it thinks again. */
-const basis = (series: SeriesDoc, player: SeriesPlayerDoc) => [Object.values(player.collection).reduce((a, b) => a + b, 0), [...series.bannedCardIds].sort((a, b) => a - b).join(), BUILDER].join('|');
+const basis = (series: SeriesDoc, player: SeriesPlayerDoc, date: string | undefined) => [Object.values(player.collection).reduce((a, b) => a + b, 0), [...series.bannedCardIds].sort((a, b) => a - b).join(), BUILDER, banlistAt(date), date?.slice(0, 4)].join('|');
 
 /** Lets the server answer others between its thoughts. */
 const breathe = () => new Promise<void>((done) => setImmediate(done));
-const thinking: Thinking = { weights: WEIGHTS, rng: cryptoRng, breathe };
 
 /** The other side of a run: the duo rival, or the bot rival of a solo one. */
 export function otherPlayer(series: SeriesDoc, userId: ObjectId): ObjectId | null {
@@ -61,6 +62,12 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
         return new Map([...owned].filter(([id]) => !unknown.has(id)));
     }
 
+    /** How it thinks at this point of the run: by the year and the banlist of the set being played. */
+    async function thinkingAt(series: SeriesDoc): Promise<Thinking> {
+        const date = await dateOf(app, series);
+        return { weights: WEIGHTS, rng: cryptoRng, breathe, ...(date ? { when: whenOf(date) } : {}) };
+    }
+
     async function load(seriesId: ObjectId) {
         const series = await findSeries(app.db, seriesId);
         const player = series?.rival && (await findPlayer(app.db, seriesId, series.rival.id));
@@ -73,7 +80,7 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
     async function thinkAgain(seriesId: ObjectId): Promise<Mind | null> {
         const at = await load(seriesId);
         if (!at) return null;
-        const made = basis(at.series, at.player), mind = at.player.mind ?? newMind();
+        const thinking = await thinkingAt(at.series), made = basis(at.series, at.player, await dateOf(app, at.series)), mind = at.player.mind ?? newMind();
         if (at.player.mindBasis === made && mind.decks.length) return mind;
         const next = await rethink(await loadEngine(), mind, await cardsOf(at.player), new Set(at.series.bannedCardIds), thinking);
         await saveMind(at.player, next, made);
@@ -99,6 +106,7 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
             const pulled = session.packs.flat().map((p) => p.id), owned = await cardsOf(at.player);
             await app.duels.unknownCards(pulled);
             for (const id of pulled) owned.set(id, (owned.get(id) ?? 0) + 1);
+            const thinking = await thinkingAt(at.series);
             const would = await rethink(await loadEngine(), at.player.mind, owned, new Set(at.series.bannedCardIds), thinking);
             if (disappointing(would, pulled)) {
                 const again = await rerollSession(app.mongo, app.db, session, await roll());
@@ -147,6 +155,7 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
         if (kind === 'pity' || kind === 'tournament') return {};
         if (kind === 'redoer' || kind === 'spin') return null;
         const engine = await loadEngine(), mind = player.mind ?? newMind(), owned = await cardsOf(player), banned = new Set(series.bannedCardIds);
+        const thinking = await thinkingAt(series);
         const pick = async (ids: number[]) => {
             const unknown = new Set(await app.duels.unknownCards(ids));
             return pickCard(engine, mind, owned, banned, ids.filter((id) => !unknown.has(id)), thinking);
@@ -155,7 +164,7 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
         const anchor = timeline[resolveSetIndex(timeline, reward.wonFromPackName, reward.wonFromSetIndex)];
         if (!anchor) return null;
         if (kind === 'unban') {
-            const cardId = pickUnban(engine, mind, owned, series.bannedCardIds, WEIGHTS);
+            const cardId = pickUnban(engine, mind, owned, series.bannedCardIds, WEIGHTS, thinking.when);
             return cardId === null ? null : { cardId };
         }
         if (kind === 'snatch') {
@@ -170,7 +179,7 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
             const ids = [...new Set([...Object.keys(mind.seen).map(Number), ...(await app.catalog.cardsInSet(anchor.set_name)).map((c) => c.id)])];
             const cards = new Map((await app.catalog.cardsByIds(ids)).map((c) => [c.id, c]));
             await app.duels.unknownCards(ids);
-            const cardId = pickBan(engine, mind, (id) => !banned.has(id) && !!cards.get(id) && existedByCutoff(cards.get(id)!, setDates), ids, WEIGHTS);
+            const cardId = pickBan(engine, mind, (id) => !banned.has(id) && !!cards.get(id) && existedByCutoff(cards.get(id)!, setDates), ids, WEIGHTS, thinking.when);
             return cardId === null ? null : { cardId };
         }
         // A wildcard takes one from the set; a Starlight one from every set so far.

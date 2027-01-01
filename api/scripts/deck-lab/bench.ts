@@ -1,7 +1,7 @@
 // Deck lab: how the builder's decks do against simpler ways of building from the same cards, the trained bot playing both.
 //   [PLAN=0.8] [SETS=8,19] npx tsx scripts/deck-lab/bench.ts <seed> <seconds> [duels at once=48]   (PLAN: another worth for following a plan; SETS: only these)
 //       prints one JSON line: { era|way: [won, played] }
-import { poolOf, buildFrom, traitsOf, TRAITS, type Pool } from '@ygo/duel/deck/builder';
+import { poolOf, buildFrom, traitsOf, whenOf, TRAITS, type Pool } from '@ygo/duel/deck/builder';
 import { HAND_WEIGHTS, WEIGHTS } from '@ygo/duel/deck/weights';
 import { T, type Profile } from '@ygo/duel/deck/profile';
 import { loadEngine } from '../../src/duel/engine';
@@ -16,11 +16,11 @@ const ERAS = ([['1 set', 0, 0], ['3 sets', 0, 2], ['8 sets', 0, 7], ['19 sets', 
 const take = (pool: Pool, order: number[], many: (i: number) => boolean, size: number, into: number[]) => {
     for (const i of order) { if (!many(i)) continue; for (let k = 0; k < pool.max[i]! && into.length < size; k++) into.push(pool.cards[i]!.code); }
 };
-const worth = (p: Profile, w = WEIGHTS) => { const t = traitsOf(p); return TRAITS.reduce((s, k) => s + t[k] * (w.traits[k] ?? 0), w.cards[p.canon] ?? 0); };
+const worth = (p: Profile, w = WEIGHTS, now?: number) => { const t = traitsOf(p, now); return TRAITS.reduce((s, k) => s + t[k] * (w.traits[k] ?? 0), w.cards[p.canon] ?? 0); };
 /** The ways to beat: no thought at all, the best-scored cards whatever they do together, and the deck most people start with. */
 const WAYS: Record<string, (pool: Pool) => number[]> = {
     random: (pool) => { const all = pool.cards.flatMap((p, i) => Array<number>(pool.max[i]!).fill(p.code)); for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [all[i], all[j]] = [all[j]!, all[i]!]; } return all.slice(0, 40); },
-    'top score': (pool) => { const out: number[] = []; take(pool, pool.cards.map((_, i) => i).sort((a, b) => worth(pool.cards[b]!) - worth(pool.cards[a]!)), () => true, 40, out); return out; },
+    'top score': (pool) => { const out: number[] = []; take(pool, pool.cards.map((_, i) => i).sort((a, b) => worth(pool.cards[b]!, WEIGHTS, pool.now) - worth(pool.cards[a]!, WEIGHTS, pool.now)), () => true, 40, out); return out; },
     'beginner': (pool) => {
         // The strongest 17 small monsters, 3 big ones, and the 20 most useful Spells and Traps.
         const at = pool.cards.map((_, i) => i), atk = [...at].sort((a, b) => pool.cards[b]!.atk - pool.cards[a]!.atk), use = [...at].sort((a, b) => worth(pool.cards[b]!, HAND_WEIGHTS) - worth(pool.cards[a]!, HAND_WEIGHTS));
@@ -39,7 +39,7 @@ function another() {
     const [era, from, to] = ERAS[turn++ % ERAS.length]!;
     const run = openRun(from, to, 24, rng);
     for (const id of run.owned.keys()) engine.learn(id, cardById.get(id)!.name);
-    const pool = poolOf(engine, run.owned), mine = buildFrom(pool, { weights: MINE, rng });
+    const pool = poolOf(engine, run.owned, new Set(), whenOf(TIMELINE[to]!.tcg_date)), mine = buildFrom(pool, { weights: MINE, rng });
     if (!mine) return;
     const canon = new Map(pool.cards.concat(pool.extras.map((e) => e.p)).map((p) => [p.code, p.canon]));
     const list = (main: number[], extra: number[] = mine.extra) => ({ main: main.map((c) => canon.get(c)!), extra: extra.map((c) => canon.get(c)!) });

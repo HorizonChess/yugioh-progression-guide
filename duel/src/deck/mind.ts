@@ -1,5 +1,6 @@
+import { copiesAllowed } from '@ygo/shared';
 import type { Engine } from '../engine';
-import { bestAdditions, buildMany, poolOf, shared, traitsOf, TRAITS, varied, type BuiltDeck, type DeckWeights } from './builder';
+import { bestAdditions, buildMany, poolOf, shared, traitsOf, TRAITS, varied, type BuiltDeck, type DeckWeights, type When } from './builder';
 import { EXTRA_TYPES, T, profileOf } from './profile';
 
 /*
@@ -52,6 +53,8 @@ export interface Thinking {
     weights: DeckWeights;
     rng: () => number;
     breathe?: () => Promise<void>;
+    /** The time it plays in, and the banlist then (`whenOf`). */
+    when?: When;
 }
 
 /** How much of each threat the rival has shown, 0 (none) to 1 (plenty). */
@@ -95,9 +98,9 @@ export function chooseDeck(mind: Mind): MindDeck | null {
 }
 
 /** After its cards, the banlist or what it knows of its rival changed: its decks improved, new ideas weighed, the deck for the next duel picked. */
-export async function rethink(engine: Engine, mind: Mind, owned: ReadonlyMap<number, number>, banned: ReadonlySet<number>, { weights, rng, breathe }: Thinking): Promise<Mind> {
+export async function rethink(engine: Engine, mind: Mind, owned: ReadonlyMap<number, number>, banned: ReadonlySet<number>, { weights, rng, breathe, when }: Thinking): Promise<Mind> {
     await prepare(engine, owned.keys(), breathe);
-    const pool = poolOf(engine, owned, banned);
+    const pool = poolOf(engine, owned, banned, when);
     const built = await buildMany(pool, { weights: against(engine, mind, weights), rng, decks: mind.decks.map((d) => d.main), starts: 10, keep: 8 }, breathe);
     if (!built.length) return { ...mind, decks: [], playing: null };
     const decks = built.map(({ was, ...deck }): MindDeck => {
@@ -140,19 +143,22 @@ async function prepare(engine: Engine, codes: Iterable<number>, breathe?: () => 
 }
 
 /** A card's own worth, for a first cut of a long list. */
-function worthOf(engine: Engine, code: number, w: DeckWeights): number {
+function worthOf(engine: Engine, code: number, w: DeckWeights, now?: number): number {
     const p = profileOf(engine, code);
     if (!p) return -Infinity;
-    const t = traitsOf(p);
+    const t = traitsOf(p, now);
     return TRAITS.reduce((s, k) => s + t[k] * (w.traits[k] ?? 0), w.cards[p.canon] ?? 0);
 }
+
+/** How many copies of a card it may play. */
+const most = (when: When | undefined, code: number) => (when?.limits ? copiesAllowed(when.limits, code) : 3);
 
 /** The most cards given a real look; a longer list is cut by what each is worth and who it works with. */
 const LOOKED_AT = 60;
 
 /** Which of `candidates` to take (a wildcard, or a copy of a rival's card): the one that betters its decks most. */
-export async function pickCard(engine: Engine, mind: Mind, owned: ReadonlyMap<number, number>, banned: ReadonlySet<number>, candidates: readonly number[], { weights, rng, breathe }: Thinking): Promise<number | null> {
-    const may = [...new Set(candidates)].filter((c) => !banned.has(c) && (owned.get(c) ?? 0) < 3);
+export async function pickCard(engine: Engine, mind: Mind, owned: ReadonlyMap<number, number>, banned: ReadonlySet<number>, candidates: readonly number[], { weights, rng, breathe, when }: Thinking): Promise<number | null> {
+    const may = [...new Set(candidates)].filter((c) => !banned.has(c) && (owned.get(c) ?? 0) < most(when, c));
     await prepare(engine, may, breathe);
     const w = against(engine, mind, weights);
     const known = may.filter((c) => profileOf(engine, c));
@@ -163,10 +169,10 @@ export async function pickCard(engine: Engine, mind: Mind, owned: ReadonlyMap<nu
         const wanted = new Map<number, number>();
         const mine = [...owned.keys()].map((c) => profileOf(engine, c)).filter((p) => p !== null);
         const named = new Set(mine.flatMap((p) => p.links.flatMap((l) => l.any.flatMap((c) => c.codes ?? []))));
-        for (const c of known) wanted.set(c, worthOf(engine, c, w) + (named.has(profileOf(engine, c)!.canon) ? 0.3 : 0));
+        for (const c of known) wanted.set(c, worthOf(engine, c, w, when?.year) + (named.has(profileOf(engine, c)!.canon) ? 0.3 : 0));
         list = [...known].sort((a, b) => wanted.get(b)! - wanted.get(a)!).slice(0, LOOKED_AT);
     }
-    const pool = poolOf(engine, plus(owned, list), banned);
+    const pool = poolOf(engine, plus(owned, list), banned, when);
     const ranked = await bestAdditions(pool, mind.decks.map((d) => d.main), list, { weights: w, rng }, breathe);
     return ranked[0]?.code ?? null;
 }
@@ -175,29 +181,29 @@ export async function pickCard(engine: Engine, mind: Mind, owned: ReadonlyMap<nu
  * The card to ban: what its rival has shown and is worth most to them, unless it hurts its own decks more. With
  * nothing seen yet, the strongest of `others` (cards that exist by now) it doesn't play itself.
  */
-export function pickBan(engine: Engine, mind: Mind, may: (code: number) => boolean, others: readonly number[], weights: DeckWeights): number | null {
+export function pickBan(engine: Engine, mind: Mind, may: (code: number) => boolean, others: readonly number[], weights: DeckWeights, when?: When): number | null {
     const mine = new Map<number, number>();
     for (const d of mind.decks) for (const c of d.main.concat(d.extra)) mine.set(c, Math.max(mine.get(c) ?? 0, d.main.filter((x) => x === c).length || 1));
-    const cost = (c: number) => (mine.get(c) ?? 0) * Math.max(0.1, worthOf(engine, c, weights));
-    let best: number | null = null, most = 0;
+    const cost = (c: number) => (mine.get(c) ?? 0) * Math.max(0.1, worthOf(engine, c, weights, when?.year));
+    let best: number | null = null, top = 0;
     for (const [code, n] of Object.entries(mind.seen)) {
         const c = Number(code);
         if (!may(c)) continue;
         // An Extra Deck monster's worth isn't in the learned values: its ATK says it.
-        const p = profileOf(engine, c), worth = p?.extra ? Math.max(0.1, (p.atk - 1600) / 2000) : worthOf(engine, c, weights);
+        const p = profileOf(engine, c), worth = p?.extra ? Math.max(0.1, (p.atk - 1600) / 2000) : worthOf(engine, c, weights, when?.year);
         const gain = Math.max(0.02, worth + 0.1) * Math.min(2, (n / Math.max(1, mind.duels)) * 2) - cost(c);
-        if (gain > most) [best, most] = [c, gain];
+        if (gain > top) [best, top] = [c, gain];
     }
     if (best !== null) return best;
-    return [...others].filter((c) => may(c) && !mine.has(c)).sort((a, b) => worthOf(engine, b, weights) - worthOf(engine, a, weights))[0] ?? null;
+    return [...others].filter((c) => may(c) && !mine.has(c)).sort((a, b) => worthOf(engine, b, weights, when?.year) - worthOf(engine, a, weights, when?.year))[0] ?? null;
 }
 
 /** The banned card to free: what it gains from having it back, less what its rival does (if they've shown it). Null: none is worth it yet. */
-export function pickUnban(engine: Engine, mind: Mind, owned: ReadonlyMap<number, number>, banned: readonly number[], weights: DeckWeights): number | null {
+export function pickUnban(engine: Engine, mind: Mind, owned: ReadonlyMap<number, number>, banned: readonly number[], weights: DeckWeights, when?: When): number | null {
     // Worth is only ever more or less than another card's: here, than the middling card of the deck it plays.
-    const main = (mind.decks.find((d) => d.id === mind.playing)?.main ?? []).map((c) => worthOf(engine, c, weights)).sort((a, b) => a - b);
+    const main = (mind.decks.find((d) => d.id === mind.playing)?.main ?? []).map((c) => worthOf(engine, c, weights, when?.year)).sort((a, b) => a - b);
     const usual = main[main.length >> 1] ?? 0;
-    const value = (c: number) => (worthOf(engine, c, weights) - usual) * (Math.min(3, owned.get(c) ?? 0) - (mind.seen[c] ? 2 : 0.5));
+    const value = (c: number) => (worthOf(engine, c, weights, when?.year) - usual) * (Math.min(most(when, c), owned.get(c) ?? 0) - (mind.seen[c] ? 2 : 0.5));
     const best = [...banned].sort((a, b) => value(b) - value(a))[0];
     return best !== undefined && value(best) > 0.05 ? best : null;
 }

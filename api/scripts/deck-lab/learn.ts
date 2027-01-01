@@ -7,6 +7,7 @@ import { playedOf } from '@ygo/duel/deck/plans';
 import { profileOf } from '@ygo/duel/deck/profile';
 import { HAND_WEIGHTS, SENSE } from '@ygo/duel/deck/weights';
 import { loadEngine } from '../../src/duel/engine';
+import { TIMELINE } from './pool';
 
 const engine = await loadEngine();
 const files = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -21,12 +22,13 @@ const appear: number[] = [];
 let group = 0;
 for (const file of files) for (const line of readFileSync(file, 'utf-8').split('\n')) {
     if (!line) continue;
-    const g = JSON.parse(line) as { decks: Row[]; played: [number, number, number][] };
+    const g = JSON.parse(line) as { to: number; decks: Row[]; played: [number, number, number][] };
+    const now = Number(TIMELINE[g.to]!.tcg_date!.slice(0, 4));
     const sides = g.decks.map((d): Side => {
         const t = new Float64Array(N), idx: number[] = [], val: number[] = [];
         for (const [code, x] of d.c) {
-            let tr = traits.get(code);
-            if (!tr) traits.set(code, (tr = Float64Array.from(Object.values(traitsOf(profileOf(engine, code)!)))));
+            let tr = traits.get(code * 100 + (now % 100));
+            if (!tr) traits.set(code * 100 + (now % 100), (tr = Float64Array.from(Object.values(traitsOf(profileOf(engine, code)!, now)))));
             for (let k = 0; k < N; k++) t[k]! += tr[k]! * x;
             let at = cardAt.get(code);
             if (at === undefined) { cardAt.set(code, (at = codes.length)); codes.push(code); appear.push(0); }
@@ -119,7 +121,7 @@ const learned: DeckWeights = {
 const MISTAUGHT = new Set([39537362]);
 codes.forEach((c, i) => { const own = MISTAUGHT.has(c) ? 0 : w[F + N + i]!, x = r((own > 0 && !playedOf(c) ? own / 2 : own) + (SENSE.cards[c] ?? 0)); if (Math.abs(x) >= 0.01) learned.cards[c] = x; });
 console.log(JSON.stringify(learned.deck), '\n', JSON.stringify(learned.traits));
-const worth = codes.map((c, i) => ({ c, n: appear[i]!, x: w[F + N + i]! + TRAITS.reduce((s, _t, k) => s + traits.get(c)![k]! * w[F + k]!, 0) })).filter((x) => x.n > option('seen', 200)).sort((a, b) => b.x - a.x);
+const worth = codes.map((c, i) => ({ c, n: appear[i]!, x: w[F + N + i]! + Object.values(traitsOf(profileOf(engine, c)!)).reduce((s, t, k) => s + t * w[F + k]!, 0) })).filter((x) => x.n > option('seen', 200)).sort((a, b) => b.x - a.x);
 const show = (l: typeof worth) => l.map((x) => `${engine.name(x.c)} ${x.x.toFixed(2)}`).join(', ');
 console.log('BEST', show(worth.slice(0, 50)), '\nWORST', show(worth.slice(-25)));
 if (!process.argv.includes('--dry')) {

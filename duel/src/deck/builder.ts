@@ -1,5 +1,6 @@
+import { copiesAllowed, copyLimitsAt } from '@ygo/shared';
 import type { Engine } from '../engine';
-import { follows, plansFor, playedOf, type Plan } from './plans';
+import { follows, plansFor, playedOf, timeOf, type Plan } from './plans';
 import { EXTRA_TYPES, T, ZONE, fitsAny, isParticular, profileOf, type Clause, type Link, type Profile } from './profile';
 
 /*
@@ -45,7 +46,8 @@ export const TRAITS = [
     'removalMonster', 'removalSpell', 'removalTrap', 'wipe', 'backrow', 'draw', 'search', 'revive', 'negate', 'steal', 'discards', 'burn', 'heal', 'boost', 'protects', 'stall', 'fuses', 'answers', 'handCost', 'blank', 'played', 'unplayed',
 ] as const;
 
-export function traitsOf(p: Profile): Record<(typeof TRAITS)[number], number> {
+/** `now`: the year it's built in (`Pool.now`), which says how good a card still is. */
+export function traitsOf(p: Profile, now?: number): Record<(typeof TRAITS)[number], number> {
     const monster = (p.type & T.MONSTER) !== 0, spell = (p.type & T.SPELL) !== 0, trap = (p.type & T.TRAP) !== 0;
     const low = monster && p.level <= 4 && !p.special, mid = monster && (p.level === 5 || p.level === 6) && !p.special, high = monster && p.level >= 7 && !p.special;
     const on = (b: boolean) => (b ? 1 : 0);
@@ -63,14 +65,14 @@ export function traitsOf(p: Profile): Record<(typeof TRAITS)[number], number> {
         boost: on(d.boost), protects: on(d.protects), stall: on(d.stall), fuses: on(d.fuses), answers: on(monster && d.answers), handCost: on(d.handCost),
         // A Spell or Trap that does nothing the builder can name: filler, unless duels say otherwise.
         blank: on(!monster && !p.links.some((l) => isParticular(l)) && !Object.entries(d).some(([k, x]) => x && k !== 'handCost' && k !== 'discards' && k !== 'heal')),
-        played: playedOf(p.canon),
+        played: playedOf(p.canon, now),
         // A Spell or Trap no one ever placed with: most are there to fill a pack.
         unplayed: on(!monster && !playedOf(p.canon)),
     };
 }
 
-const cardWorth = (p: Profile, w: DeckWeights) => {
-    const t = traitsOf(p);
+const cardWorth = (p: Profile, w: DeckWeights, now?: number) => {
+    const t = traitsOf(p, now);
     let v = w.cards[p.canon] ?? 0;
     for (const k of TRAITS) v += t[k] * (w.traits[k] ?? 0);
     return v;
@@ -123,10 +125,16 @@ export interface Pool {
     fusers: Uint8Array;
     /** The kinds of decks people play that this collection comes closest to (plans.ts). */
     plans: Plan[];
+    /** The year it's built in. */
+    now: number;
 }
 
+/** When a deck is built: the year, and the banlist's copies per card. Without it the cards say the year, and three of each may be played. */
+export interface When { year: number; limits?: ReadonlyMap<number, number> }
+export const whenOf = (date: string): When => ({ year: Number(date.slice(0, 4)), limits: copyLimitsAt(date) });
+
 /** Prepares `owned` (passcode → copies) for building, without the cards in `banned`. */
-export function poolOf(engine: Engine, owned: ReadonlyMap<number, number>, banned: ReadonlySet<number> = new Set()): Pool {
+export function poolOf(engine: Engine, owned: ReadonlyMap<number, number>, banned: ReadonlySet<number> = new Set(), when?: When): Pool {
     const byName = new Map<string, { p: Profile; n: number }>();
     for (const [code, n] of owned) {
         if (banned.has(code) || n <= 0) continue;
@@ -137,10 +145,12 @@ export function poolOf(engine: Engine, owned: ReadonlyMap<number, number>, banne
         if (have) { if (have.p.code === code) have.n += n; } else byName.set(engine.name(code), { p, n });
     }
     const all = [...byName.values()];
-    return wire(engine, all.filter((x) => !(x.p.type & EXTRA_TYPES)), all.filter((x) => x.p.type & EXTRA_TYPES).map((x) => x.p));
+    if (when?.limits) for (const x of all) x.n = Math.min(x.n, copiesAllowed(when.limits, x.p.code));
+    const now = when?.year ?? timeOf(all.map((x) => x.p));
+    return wire(engine, all.filter((x) => !(x.p.type & EXTRA_TYPES)), all.filter((x) => x.p.type & EXTRA_TYPES).map((x) => x.p), now);
 }
 
-function wire(engine: Engine, mains: { p: Profile; n: number }[], extras: Profile[]): Pool {
+function wire(engine: Engine, mains: { p: Profile; n: number }[], extras: Profile[], now: number): Pool {
     const cards = mains.map((x) => x.p);
     // Many cards look for the same thing: each filter is worked out once.
     const fitted = new Map<string, Uint8Array>();
@@ -162,7 +172,8 @@ function wire(engine: Engine, mains: { p: Profile; n: number }[], extras: Profil
     return {
         engine, cards, max: mains.map((x) => Math.min(3, x.n)), wired, bringers, fusers: Uint8Array.from(cards, (p) => (p.does.fuses ? 1 : 0)),
         extras: extras.map((p) => ({ p, way: wayTo(engine, p, cards, fit) })),
-        plans: plansFor(cards, mains.map((x) => Math.min(3, x.n))),
+        plans: plansFor(cards, mains.map((x) => Math.min(3, x.n)), now),
+        now,
     };
 }
 
@@ -350,13 +361,13 @@ interface Start { idea: number[]; deck?: number; /** Cards to start the deck fro
 /** A collection cut down and weighed, ready to search from any start. */
 function searchIn(whole: Pool, options: BuildOptions) {
     if (whole.max.reduce((a, b) => a + b, 0) < MAIN) return null;
-    const { weights, rng } = options;
+    const { weights, rng } = options, { now } = whole;
     const gauss = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
     const jitter = whole.cards.map(() => (options.noise ? gauss() * options.noise : 0));
     const kept = new Set((options.decks ?? []).flat());
-    const pool = shortlisted(whole, whole.cards.map((p, i) => cardWorth(p, weights) + jitter[i]!), options.shortlist ?? 130, kept);
+    const pool = shortlisted(whole, whole.cards.map((p, i) => cardWorth(p, weights, now) + jitter[i]!), options.shortlist ?? 130, kept);
     const at = new Map(whole.cards.map((p, i) => [p, i]));
-    const worth = pool.cards.map((p) => cardWorth(p, weights) + jitter[at.get(p)!]!);
+    const worth = pool.cards.map((p) => cardWorth(p, weights, now) + jitter[at.get(p)!]!);
     const w = Float64Array.from(FEATURES, (f) => (weights.deck[f] ?? 0) + (options.shapeNoise ? gauss() * options.shapeNoise : 0));
     const out = new Float64Array(FEATURES.length), live = new Float64Array(pool.cards.length);
     const scoreFor = (only?: Plan) => (n: Uint8Array) => {
@@ -463,7 +474,7 @@ export async function buildMany(whole: Pool, options: BuildOptions & { keep: num
  */
 export async function bestAdditions(whole: Pool, decks: readonly (readonly number[])[], candidates: readonly number[], options: BuildOptions, breathe: () => Promise<void> = async () => undefined): Promise<{ code: number; gain: number }[]> {
     const search = searchIn(whole, { ...options, decks: [...decks.map((d) => [...d]), [...candidates]].filter((d) => d.length) });
-    if (!search) return candidates.map((code) => ({ code, gain: cardWorth(profileOf(whole.engine, code)!, options.weights) })).sort((a, b) => b.gain - a.gain);
+    if (!search) return candidates.map((code) => ({ code, gain: cardWorth(profileOf(whole.engine, code)!, options.weights, whole.now) })).sort((a, b) => b.gain - a.gain);
     const now = decks.map((d) => search.counts(d));
     const list: { code: number; gain: number; i: number }[] = [];
     for (const code of candidates) {
@@ -516,7 +527,7 @@ function shortlisted(pool: Pool, worth: number[], size: number, kept: ReadonlySe
     for (const i of [...worth.keys()].filter((j) => !(pool.cards[j]!.type & T.MONSTER) && promise[j]! > -1).sort((a, b) => worth[b]! - worth[a]!).slice(0, 35)) keep.add(i);
     pool.cards.forEach((p, i) => { if (kept.has(p.code)) keep.add(i); });
     const at = [...keep];
-    return wire(pool.engine, at.map((i) => ({ p: pool.cards[i]!, n: pool.max[i]! })), pool.extras.filter((e) => e.way).sort((a, b) => b.way!.worth - a.way!.worth).slice(0, 40).map((e) => e.p));
+    return wire(pool.engine, at.map((i) => ({ p: pool.cards[i]!, n: pool.max[i]! })), pool.extras.filter((e) => e.way).sort((a, b) => b.way!.worth - a.way!.worth).slice(0, 40).map((e) => e.p), pool.now);
 }
 
 /** What to build around: nothing in particular first, then each combination and theme there's enough of, the most promising first. */
@@ -616,7 +627,7 @@ function climb(pool: Pool, n: Uint8Array, scoreOf: (n: Uint8Array) => number, rn
 function finish(whole: Pool, pool: Pool, n: Uint8Array, worth: number[]): BuiltDeck {
     const main: number[] = [], deck: number[] = [];
     n.forEach((k, i) => { if (k) deck.push(i); for (let c = 0; c < k; c++) main.push(pool.cards[i]!.code); });
-    const wired = wire(whole.engine, pool.cards.map((p, i) => ({ p, n: pool.max[i]! })), whole.extras.filter((e) => e.way).map((e) => e.p));
+    const wired = wire(whole.engine, pool.cards.map((p, i) => ({ p, n: pool.max[i]! })), whole.extras.filter((e) => e.way).map((e) => e.p), whole.now);
     const extra = wired.extras.map((e) => ({ code: e.p.code, v: e.way ? reach(wired, e.way, deck, n) * e.way.worth : 0 })).filter((e) => e.v > 0).sort((a, b) => b.v - a.v).slice(0, 15).map((e) => e.code);
     const side = [...worth.keys()]
         .filter((i) => n[i]! < pool.max[i]! && (pool.cards[i]!.does.backrow || pool.cards[i]!.does.removal) && !pool.wired[i]!.some((w) => w.link.need && w.particular))
