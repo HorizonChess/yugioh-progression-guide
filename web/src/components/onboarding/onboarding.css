@@ -1,11 +1,14 @@
 /* ============================================================
- * ONBOARDING SCENE (route /): a candlelit desk, the invitation
- * envelope, and the tri-folded letter the account forms live on.
- * --lamp (0–1) on .ob-scene sets the candlelight; GSAP drives it.
+ * ONBOARDING SCENE (route /): the title's torch-lit hall; and a
+ * candlelit desk with the invitation envelope and the tri-folded
+ * letter the account forms live on. On .ob-scene, driven by GSAP:
+ * --lamp (0–1) the light coming up, --open (0–1) the title's gloom
+ * lifting until its wall is the menu's.
  * ============================================================ */
 
 .ob-scene {
   --lamp: 0;
+  --open: 0;
   --ink: #2b1a12;
   --ink-soft: #6d4c30;
   --wax: #8e1a1c;
@@ -46,6 +49,37 @@
 }
 .ob-dust { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; opacity: var(--lamp); }
 
+/* ---------- the title's hall ---------- */
+.ob-hall, .ob-hall > div { position: absolute; inset: 0; pointer-events: none; }
+.ob-hall { --torch-x: clamp(13%, 50% - 31rem, 24%); --torch-y: 52%; --reach: 36rem; overflow: hidden; }
+/* (the wall, its filter and its vignette exactly as GlobalBackground draws them: the menu takes over from it) */
+.ob-hall__wall { background: #2a1d10 center / cover; filter: brightness(1.15) contrast(1.15) saturate(1.05); }
+.ob-hall__vignette { background: radial-gradient(ellipse 70% 60% at 50% 40%, rgba(0,0,0,.25), rgba(0,0,0,.72) 100%); }
+.ob-hall > .ob-hall__wall--tall { display: none; }
+/* the dark between the torches' pools of light: it's cut away round each flame, so the carvings show there */
+.ob-hall__gloom {
+  --pool: transparent 0, rgba(0,0,0,0.25) calc(var(--reach) * 0.35), rgba(0,0,0,0.72) calc(var(--reach) * 0.7), #000 var(--reach);
+  --flame-y: calc(var(--torch-y) - 4rem);
+  opacity: calc(1 - var(--open)); background: rgba(5,2,0,0.84);
+  -webkit-mask: radial-gradient(circle at var(--torch-x) var(--flame-y), var(--pool)), radial-gradient(circle at calc(100% - var(--torch-x)) var(--flame-y), var(--pool));
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(circle at var(--torch-x) var(--flame-y), var(--pool)) intersect, radial-gradient(circle at calc(100% - var(--torch-x)) var(--flame-y), var(--pool));
+}
+.ob-hall__torches { opacity: calc(1 - var(--open)); }
+.ob-hall__night { background: #050302; opacity: calc(1 - var(--lamp)); }
+.ob-torch { --s: 1; position: absolute; top: var(--torch-y); width: 0; height: 0; scale: var(--s); }
+.ob-torch--left { left: var(--torch-x); }
+.ob-torch--right { right: var(--torch-x); }
+.ob-torch__bowl { position: absolute; left: -60px; top: -8px; width: 120px; height: 150px; filter: drop-shadow(0 10px 10px rgba(0,0,0,0.7)); }
+.ob-torch__flame { position: absolute; left: -60px; bottom: -6px; width: 120px; height: 230px; }
+.ob-torch__glow {
+  position: absolute; left: -420px; top: -500px; width: 840px; height: 840px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, rgba(255,160,66,0.42), rgba(226,112,32,0.15) 26%, rgba(150,60,10,0.05) 50%, transparent 68%);
+  animation: ob-catch 0.9s ease-out both, flicker 3.4s linear infinite;
+}
+.ob-torch--right .ob-torch__glow { animation-duration: 0.9s, 4.3s; }
+@keyframes ob-catch { 0% { opacity: 0; scale: 0.4; } 55% { opacity: 1; scale: 1.12; } 100% { opacity: 1; scale: 1; } }
+
 /* ---------- stages ---------- */
 .ob-stage { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; }
 .ob-stage--behind { pointer-events: none; }
@@ -53,9 +87,9 @@
 /* ---------- title ---------- */
 .ob-title {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 0.75rem; padding: 2rem 1rem; text-align: center; cursor: pointer;
+  --gap: 0.75rem; gap: var(--gap); padding: 2rem 1rem; text-align: center; cursor: pointer;
 }
-.ob-logo { position: relative; margin: 0; line-height: 0.95; font-family: var(--font-russo), sans-serif; font-weight: 400; font-size: clamp(3.4rem, 12vw, 8rem); letter-spacing: 0.02em; }
+.ob-logo { position: relative; margin: 0; line-height: 0.95; font-family: var(--font-russo), sans-serif; font-weight: 400; font-size: clamp(4rem, min(23vw, 21vh), 11rem); letter-spacing: 0.02em; }
 .ob-logo__main, .ob-logo__shine { display: block; }
 .ob-logo__main {
   background: linear-gradient(180deg, #fff7d6 0%, #f6d77e 24%, #cf9b30 47%, #6e4a10 51%, #c48f2c 64%, #f3cf72 82%, #fff2c0 100%);
@@ -74,7 +108,31 @@
 .ob-banner { font-style: normal; font-size: 0.95rem; border: 1px solid rgba(236,213,155,0.4); padding: 0.4rem 0.9rem; border-radius: 4px; background: rgba(0,0,0,0.35); }
 /* whose game it isn't: small print on the desk's bottom edge, out of the title's way */
 .ob-legal { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 0 1rem calc(0.6rem + env(safe-area-inset-bottom)); text-align: center; font: 400 0.7rem/1.4 var(--font-fell), serif; letter-spacing: 0.02em; color: #cdbb8d; opacity: 0.8; text-shadow: 0 1px 4px #000; pointer-events: none; }
-.ob-press { margin-top: clamp(2rem, 8vh, 4.5rem); background: none; border: 0; cursor: pointer; font-family: var(--font-cinzel), serif; letter-spacing: 0.45em; text-indent: 0.45em; text-transform: uppercase; font-size: 0.95rem; color: #f3e1b3; text-shadow: 0 0 12px rgba(255,190,90,0.6); }
+
+/* the gold beam under the title, which the start plate hangs from */
+.ob-beam {
+  position: relative; z-index: 1; width: min(80vw, 27rem); height: 10px; margin-top: 0.6rem; border-radius: 5px;
+  background: linear-gradient(180deg, #fff1bf, #d9a93a 30%, #8a5f12 62%, #4a3006);
+  box-shadow: 0 0 0 1px #2e1f04, 0 6px 12px rgba(0,0,0,0.7);
+}
+.ob-beam::before, .ob-beam::after { content: ""; position: absolute; top: 50%; width: 15px; height: 15px; translate: 0 -50%; rotate: 45deg; background: linear-gradient(135deg, #fff1bf, #c9952c 45%, #5a3d08); box-shadow: 0 0 0 1px #2e1f04; }
+.ob-beam::before { left: -7px; }
+.ob-beam::after { right: -7px; }
+.ob-hang { --plate: clamp(13.5rem, 20vw, 17rem); --drop: clamp(3.2rem, 10vh, 6rem); position: relative; width: var(--plate); padding-top: var(--drop); margin-top: calc(-5px - var(--gap)); }
+.ob-press.cartouche-btn { display: flex; width: 100%; }
+.ob-press .cartouche-btn__label { font-size: calc(var(--plate) * 0.076); white-space: nowrap; }
+.ob-hang__chain { position: absolute; top: -6px; width: 64px; height: calc(var(--drop) + 24px); pointer-events: none; }
+.ob-hang__chain--left { left: calc(22% - 32px); }
+.ob-hang__chain--right { right: calc(22% - 32px); }
+@media (max-width: 767px) {
+  .ob-hall { --torch-x: 13%; --torch-y: 30%; --reach: 21rem; }
+  .ob-hall > .ob-hall__wall--wide { display: none; }
+  .ob-hall > .ob-hall__wall--tall { display: block; }
+  .ob-torch { --s: 0.55; }
+}
+@media (max-width: 767px) and (max-height: 700px) { .ob-hall { --torch-y: 24%; } }
+@media (max-height: 500px) { .ob-title { --gap: 0.3rem; padding-block: 0.75rem 1.5rem; } .ob-logo { font-size: 4.6rem; } .ob-hang { --plate: 10rem; --drop: 2.2rem; } .ob-torch { --s: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .ob-torch__glow { animation: none; opacity: 1; } }
 
 /* ---------- paper ---------- */
 .ob-paper {
