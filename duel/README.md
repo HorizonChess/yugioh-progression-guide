@@ -33,7 +33,7 @@ Against `taught-00240`, both playing the same decks with sides swapped, without 
 | 82 on | 56.1% ± 1.5 | +42 ± 10 |
 | All | 52.6% ± 0.6 | +18 ± 4 |
 
-With look-ahead on both sides, as on Hard, the two came out level: 48.8% ± 2.7 over 123 deals. That's too few to tell a small gain from none.
+With look-ahead on both sides, as on Hard, the two came out level: 49.3% ± 1.1 over 751 deals, so what it gained without look-ahead doesn't show on Hard.
 
 To replace it: export a snapshot with ygo-selfplay's `scripts/export-app-bot.ts`, then change the name in `net-bot.ts`, the
 tests and the lab scripts (search for the old name). Elo here is on the lab's own scale, from bots playing bots; it says
