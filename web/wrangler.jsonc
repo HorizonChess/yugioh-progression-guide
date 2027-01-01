@@ -1,0 +1,16 @@
+// The site on Cloudflare Workers: `npm run build:cloudflare -w web`, then `npm run deploy:cloudflare -w web`.
+{
+    "name": "ygo",
+    "main": "cloudflare/worker.js",
+    "compatibility_date": "2026-12-01",
+    "assets": {
+        "directory": "./out",
+        "binding": "ASSETS",
+        "html_handling": "auto-trailing-slash",
+        "not_found_handling": "404-page",
+        // Everything else is a file: those requests are free and unlimited, the Worker's are 100,000 a day.
+        "run_worker_first": ["/api/*"]
+    },
+    "vars": { "API_ORIGIN": "https://ygo-progression.onrender.com" },
+    "observability": { "enabled": true }
+}

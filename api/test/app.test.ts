@@ -101,6 +101,22 @@ describe('static site', () => {
         await app.close();
     });
 
+    it('sends pages opened at another address to the site’s own, and nothing else', async () => {
+        const { app } = await testApp(mongo, { WEB_DIST: webDist, PUBLIC_URL: 'https://play.example' });
+        const at = (host: string, url: string) => app.inject({ url, headers: { host } });
+
+        const moved = await at('old.example', '/menu/?start=1');
+        expect(moved.statusCode).toBe(302);
+        expect(moved.headers.location).toBe('https://play.example/menu/?start=1');
+        // Never to another site, whatever the path looks like.
+        expect(new URL(String((await at('old.example', '//evil.example/')).headers.location)).host).toBe('play.example');
+
+        expect((await at('play.example', '/menu/')).statusCode).toBe(200);
+        expect((await at('old.example', '/api/health')).statusCode).toBe(200);
+        expect((await at('old.example', '/menu/index.html')).statusCode).toBe(200);
+        await app.close();
+    });
+
     it('answers range requests with the whole file', async () => {
         const { app } = await testApp(mongo, { WEB_DIST: webDist });
 

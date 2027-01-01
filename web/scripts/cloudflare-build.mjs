@@ -1,0 +1,44 @@
+// Builds the site for Cloudflare into web/out: the same static export, plus what the server does for its
+// files on Render (api/src/app.ts, static-site.ts): headers, caching, and the names Next asks for.
+//
+//   npm run build:cloudflare -w web
+import { execSync } from "node:child_process";
+import { copyFileSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { securityHeaders } from "./cloudflare-headers.mjs";
+
+const WEB = join(dirname(fileURLToPath(import.meta.url)), ".."), OUT = join(WEB, "out");
+const IMAGES = process.env.NEXT_PUBLIC_IMAGE_HOST ?? "https://pub-9397530dccf24d04a56c8eafb6e3edd0.r2.dev";
+const MAX_FILES = 20_000, MAX_BYTES = 25 * 1024 * 1024; // the free plan's
+
+// (Set here so .env.local's, which point at the local server, don't get built in.)
+execSync("npm run build", { cwd: WEB, stdio: "inherit", env: { ...process.env, NEXT_PUBLIC_API_URL: "", NEXT_PUBLIC_BASE_PATH: "", NEXT_PUBLIC_IMAGE_HOST: IMAGES } });
+
+const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+const url = (file) => relative(OUT, file).split(sep).join("/");
+
+// Next writes a page's prefetch payload to menu/__next.menu/__PAGE__.txt and asks for menu/__next.menu.__PAGE__.txt.
+let named = 0;
+for (const file of walk(OUT)) {
+    const m = /^(.*?)(__next\.[^/]+)\/(.+)\.txt$/.exec(url(file));
+    if (m) { copyFileSync(file, join(OUT, m[1], `${m[2]}.${m[3].replaceAll("/", ".")}.txt`)); named++; }
+}
+
+const lines = (headers) => Object.entries(headers).map(([k, v]) => `  ${k}: ${v}`);
+const folders = readdirSync(join(WEB, "public"), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+// (Pages keep Cloudflare's own rule, to always check for a new version.)
+writeFileSync(join(OUT, "_headers"), [
+    "/*", ...lines(securityHeaders(IMAGES)),
+    "/_next/static/*", "  cache-control: public, max-age=31536000, immutable",
+    ...folders.flatMap((f) => [`/${f}/*`, "  cache-control: public, max-age=604800"]), "",
+].join("\n"));
+
+const files = walk(OUT), bad = [];
+if (files.length > MAX_FILES) bad.push(`${files.length} files: the free plan takes ${MAX_FILES}`);
+for (const f of files) {
+    if (statSync(f).size > MAX_BYTES) bad.push(`${url(f)} is over 25 MB`);
+    if (/_next\/static\/.*\.js$/.test(url(f)) && readFileSync(f, "utf8").includes("localhost:4000")) bad.push(`${url(f)} calls the local server`);
+}
+if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
+console.log(`Ready for Cloudflare: ${files.length} files, ${named} prefetch names, the largest ${(Math.max(...files.map((f) => statSync(f).size)) / 1048576).toFixed(1)} MB.`);

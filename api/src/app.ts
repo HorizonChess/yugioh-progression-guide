@@ -198,6 +198,17 @@ export async function buildApp({ config, logger, googleFetch, mailer, pushDelive
     }, { prefix: '/api' });
 
     if (config.WEB_DIST) {
+        // The site's home is PUBLIC_URL (Cloudflare serves it there, and passes only /api on to this
+        // server): a page opened at any other address, like this server's own, goes on to it. Only pages:
+        // a tab still open here can go on fetching the files it was built with.
+        const home = config.PUBLIC_URL ? new URL(config.PUBLIC_URL) : null;
+        app.addHook('onRequest', async (request, reply) => {
+            if (!home || request.host === home.host || request.url.startsWith('/api/')) return;
+            const [pathname = '/'] = request.url.split('?');
+            if (!/^(GET|HEAD)$/.test(request.method) || /\.[^/]*$/.test(pathname)) return;
+            // (Joined as text: a path of `//elsewhere` read as a URL would be another site's.)
+            return reply.header('cache-control', 'no-store').redirect(home.origin + request.url, 302);
+        });
         await app.register(fastifyStatic, {
             root: path.resolve(config.WEB_DIST),
             // The export uses trailing slashes (`/menu/` → `menu/index.html`); redirect `/menu` there.
