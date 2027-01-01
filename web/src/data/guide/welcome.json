@@ -7,7 +7,8 @@
         "mood": "happy",
         "target": ".timeline-node--current .timeline-node__art, .road-stop--current .road-stop__art",
         "solo": "This is your road through the history of the game. Each pack is a set, in the order they came out.",
-        "duo": "This is the road you and {rival} will walk together. Each pack is a set, in the order they came out."
+        "duo": "This is the road you and {rival} will walk together. Each pack is a set, in the order they came out.",
+        "bot": "This is the road you'll race {rival} down. Each pack is a set, in the order they came out."
       },
       {
         "key": "concept",
@@ -27,7 +28,8 @@
           "href": "/packs?set={stage}"
         },
         "solo": "Each set, you open its {packs} packs once. Come on, let's open them! I'll show you around as we go.",
-        "duo": "You each open {packs} packs a set, and no duel until {rival} has opened theirs. Come on, let's open ours!"
+        "duo": "You each open {packs} packs a set, and no duel until {rival} has opened theirs. Come on, let's open ours!",
+        "bot": "You each open {packs} packs a set, {rival} too. Come on, let's open ours! I'll show you around as we go."
       },
       {
         "key": "binder",
@@ -48,7 +50,8 @@
           "href": "/deck-builder"
         },
         "solo": "Seen a favourite yet? Next we build a deck around it. Forty cards, all pulled by you!",
-        "duo": "Seen a favourite yet? Next we build a deck around it, before {rival} finishes theirs!"
+        "duo": "Seen a favourite yet? Next we build a deck around it, before {rival} finishes theirs!",
+        "bot": "Seen a favourite yet? Next we build a deck around it. {rival} is building one too!"
       },
       {
         "key": "duel",
@@ -59,7 +62,8 @@
           "href": "/record-match"
         },
         "solo": "That deck is ready for a test! Play your duel, then come and record how it went.",
-        "duo": "That deck is ready for {rival}! Duel right here, or record a duel you two played somewhere else."
+        "duo": "That deck is ready for {rival}! Duel right here, or record a duel you two played somewhere else.",
+        "bot": "That deck is ready for {rival}! Best of three, and it counts for the run."
       },
       {
         "key": "rewards",
@@ -81,7 +85,8 @@
         "href": "/timeline"
       },
       "solo": "And that's the whole loop: packs, deck, duel, prize. The next set is waiting on the road!",
-      "duo": "And that's the whole loop: packs, deck, duel, prize. The next set is waiting for you and {rival}!"
+      "duo": "And that's the whole loop: packs, deck, duel, prize. The next set is waiting for you and {rival}!",
+      "bot": "And that's the whole loop: packs, deck, duel, prize. {rival} will learn from that duel, so let's stay a step ahead!"
     }
   },
   "screens": {
@@ -161,7 +166,8 @@
         "mood": "neutral",
         "target": ".rm-act--choose",
         "solo": "Tell me how the duel went! Win or lose, we move on to the next set together.",
-        "duo": "Tell me how it went against {rival}! They'll confirm it, and then we both move on."
+        "duo": "Tell me how it went against {rival}! They'll confirm it, and then we both move on.",
+        "bot": "{rival} is waiting! Win or lose, a prize follows, and we both move on to the next set."
       }
     ],
     "rewards": [

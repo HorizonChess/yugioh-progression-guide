@@ -93,3 +93,19 @@ Scripts are in [api/scripts/deck-lab](../api/scripts/deck-lab). `quick.ts` tries
 collections; only what wins there deserves a long run. `varied-pairs.ts` and `learn.ts` learn the weights, `lore.ts` reads the
 tournament decks again, `road.ts` with `web/scripts/drivers/draw-decks.mjs` draws decks along a run. Raise `BUILDER` in
 `api/src/game/rival.ts` afterwards, so that rivals in running games think again.
+
+## Shadow matches
+
+New Game offers a bot rival as a *fair* or a *shadow* match (`series.rival.shadow`). In a shadow match all four play on Hard, and each
+cheats in a way of their own. The player is never told when: nothing is said, logged or sent.
+
+| Rival | Cheat | Where |
+|---|---|---|
+| Yami Yugi | The card he needs is on top of his Deck as he draws, twice a duel: once when he likes, once below 4000 Life Points. Twice a duel he also draws one card more. At most one of these a turn, none on his first. | [src/shadow.ts](src/shadow.ts) `heartOfTheCards` |
+| Pegasus | He sees the player's hand and Set cards: his look-ahead leaves them as they are instead of guessing, and the net gets them as cards it was just shown. | `sees`, used in [src/bot-belief.ts](src/bot-belief.ts) and [src/net/obs.ts](src/net/obs.ts) |
+| Joey | His coins fall well 75 times in 100 (the player's 40), his dice are the better of two, he wins rock-paper-scissors more often, opens the better of two boxes, takes the better of two spins, and his builder values cards that gamble. | `shadowSetup` and `bendTosses`; `api/src/duel/hub-rules.ts`; `api/src/game/rival.ts` |
+| Kaiba | He buys three cards after every match, any printed by then, the ones his decks gain most from. In a duel he plays fair. | `api/src/game/rival.ts` `shop` |
+
+A duel is rebuilt from its answers (a reload, Back, the server checking it), so a cheat may depend on nothing but the duel: no clock, no
+random numbers but the engine's. Changing what `shadow.ts` decides would break shadow matches under way: raise `Shadow.v` and keep the
+old way for old ones. Tests: `api/test/shadow.test.ts`, `api/test/rival.test.ts`; in the browser, `web/scripts/drivers/rival-shadow.mjs`.

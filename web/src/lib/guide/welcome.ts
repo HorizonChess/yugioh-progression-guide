@@ -11,7 +11,7 @@ import welcomeJson from "@/data/guide/welcome.json";
 import { PRIORITY, type Line, type Mood } from "@/lib/guide/lines";
 import { guide } from "@/lib/guide/store";
 
-type Variant = "solo" | "duo" | "guest" | "member";
+type Variant = "solo" | "duo" | "bot" | "guest" | "member";
 type WelcomeLine = { key: string; mood: Mood; target?: string; only?: Variant; text?: string; go?: { label: string; href: string } } & Partial<Record<Variant, string>>;
 type Script = { tour: { intro: WelcomeLine[]; steps: WelcomeLine[]; finish: WelcomeLine }; screens: Record<string, WelcomeLine[]> };
 const SCRIPT = welcomeJson as unknown as Script;
@@ -33,7 +33,8 @@ const fill = (text: string, c: WelcomeContext) =>
 /** One scripted line for this player: its wording picked, placeholders filled. Null when it isn't for them. */
 function toLine(section: string, l: WelcomeLine, c: WelcomeContext): Line | null {
     if (l.only && l.only !== c.mode && l.only !== c.account) return null;
-    const text = (c.mode && l[c.mode]) || (c.account && l[c.account]) || l.text || l.solo || "";
+    // (`bot`: a solo run against a bot rival. Without one, a line reads as in any solo run.)
+    const text = (c.mode === "solo" && c.rival && l.bot) || (c.mode && l[c.mode]) || (c.account && l[c.account]) || l.text || l.solo || "";
     if (!text) return null;
     return {
         key: `welcome:${section}:${l.key}:${c.mode === "duo" && l.duo ? "duo" : "any"}`,
