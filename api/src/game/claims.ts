@@ -155,7 +155,7 @@ async function banlist(ctx: Context, kind: 'ban' | 'unban'): Promise<Effect> {
 
 /** Gives the player a copy of a card the rival owns; the rival keeps theirs. */
 async function snatch(ctx: Context): Promise<Effect> {
-    const rivalId = ctx.series.memberIds.find((id) => !id.equals(ctx.userId));
+    const rivalId = ctx.series.memberIds.find((id) => !id.equals(ctx.userId)) ?? ctx.series.rival?.id;
     if (!rivalId) throw new ClaimError(409, 'Snatch Steal needs a rival in the series');
     const key = ctx.printing;
     const entry = key === undefined ? null : parseCollectionKey(key);

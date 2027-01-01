@@ -20,6 +20,7 @@ import { connectDb } from './db';
 import { errorHandler } from './errors';
 import { logRequest } from './logging';
 import { createDuelHub, ensureDuelIndexes, type DuelHub } from './duel/hub';
+import { createRivalMinder, type RivalMinder } from './game/rival';
 import { ensureInviteIndexes } from './game/invites';
 import { ensureMatchIndexes } from './game/matches';
 import { createNotifier, ensureNotificationIndexes, type NotificationPayload, type NotificationType, type Notifier } from './game/notifications';
@@ -83,6 +84,8 @@ declare module 'fastify' {
         pusher: Pusher;
         /** Duels on the rules engine: storage, live sessions and their sockets. */
         duels: DuelHub;
+        /** The bot rivals of solo runs: their packs, prizes and decks. */
+        rivals: RivalMinder;
         /** Stores a notification and pushes it live, without holding up the response. */
         notify(userId: ObjectId, type: NotificationType, seriesId: ObjectId, payload: NotificationPayload): void;
     }
@@ -154,6 +157,7 @@ export async function buildApp({ config, logger, googleFetch, mailer, pushDelive
     );
     await app.register(websocket, { options: { maxPayload: 1024 } });
     app.decorate('duels', createDuelHub(app, { engineHost: config.IMAGE_HOST }));
+    app.decorate('rivals', createRivalMinder(app));
 
     const publicUrl = config.PUBLIC_URL ?? `http://localhost:${config.PORT}`;
     const emailFlows = createEmailFlows(app, mailer ?? createMailer(config, app.log), config.WEB_URL ?? publicUrl, { cooldownMs: config.MAIL_COOLDOWN_SECONDS * 1000, perDay: config.MAIL_DAILY_MAX });

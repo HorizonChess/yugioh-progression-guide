@@ -1,5 +1,6 @@
 import { ObjectId, type ClientSession, type Db, type Document, type Filter, type MongoClient } from 'mongodb';
 import type { Collection, RewardEntry, SeriesRules } from '@ygo/shared';
+import type { Mind } from '@ygo/duel/deck/mind';
 
 /*
  * A series is one run through the timeline: solo, or two rivals who share the
@@ -24,6 +25,8 @@ export interface SeriesDoc {
     ownerId: ObjectId;
     memberIds: ObjectId[];
     status: 'active' | 'awaiting_rival' | 'paused';
+    /** A solo run against a bot: which duelist, and the id its own player record is kept under (no user's). */
+    rival?: { id: ObjectId; duelist: string };
     rules: SeriesRules;
     currentSetIndex: number;
     /**
@@ -64,6 +67,9 @@ export interface SeriesPlayerDoc {
     ydkImportUsed: boolean;
     /** Card ids the player marked to look at later (missing on players from before marks). */
     marks?: number[];
+    /** The bot rival's: its decks, how they've done, what it has seen of the player (game/rival.ts), and what that was made up from. */
+    mind?: Mind;
+    mindBasis?: string | null;
     createdAt: Date;
 }
 
@@ -101,7 +107,7 @@ export async function checkSeriesCap(db: Db, userId: ObjectId, session: ClientSe
 export async function createSeries(
     mongo: MongoClient,
     db: Db,
-    input: { ownerId: ObjectId; name: string; mode: SeriesDoc['mode']; rules: SeriesRules; startSetName: string },
+    input: { ownerId: ObjectId; name: string; mode: SeriesDoc['mode']; rules: SeriesRules; startSetName: string; rival?: string },
 ): Promise<{ series: SeriesDoc; player: SeriesPlayerDoc }> {
     const now = new Date();
     const series: SeriesDoc = {
@@ -111,6 +117,7 @@ export async function createSeries(
         ownerId: input.ownerId,
         memberIds: [input.ownerId],
         status: input.mode === 'duo' ? 'awaiting_rival' : 'active',
+        ...(input.rival ? { rival: { id: new ObjectId(), duelist: input.rival } } : {}),
         rules: input.rules,
         currentSetIndex: input.rules.startSetIndex,
         currentSetName: input.startSetName,
@@ -128,6 +135,7 @@ export async function createSeries(
             await checkSeriesCap(db, input.ownerId, session);
             await seriesCollection(db).insertOne(series, { session });
             await seriesPlayersCollection(db).insertOne(player, { session });
+            if (series.rival) await seriesPlayersCollection(db).insertOne(blankPlayer(series._id, series.rival.id), { session });
         });
     } finally {
         await session.endSession();

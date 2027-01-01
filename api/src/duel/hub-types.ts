@@ -10,7 +10,7 @@ export type Opponent = 'bot' | 'solo';
 /** Practice against a duelist from the anime: who, and the era of their deck (their first if missing). */
 export interface PracticeDuelist { id: string; era?: string }
 
-export type DuelProblem = 'no-set' | 'no-deck' | 'deck-illegal' | 'unknown-card' | 'busy' | 'finished' | 'no-rival' | 'not-yours' | 'not-waiting' | 'not-now' | 'bad-side' | 'too-many' | 'too-long' | 'not-saved' | 'rival-not-saved' | 'report-pending';
+export type DuelProblem = 'no-set' | 'no-deck' | 'deck-illegal' | 'unknown-card' | 'busy' | 'finished' | 'no-rival' | 'not-yours' | 'not-waiting' | 'not-now' | 'bad-side' | 'too-many' | 'too-long' | 'not-saved' | 'rival-not-saved' | 'report-pending' | 'rival-not-ready';
 
 export interface DuelHub {
     /** Takes away the series' challenge to the rival, if it's for a set the series has moved past. */
@@ -20,7 +20,7 @@ export interface DuelHub {
     /** Whether the two players of a series are in the middle of a match. */
     inMatch(seriesId: ObjectId): Promise<boolean>;
     /** Starts a practice duel or challenges the rival. */
-    create(input: { seriesId: ObjectId; userId: ObjectId; name: string; deck: Deck; deckId: string; against: Opponent | 'rival'; level?: BotLevel; duelist?: PracticeDuelist; games?: MatchGames }): Promise<DuelDoc | DuelProblem>;
+    create(input: { seriesId: ObjectId; userId: ObjectId; name: string; deck: Deck; deckId: string; /** `run`: the bot rival of a solo run, for the run. */ against: Opponent | 'rival' | 'run'; level?: BotLevel; duelist?: PracticeDuelist; games?: MatchGames }): Promise<DuelDoc | DuelProblem>;
     /** A guest's practice duel at a set of the timeline, opened later with the returned token. `from`: the address asking. */
     createGuest(input: { deck: Deck; setName: string; against: Opponent; level?: BotLevel; duelist?: PracticeDuelist; games?: MatchGames; from?: string }): Promise<{ duel: DuelDoc; token: string } | DuelProblem>;
     accept(input: { duel: DuelDoc; userId: ObjectId; name: string; deck: Deck; deckId: string }): Promise<DuelDoc | DuelProblem>;

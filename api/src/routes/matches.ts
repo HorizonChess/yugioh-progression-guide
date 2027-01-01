@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { ClaimError, claimReward } from '../game/claims';
 import { confirmReport, publicReport, rejectReport, reportDuoMatch, reportSoloMatch, spinReward } from '../game/matches';
 import { hydrate } from '../game/packs';
+import { otherPlayer } from '../game/rival';
 import { findPlayer } from '../game/series';
 import { requireAuth } from '../middleware/requireAuth';
 import { requireSeriesMember } from '../middleware/requireSeriesMember';
@@ -23,6 +24,7 @@ const REPORT_ERRORS = {
     conflict: 'The series changed meanwhile; reload and try again',
     'no-rival': 'This series has no rival to play right now',
     pending: 'A result is already waiting for confirmation',
+    played: 'Duel your rival: the match records itself',
     dueling: 'Your match against your rival is still on: finish it, or call it off, first',
 } as const;
 
@@ -56,6 +58,8 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
         const user = request.user!;
         const input = { series, userId: user._id, won: body.data.result === 'win', timeline: await app.catalog.timeline() };
 
+        // Against a bot rival the match is played, and records itself.
+        if (series.rival) return reply.code(409).send({ error: REPORT_ERRORS.played });
         if (series.mode === 'solo') {
             const outcome = await reportSoloMatch(app.mongo, app.db, input);
             if (typeof outcome === 'string') return reply.code(409).send({ error: REPORT_ERRORS[outcome] });
@@ -112,7 +116,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
     app.get('/rival-binder', guard, async (request, reply) => {
         const series = request.series!;
         const userId = request.user!._id;
-        const rivalId = series.memberIds.find((id) => !id.equals(userId));
+        const rivalId = otherPlayer(series, userId);
         const me = await findPlayer(app.db, series._id, userId);
         const canSnatch = me?.rewards.some((r) => r.prizeId === 'snatch-steal' && r.status === 'available');
         if (!rivalId || !canSnatch) return reply.code(409).send({ error: 'You need a Snatch Steal to look through your rival\'s binder' });
@@ -121,7 +125,7 @@ export async function matchRoutes(app: FastifyInstance): Promise<void> {
 
     app.get('/rival-rewards', guard, async (request) => {
         const series = request.series!;
-        const rivalId = series.memberIds.find((id) => !id.equals(request.user!._id));
+        const rivalId = otherPlayer(series, request.user!._id);
         const rival = rivalId && (await findPlayer(app.db, series._id, rivalId));
         return { rewards: rival ? rival.rewards.filter((r) => r.status === 'claimed').map(toRivalReward) : [] };
     });
