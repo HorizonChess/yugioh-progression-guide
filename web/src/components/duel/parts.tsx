@@ -83,7 +83,7 @@ export function FieldCard({ card, marks, onTap, onHover, side }: {
     const landing = marks.landing.find((l) => l.uid === card.uid);
     const breaking = marks.destroying.includes(card.uid);
     // Turning over: a card that changes face flips (face-up: a Flip Summon, a Set card activated;
-    // face-down: turned back over). One you Set from your hand was face-up there, so it spins over
+    // face-down: turned back over). One you Set from your hand was face-up there, so it turns over
     // on its way down.
     const [seenUp, setSeenUp] = useState(up);
     const [flip, setFlip] = useState<"up" | "down" | null>(null);
@@ -94,7 +94,7 @@ export function FieldCard({ card, marks, onTap, onHover, side }: {
     const turning = flip ?? (landing && !up && side === "me" && card.code > 0 ? "set" : null);
     const cls = [
         "df-card", marks.glow.has(card.uid) ? "is-glow" : "", marks.raised === card.uid ? "is-raised" : "", marks.picked.has(card.uid) ? "is-picked" : "", breaking ? "is-breaking" : "",
-        marks.targeted.has(card.uid) ? "is-targeted" : "", landing ? (landing.heavy ? "is-landing is-heavy" : "is-landing") : "", marks.flaring.includes(card.uid) ? "is-flaring" : "",
+        marks.targeted.has(card.uid) ? "is-targeted" : "", landing ? (landing.heavy ? "is-landing is-heavy" : "is-landing") : "", marks.flaring.includes(card.uid) ? "is-flaring" : "", turning === "set" ? "is-setting" : "",
     ].join(" ");
     return (
         <motion.button
@@ -118,7 +118,7 @@ export function FieldCard({ card, marks, onTap, onHover, side }: {
                     ) : (
                         <Face key={up ? card.code : 0} card={card} up={up} />
                     )}
-                    {!up && card.code > 0 && <i className="df-card__peek">Set</i>}
+                    {!up && card.code > 0 && turning !== "set" && <i className="df-card__peek">Set</i>}
                 </span>
                 {marks.targeted.has(card.uid) && <i className="df-target" aria-label="Targeted" />}
                 {stat && (
@@ -158,7 +158,8 @@ export function FieldCard({ card, marks, onTap, onHover, side }: {
                 </span>
             )}
             {landing && <span className="df-dust" aria-hidden />}
-            {landing && <span className={`df-holo ${card.defense ? "is-def" : ""}`} aria-hidden />}
+            {/* (Not over a card turning as it's Set: the light would stand still, flat, in front of it.) */}
+            {landing && turning !== "set" && <span className={`df-holo ${card.defense ? "is-def" : ""}`} aria-hidden />}
             {marks.floats.filter((f) => f.uid === card.uid).map((f) => <span key={f.key} className={`df-float df-float--${f.tone}`}>{f.text}</span>)}
         </motion.button>
     );
