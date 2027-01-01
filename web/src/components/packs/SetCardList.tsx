@@ -14,18 +14,20 @@ const rarityIn = (c: Card, set: CardSet) => c.card_sets?.find((p) => p.set_name 
  * Every card in the set, under its rarity band, from the pack screen. Cards you
  * own show how many; the ones you don't are dimmed.
  */
-export default function SetCardList({ set, cards, ownedCount, onBack, stage }: {
+export default function SetCardList({ set, cards, ownedCount, onBack, stage, more }: {
     set: CardSet;
     cards: Card[];
     ownedCount: (id: number) => number;
     onBack: () => void;
     /** The player's stage in the series: Yugi compares cards against what's in the packs by then. */
     stage: number;
+    /** Whether more of its packs can be opened (Yugi only says "keep opening" then). */
+    more: boolean;
 }) {
     // Opening the list: Yugi on what the set brings, or on what you have and haven't found yet.
     useEffect(() => {
         if (!cards.length) return;
-        const line = setDetails(set.set_code, set.set_name, cards.map((c) => ({ id: c.id, name: c.name, rarity: rarityIn(c, set) })), ownedCount, stage, seed());
+        const line = setDetails(set.set_code, set.set_name, cards.map((c) => ({ id: c.id, name: c.name, rarity: rarityIn(c, set) })), ownedCount, stage, seed(), more);
         const t = setTimeout(() => guide.say(line), 600);
         return () => clearTimeout(t);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once per list

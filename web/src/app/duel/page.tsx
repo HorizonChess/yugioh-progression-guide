@@ -92,7 +92,8 @@ function DuelPageContent() {
     }, []);
 
     // Yugi on the rules: when this set changed them, or on the very first duel of the series.
-    const active = duel?.status === "active";
+    // (Once its run is loaded: until then no duel seems to have been played.)
+    const active = duel?.status === "active" && hasLoaded && !!series && (!duel.seriesId || series.id === duel.seriesId);
     useEffect(() => {
         if (!active || !duel) return;
         let live = true;
@@ -101,7 +102,7 @@ function DuelPageContent() {
             const i = sets.findIndex((s) => s.set_name === duel.setName);
             const change = i >= 0 ? ruleChangeAt(sets[i]!.tcg_date, sets[i - 1]?.tcg_date) : null;
             const era = change ?? (matchHistory.length === 0 ? ruleEraFor(sets[i]?.tcg_date) : null);
-            if (era) setTimeout(() => guide.sayAll(ruleLines(era)), 1500);
+            if (era) guide.soon(() => guide.sayAll(ruleLines(era, { run: series?.id, changed: !!change })), 1500);
         });
         return () => {
             live = false;

@@ -14,7 +14,7 @@ import WinnersWheel from "@/components/record-match/WinnersWheel";
 import DefeatAct from "@/components/record-match/DefeatAct";
 import GuideSprite from "@/components/layout/GuideSprite";
 import { resultLine, waitingLine } from "@/lib/guide/lines";
-import { guide, seed } from "@/lib/guide/store";
+import { guide } from "@/lib/guide/store";
 import PendingReportPanel from "@/components/record-match/PendingReportPanel";
 import { useAuth } from "@/context/AuthContext";
 import { wheelPrizesFor } from "@ygo/shared";
@@ -112,7 +112,7 @@ export default function RecordMatchPage() {
         // On the tour: after his word on the result, where the prize is kept.
         tour.did("duel");
         const after = won ? (streak > 0 ? streak + 1 : 1) : streak < 0 ? streak - 1 : -1;
-        guide.say(resultLine(won, { mode: series?.mode ?? "solo", rival: rivalName, streak: after, next: sets[currentSetIndex + 1]?.set_name, seed: seed() }));
+        guide.say(resultLine(won, { mode: series?.mode ?? "solo", rival: rivalName, streak: after, next: sets[currentSetIndex + 1]?.set_name, seed: won ? wins : losses }));
     };
 
     const handleRecordMatch = async (winner: "player" | "opponent") => {
@@ -120,7 +120,7 @@ export default function RecordMatchPage() {
         try {
             const outcome = await reportMatch(winner === "player");
             if (outcome.status === "pending") setPlayed(null);
-            if (outcome.status === "pending") return void guide.say(waitingLine(rivalName, seed()));
+            if (outcome.status === "pending") return void guide.say(waitingLine(rivalName, total));
             cheer(winner === "player");
             uiMoment(winner === "player" ? "victory" : "defeat");
             if (winner !== "player") setTimeout(() => uiMoment("deal"), 900); // the pity packs land under the tablet

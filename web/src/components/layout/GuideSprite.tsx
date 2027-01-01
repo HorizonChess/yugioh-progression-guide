@@ -86,17 +86,21 @@ export default function GuideSprite({ at: standAt, bare = false }: { at?: string
     if (current && current !== shown) setShown(current);
     const onStage = !!current && isGuideVisible;
 
-    // Typing: starts over for each new line.
-    const [typed, setTyped] = useState(0);
+    // Typing: from the start for each new line; one that was up on the screen before carries on
+    // where it was, and one he comes back to for its button is already written.
+    const [typed, setTyped] = useState(() => guide.written(current));
     const [typing, setTyping] = useState<Spoken | null>(current);
     if (current !== typing) {
         setTyping(current);
-        setTyped(0);
+        setTyped(guide.written(current));
     }
     const text = current?.text ?? "";
     const typedOut = typed >= text.length;
     const at = current?.at;
     const next = useCallback(() => guide.done(at), [at]);
+    useEffect(() => {
+        if (at !== undefined) guide.wrote(at, typed);
+    }, [at, typed]);
 
     useEffect(() => {
         if (!onStage) return;

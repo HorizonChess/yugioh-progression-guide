@@ -58,7 +58,7 @@
           "label": "Play / Record",
           "href": "/record-match"
         },
-        "solo": "That deck is ready for a test! Duel right here, or record a duel you played somewhere else.",
+        "solo": "That deck is ready for a test! Play your duel, then come and record how it went.",
         "duo": "That deck is ready for {rival}! Duel right here, or record a duel you two played somewhere else."
       },
       {
@@ -129,7 +129,8 @@
         "key": "haul",
         "mood": "neutral",
         "target": ".haul .cartouche-btn",
-        "text": "That's your haul! Save it to add the cards to your collection. A set's packs only open once, so enjoy them."
+        "member": "That's your haul! Save it to add the cards to your collection. A set's packs only open once, so enjoy them.",
+        "text": "That's your haul! Save it to add the cards to your collection."
       }
     ],
     "collection": [

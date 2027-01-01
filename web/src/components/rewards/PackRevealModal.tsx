@@ -58,6 +58,15 @@ export default function PackRevealModal({ opening, onFlip, onCollect, onClose }:
     const prizeId: PrizeId = opening.source === "tournament" ? "tournament-packs" : "pity-packs";
     const owned = ownedCountsById(collection);
 
+    // What he was saying about the altar under it waits; closed half-way, his talk about these cards goes.
+    useEffect(() => {
+        guide.cover();
+        return () => {
+            guide.dropCards();
+            guide.uncover();
+        };
+    }, []);
+
     if (status !== "ready" || !set) {
         return (
             <RewardRite prizeId={prizeId} title={opening.setName} kicker="Opening your packs" onClose={onClose}>
@@ -115,10 +124,11 @@ export default function PackRevealModal({ opening, onFlip, onCollect, onClose }:
                     const line = pullLine({ id: card.id, name: card.name, rarity: card.pulled_rarity, isNew: before === 0, copies: before + 1 }, currentSetIndex, seed());
                     if (!line) return;
                     saidOnFlip.current.add(card.id);
-                    setTimeout(() => guide.say(line), 700);
+                    guide.soon(() => guide.say(line), 700, { card: true });
                 }}
-                onNextPack={pack.handleNextPack}
-                onOpenAll={pack.handleOpenAll}
+                // The pack leaves the table, and with it whatever he was saying about its cards.
+                onNextPack={() => { guide.dropCards(); pack.handleNextPack(); }}
+                onOpenAll={() => { guide.dropCards(); pack.handleOpenAll(); }}
                 onBack={onClose}
                 backLabel="Not now"
             />

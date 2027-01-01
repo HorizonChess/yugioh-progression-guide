@@ -57,6 +57,9 @@ reports the assertions each driver checks.
   released before the won pack), confirm-in-details, and the granted card landing
   in the collection at Starlight Rare.
 
+- `guide-repeats.mjs` — everything Yugi says over a whole guest session and a second
+  visit, with page and time, and a list of the lines told more than once. A line may come
+  up twice only if it was cut short the first time.
 - `auth.mjs` — accounts end to end: sign-up with the live name check, the
   confirmation and password-reset email links, sign in by name and by email, and
   bad-link handling. Needs the in-memory test API and a web dev server pointed at
