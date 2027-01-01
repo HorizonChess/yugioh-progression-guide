@@ -14,6 +14,7 @@ import LongPressDetails from "@/components/card/LongPressDetails";
 import UiSound from "@/components/layout/UiSound";
 import BackgroundMusic from "@/components/layout/BackgroundMusic";
 import PushLanding from "@/components/layout/PushLanding";
+import { ABOUT } from "@/lib/about";
 
 
 // The visible height, as --app-h: it follows the browser's own bars as they slide in and out, but
@@ -38,7 +39,7 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 export const metadata: Metadata = {
   title: "YGO Progression Road",
-  description: "Track your progression series journey",
+  description: ABOUT,
   // Installed on a phone's home screen it opens as an app (the manifest: app/manifest.ts).
   applicationName: "YGO Road",
   appleWebApp: { capable: true, title: "YGO Road", statusBarStyle: "black" },
