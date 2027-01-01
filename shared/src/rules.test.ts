@@ -10,7 +10,9 @@ describe('packs per set', () => {
 describe('seriesRulesProblem', () => {
     it('accepts a start set on the timeline', () => {
         expect(seriesRulesProblem({ startSetIndex: 0, packsPerSet: 24 }, 40)).toBeNull();
-        expect(seriesRulesProblem({ startSetIndex: 39, packsPerSet: 12 }, 40)).toBeNull();
+        expect(seriesRulesProblem({ startSetIndex: 39, packsPerSet: 10 }, 40)).toBeNull();
+        // A run made when 12 and 30 were offered keeps them.
+        expect(seriesRulesProblem({ startSetIndex: 0, packsPerSet: 30 }, 40)).toBeNull();
     });
 
     it('refuses a start set off the timeline', () => {
@@ -20,7 +22,7 @@ describe('seriesRulesProblem', () => {
     });
 
     it('refuses an unsupported pack count', () => {
-        expect(seriesRulesProblem({ startSetIndex: 0, packsPerSet: 99 as never }, 40)).toMatch(/12, 24, 30/);
+        expect(seriesRulesProblem({ startSetIndex: 0, packsPerSet: 99 as never }, 40)).toMatch(/10, 15, 24/);
     });
 });
 

@@ -41,7 +41,7 @@ async function run(duelist = 'joey', shadow?: boolean) {
     const res = await app.inject({ method: 'POST', url: '/api/auth/signup', payload: { email: 'yugi@example.com', password: 'heart of the cards', duelistName: 'Yugi' } });
     const cookie = `sid=${res.cookies.find((c) => c.name === 'sid')!.value}`;
     const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
-    const made = await call('POST', '/api/series', { name: 'Against a bot', mode: 'solo', startSetIndex: 0, packsPerSet: 12, rival: duelist, ...(shadow ? { shadow } : {}) });
+    const made = await call('POST', '/api/series', { name: 'Against a bot', mode: 'solo', startSetIndex: 0, packsPerSet: 10, rival: duelist, ...(shadow ? { shadow } : {}) });
     expect(made.statusCode).toBe(201);
     const series = made.json<{ series: { id: string; rival: { id: string; duelist: string; shadow?: boolean } } }>().series;
     const seriesId = new ObjectId(series.id), rivalId = new ObjectId(series.rival.id);
@@ -69,17 +69,17 @@ describe.skipIf(!engineDataAvailable())('a solo run against a bot rival', () => 
     it('only a solo run has one, and it is one of the four rivals', async () => {
         const { call, series } = await run();
         expect(series.rival.duelist).toBe('joey');
-        expect((await call('POST', '/api/series', { name: 'X', mode: 'duo', startSetIndex: 0, packsPerSet: 12, rival: 'joey' })).statusCode).toBe(400);
-        expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 12, rival: 'nobody' })).statusCode).toBe(400);
+        expect((await call('POST', '/api/series', { name: 'X', mode: 'duo', startSetIndex: 0, packsPerSet: 10, rival: 'joey' })).statusCode).toBe(400);
+        expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 10, rival: 'nobody' })).statusCode).toBe(400);
         // A duelist of the arena, but no rival.
-        expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 12, rival: 'yami_marik' })).statusCode).toBe(400);
+        expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 10, rival: 'yami_marik' })).statusCode).toBe(400);
     });
 
     it('opens as many packs as the player once, and builds legal decks from them', async () => {
         const { open, rival, seriesId, rivalId, call, id } = await run();
         await open();
         const r = await rival(), owned = ownedCountsById(r.collection);
-        expect([...owned.values()].reduce((a, b) => a + b, 0)).toBe(12 * 9);
+        expect([...owned.values()].reduce((a, b) => a + b, 0)).toBe(10 * 9);
         for (const d of r.mind!.decks) {
             expect(d.main).toHaveLength(40);
             const n = new Map<number, number>();
@@ -143,7 +143,7 @@ describe.skipIf(!engineDataAvailable())('a solo run against a bot rival', () => 
     it('a shadow match is only against a rival, and its cheats stay out of what the player is sent', async () => {
         const { call, series, id, open, arm, seriesId } = await run('pegasus', true);
         expect(series.rival.shadow).toBe(true);
-        expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 12, shadow: true })).statusCode).toBe(400);
+        expect((await call('POST', '/api/series', { name: 'X', mode: 'solo', startSetIndex: 0, packsPerSet: 10, shadow: true })).statusCode).toBe(400);
         await open();
         await arm();
         expect((await call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'run', games: 1 })).statusCode).toBe(201);

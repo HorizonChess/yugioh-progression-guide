@@ -5,13 +5,15 @@
  */
 
 /** How many booster packs each player opens per set, chosen when a series is created. */
-export const PACKS_PER_SET_OPTIONS = [12, 24, 30] as const;
-export type PacksPerSet = (typeof PACKS_PER_SET_OPTIONS)[number];
+export const PACKS_PER_SET_OPTIONS = [10, 15, 24] as const;
+/** Offered before: runs made with them keep them, a guest's moving into an account included. */
+export const FORMER_PACKS_PER_SET = [12, 30] as const;
+export type PacksPerSet = (typeof PACKS_PER_SET_OPTIONS)[number] | (typeof FORMER_PACKS_PER_SET)[number];
 
 export const DEFAULT_PACKS_PER_SET: PacksPerSet = 24;
 
 export function isPacksPerSet(value: unknown): value is PacksPerSet {
-    return PACKS_PER_SET_OPTIONS.includes(value as PacksPerSet);
+    return ([...PACKS_PER_SET_OPTIONS, ...FORMER_PACKS_PER_SET] as unknown[]).includes(value);
 }
 
 export interface SeriesRules {

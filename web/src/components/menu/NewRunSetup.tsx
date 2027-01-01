@@ -12,7 +12,7 @@ import { inviteLink, inviteRival } from "@/lib/duo-client";
 import type { SeriesMode } from "@/lib/repo/types";
 
 /** What each pack count means, so the choice reads without Yugi. */
-const PACK_NOTE: Record<number, string> = { 12: "Tight: every pull counts", 24: "A full booster box", 30: "Generous: more to build with" };
+const PACK_NOTE: Record<number, string> = { 10: "Tight: every pull counts", 15: "A bit more to build with", 24: "A full booster box" };
 
 /** One option of a choice: a small tablet with a title and what it means. */
 function Choice({ on, onPick, title, note }: { on: boolean; onPick: () => void; title: ReactNode; note: string }) {

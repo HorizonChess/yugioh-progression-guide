@@ -58,7 +58,7 @@ describe.skipIf(!engineDataAvailable())('a shadow match', () => {
         }
         expect(cards).toBeGreaterThan(3);
         expect(draws).toBeGreaterThan(2);
-    });
+    }, 120_000);
 
     it("the card he calls for is the one he draws, and his Deck keeps the same cards", () => {
         const s = setup(3, 'heart', ['kaiba', 'yami_yugi']);

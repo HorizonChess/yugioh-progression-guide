@@ -2,14 +2,14 @@ import { z } from 'zod';
 import { DECK_LIMITS } from '../decks';
 import { isPrizeId, type PrizeId } from '../rewards';
 import { CardIdSchema, canonicalCollection } from '../card-ids';
-import { PACKS_PER_SET_OPTIONS } from '../rules';
+import { isPacksPerSet, type PacksPerSet } from '../rules';
 import { RIVAL_IDS } from '../duel/duelists';
 import { DuelistNameSchema } from './auth';
 
 /** A series' display name, e.g. "Kaiba vs Joey" or "Solo run #2". */
 export const SeriesNameSchema = z.string().trim().min(1, 'Give the series a name').max(40, 'At most 40 characters');
 
-const PacksPerSetSchema = z.union(PACKS_PER_SET_OPTIONS.map((n) => z.literal(n)) as [z.ZodLiteral<12>, z.ZodLiteral<24>, z.ZodLiteral<30>]);
+const PacksPerSetSchema = z.custom<PacksPerSet>(isPacksPerSet);
 
 /**
  * Creating a series. A duo series starts out waiting for its rival, who is
