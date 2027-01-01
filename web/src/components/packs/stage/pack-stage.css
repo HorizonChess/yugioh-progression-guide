@@ -151,7 +151,7 @@
 .ps-lv { width: 17px; height: 17px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; color: #ffe27a; background: radial-gradient(circle at 40% 35%, #ffb54a, #d9480f 72%); box-shadow: 0 0 0 1px #5a1a00; }
 .ps-plate__box {
   padding: 8px 10px; border: 2px solid #5b4523; color: #1f150a; background: linear-gradient(#f6ebcd, #e8d5aa);
-  box-shadow: inset 0 0 14px rgba(120, 90, 40, 0.28); font: 400 14px/1.38 Georgia, "Times New Roman", serif; white-space: pre-line;
+  box-shadow: inset 0 0 14px rgba(120, 90, 40, 0.28); font: 400 14px/1.38 Georgia, "Times New Roman", serif; white-space: pre-line; overflow-wrap: anywhere;
   /* a column, so in a box taller than its text the ATK/DEF line sits at the bottom, as on the card */
   display: flex; flex-direction: column;
 }

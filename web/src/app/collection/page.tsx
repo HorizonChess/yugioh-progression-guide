@@ -286,7 +286,7 @@ export default function Collection() {
             : info && chapter !== OTHER
                 ? info.total === null
                     ? `${chapterSet?.tcg_date ?? ""} · ${info.owned} collected`
-                    : `${chapterSet?.tcg_date ?? ""} · ${info.owned}\u00a0of\u00a0${info.total}\u00a0collected · ${Math.round((info.owned / Math.max(1, info.total)) * 100)}%`
+                    : `${chapterSet?.tcg_date ?? ""} · ${info.owned} of ${info.total} collected · ${Math.round((info.owned / Math.max(1, info.total)) * 100)}%`
                 : "Cards from sets outside your binder's chapters";
 
     // What either view shows: the cards, the chapters, and what a tap does.

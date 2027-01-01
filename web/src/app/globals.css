@@ -690,7 +690,7 @@ html::-webkit-scrollbar-corner,
 @media (max-width: 399px) { .menu-screen__foot { letter-spacing: 0.03em; } }
 /* phones: Yugi heads the screen, the menu below */
 @media (max-width: 899px) {
-  .menu-screen__body { grid-template-columns: 1fr; align-content: start; gap: 0; --pad: 14px; padding: 14px 16px 16px; }
+  .menu-screen__body { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0; --pad: 14px; padding: 14px 16px 16px; }
   .menu-screen__left { order: 0; }
   .menu-yugi { width: min(94%, 42vh); margin-bottom: -6%; }
   .menu-screen__body--form .menu-yugi { width: min(60%, 26vh); }

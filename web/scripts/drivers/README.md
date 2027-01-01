@@ -41,6 +41,10 @@ reports the assertions each driver checks.
   pictures, the gaps between its parts, nothing spilling out, and the versus
   plate's two sides level with a 20-character rival name. Needs the test API
   (`API_BASE`); pauses between cases for its sign-up limit.
+- `spacing-audit.mjs` — every screen and dialog at five widths: texts touching a
+  field or each other, lines on top of each other, words cut off, and what moves or
+  is covered when a control is hovered or focused; a picture of each to look at.
+  Needs the test API (`API_BASE`). `ONLY=`, `WIDTHS=` and `STATES=0` narrow it.
 - `user-area.mjs` — the medallion in the bar and its drop-down: adding, changing
   and removing a photo, the guide switch, signing out (desktop and phone). Needs
   the test API.
