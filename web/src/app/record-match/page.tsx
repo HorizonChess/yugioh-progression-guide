@@ -1,7 +1,7 @@
 "use client";
 
 import { rivalOf } from "@/lib/rival";
-import { beforeMatch } from "@/lib/rival-lines";
+import { beforeMatch, recallMatch } from "@/lib/rival-lines";
 import { useWelcome } from "@/lib/guide/welcome";
 import { useTour } from "@/lib/guide/useTour";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
@@ -14,7 +14,8 @@ import RecordMatch from "@/components/record-match/RecordMatch";
 import WinnersWheel from "@/components/record-match/WinnersWheel";
 import DefeatAct from "@/components/record-match/DefeatAct";
 import GuideSprite from "@/components/layout/GuideSprite";
-import RivalSprite from "@/components/layout/RivalSprite";
+import RivalSprite, { RivalFigure, RivalWords } from "@/components/layout/RivalSprite";
+import { usePlayColumn } from "@/lib/useIsPhone";
 import { resultLine, waitingLine } from "@/lib/guide/lines";
 import { guide } from "@/lib/guide/store";
 import PendingReportPanel from "@/components/record-match/PendingReportPanel";
@@ -53,12 +54,13 @@ const ART = {
 type Stage = "board" | "wheel" | "defeat";
 
 export default function RecordMatchPage() {
-    const { matchHistory, reportMatch, confirmReport, rejectReport, spin, currentSetIndex, series, savedDecks, rewards } = useProgression();
+    const { matchHistory, reportMatch, confirmReport, rejectReport, spin, currentSetIndex, series, savedDecks, rewards, isGuideVisible } = useProgression();
     const userId = useAuth().user?.id;
     // The rival's match can be played here (a duo run, or a solo one against a bot rival); practice is the Bots Arena's.
     const canDuel = !!series && !series.finished && !!userId && (series.mode === "duo" || !!series.rival);
     const router = useRouter();
     const reduceMotion = useReducedMotion();
+    const column = usePlayColumn();
     const [sets, setSets] = useState<CardSet[]>([]);
     const [loading, setLoading] = useState(true);
     const [stage, setStage] = useState<Stage>("board");
@@ -162,6 +164,13 @@ export default function RecordMatchPage() {
     const choosing = !loading && stage === "board" && !!sets[currentSetIndex] && !(series?.mode === "duo" && (series.pendingReport ?? answered));
     useWelcome("record-match", choosing, { mode: series?.mode, rival: rivalOf(series, userId)?.name });
 
+    // What a bot rival has to say before the next match: chosen once for each (saying it marks it as heard, and the run's data can be read again meanwhile).
+    const speaker = rivalOf(series, userId)?.duelist?.id, onSet = sets[currentSetIndex]?.set_name;
+    const said = `${series?.id}:${matchHistory.length}`;
+    const [word, setWord] = useState<{ said: string; line: string | null } | null>(null);
+    if (speaker && series && onSet && word?.said !== said) setWord({ said, line: beforeMatch(speaker, matchHistory, { run: series.id, set: onSet, last: recallMatch(series.id, matchHistory.at(-1)) }) });
+    const before = word?.said === said ? word.line : null;
+
     if (loading) {
         return (
             <div className="h-full flex items-center justify-center">
@@ -177,8 +186,6 @@ export default function RecordMatchPage() {
     const currentSet = (shownName && sets.find((s) => s.set_name === shownName)) || played || sets[currentSetIndex];
     const foe = rivalOf(series, userId);
     const rival = foe?.name ?? "Your rival";
-    /** What a bot rival has to say before the next match. */
-    const before = foe?.duelist && beforeMatch(foe.duelist.id, matchHistory);
 
     // The acts change on one board: the one leaving fades and sinks, the next rises in.
     const enter = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.97 };
@@ -190,9 +197,18 @@ export default function RecordMatchPage() {
     const playing = stage === "board" && !pending && !!currentSet && !!series && canDuel && (act === "play" || !!series.rival);
     const head = stage === "wheel" ? "Victory reward" : stage === "defeat" ? "Match result" : pending ? "Duo series" : playing ? "Play the duel" : "Record the duel";
     const pack = currentSet?.set_image;
+    /** The bot rival the next match is against: on the board in person, with a word to say. */
+    const facing = playing ? foe?.duelist?.id : undefined;
+    const stats = (
+        <div className="rm-stats">
+            <div className="rm-stat"><small>Win rate</small><b>{winRate}</b></div>
+            <div className="rm-stat"><small>Streak</small><b>{streakDisplay}</b></div>
+            <div className="rm-stat"><small>Record</small><b>{total ? `${wins}–${losses}` : "--"}</b></div>
+        </div>
+    );
 
     return (
-        <div className="rm-screen">
+        <div className={`rm-screen ${isGuideVisible ? "" : "rm-screen--alone"}`}>
             <div className={`rm-board ${playing ? "rm-board--play" : ""}`} style={ART}>
                 <div className="rm-head">
                     {/* The way back is at the head of the board, apart from the act's own choices below. */}
@@ -203,18 +219,15 @@ export default function RecordMatchPage() {
                     <b><span className="rm-gilt">{head}</span></b>
                 </div>
                 <div className="rm-main">
-                    <div className={`rm-foe ${won ? "rm-foe--won" : ""} ${stage === "wheel" ? "rm-foe--wheel" : ""}`}>
+                    <div className={`rm-foe ${column && facing ? "rm-foe--faced" : ""} ${won ? "rm-foe--won" : ""} ${stage === "wheel" ? "rm-foe--wheel" : ""}`}>
                         <div className="rm-niche">
                             {pack && <img src={pack} alt={`${currentSet?.set_name ?? ""} pack`} />}
                             <div className="rm-medal" aria-hidden={!won}><b>{won?.short}</b></div>
                         </div>
+                        {column && facing && <RivalFigure duelist={facing} />}
                         <small>{foe ? "Dueling on" : "Your opponent"}</small>
                         <b className="rm-foe__name rm-gilt">{pending?.setName ?? currentSet?.set_name ?? "Unknown duelist"}</b>
-                        <div className="rm-stats">
-                            <div className="rm-stat"><small>Win rate</small><b>{winRate}</b></div>
-                            <div className="rm-stat"><small>Streak</small><b>{streakDisplay}</b></div>
-                            <div className="rm-stat"><small>Record</small><b>{total ? `${wins}–${losses}` : "--"}</b></div>
-                        </div>
+                        {column && facing && before ? <RivalWords key={said} duelist={facing} says={before} once={said}>{stats}</RivalWords> : stats}
                     </div>
 
                     <div className="rm-stage">
@@ -256,7 +269,7 @@ export default function RecordMatchPage() {
                 </div>
             </div>
 
-            {playing && foe?.duelist && before && <RivalSprite duelist={foe.duelist.id} says={before} once={`${series.id}:${matchHistory.length}`} />}
+            {!column && facing && before && <RivalSprite duelist={facing} says={before} once={said} />}
             <GuideSprite />
         </div>
     );

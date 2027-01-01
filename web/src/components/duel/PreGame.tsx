@@ -126,7 +126,7 @@ export default function PreGame({ duelId, view, busy, onAct, onGiveUp }: {
                 {chooser && (
                     <div className="dl-card">
                         {decided && <RpsShowdown mine={decided.mine} theirs={decided.theirs} rival={rival} compact />}
-                        <div className={decided ? "pg-after-rps" : ""}>
+                        <div className={`pg-choose ${decided ? "pg-after-rps" : ""}`}>
                         <p>
                             {chooser.why === "rps" ? (chooser.side === "me" ? "You won, so you choose who goes first." : `${rival} won, and chooses who goes first.`)
                                 : chooser.why === "lost" ? (chooser.side === "me" ? "You lost the last game, so you choose who goes first." : `${rival} lost the last game, and chooses who goes first.`)

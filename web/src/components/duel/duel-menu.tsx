@@ -11,9 +11,11 @@ import type { useDuel } from "./useDuel";
 export interface LogLine { key: number; say: (name: (code: number) => string) => string; side?: Side }
 
 /** The duel menu's sheets: the menu itself, "What happened" and the surrender question. */
-export function duelMenuSheet({ duelMenu, setDuelMenu, sheet, state, duel, prefs, music, isPhone, recording, log, logShut, name }: {
+export function duelMenuSheet({ duelMenu, setDuelMenu, counts, sheet, state, duel, prefs, music, isPhone, recording, log, logShut, name }: {
     duelMenu: "open" | "surrender" | "log";
     setDuelMenu: (menu: "closed" | "open" | "surrender" | "log") => void;
+    /** The result is booked on the run. */
+    counts: boolean;
     sheet: Sheet;
     state: NonNullable<ReturnType<typeof useDuel>["state"]>;
     duel: ReturnType<typeof useDuel>;
@@ -26,7 +28,7 @@ export function duelMenuSheet({ duelMenu, setDuelMenu, sheet, state, duel, prefs
     name: (code: number) => string;
 }) {
     if (duelMenu === "surrender") {
-        return sheet("Surrender this duel?", <div className="df-sheet__options">{option("Surrender", () => (setDuelMenu("closed"), duel.concede()))}{option("Keep dueling", () => setDuelMenu("closed"), { quiet: true })}</div>, { text: state.match && state.match.games > 1 ? `${state.rival.name} takes game ${state.match.game} of the match${state.rival.bot ? ". It's only practice." : ", which counts for the series."}` : state.rival.bot ? "It's only practice." : `${state.rival.name} wins the duel, and the result counts for the series.`, onSwipe: () => setDuelMenu("closed") });
+        return sheet("Surrender this duel?", <div className="df-sheet__options df-sheet__options--confirm">{option("Surrender", () => (setDuelMenu("closed"), duel.concede()))}{option("Keep dueling", () => setDuelMenu("closed"), { quiet: true })}</div>, { text: `${state.rival.name} ${state.match && state.match.games > 1 ? `takes game ${state.match.game} of the match` : "wins the duel"}. ${counts ? "It counts for your run." : "It's only practice."}`, onSwipe: () => setDuelMenu("closed") });
     } else if (duelMenu === "log") {
         // Phones have no room for the log beside the board: it's here, the latest first.
         return sheet("What happened", <>
@@ -58,6 +60,6 @@ export function duelMenuSheet({ duelMenu, setDuelMenu, sheet, state, duel, prefs
             {recording && recorderLog().incidents.length > 0 && option("Clear the recorder log", () => (clearRecorder(), setDuelMenu("closed")), { quiet: true })}
             {option("Surrender", () => setDuelMenu("surrender"))}
             {option("Back to the duel", () => setDuelMenu("closed"), { quiet: true })}
-        </div>, { text: "Dueling in the app is experimental: if something looks wrong, tell us what happened.", onSwipe: () => setDuelMenu("closed") });
+        </div>, { onSwipe: () => setDuelMenu("closed") });
     }
 }
