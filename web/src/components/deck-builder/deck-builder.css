@@ -65,7 +65,7 @@
   background: linear-gradient(#f5e7bf, #e2cc93); box-shadow: inset 0 2px 3px rgba(90, 60, 10, 0.4), 0 0 0 1px #8a6420;
 }
 /* compact, three across, as the original's were; still sized to read once the 1920 board is scaled down */
-.db-ctrls .db-btn { min-height: 34px; padding: 0 4px; font-size: 13px; letter-spacing: 0.03em; white-space: nowrap; }
+.db-ctrls .db-btn { min-height: 34px; padding: 0 2px; font-size: 13px; letter-spacing: 0; white-space: nowrap; }
 /* the search: parchment fields, a pager, your cards */
 .db-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 10px; align-items: center; padding: 12px 14px; font: 700 13px/1 var(--font-main); letter-spacing: 0.06em; color: #c7b99a; border-bottom: 1px solid rgba(224, 181, 79, 0.2); }
 .db-fields input, .db-fields select, .db-fields .dd {
@@ -84,7 +84,7 @@
 /* ---------- phones: the deck above, your cards in a drawer ---------- */
 .dp { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; color: #f1e7cc; }
 .dp-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px 4px; }
-.dp-head input { flex: 1; min-width: 0; padding: 4px 0; border: 0; outline: 0; background: none; color: #fff; font: 800 17px/1.1 var(--font-display); text-shadow: 0 2px 8px #000; border-bottom: 1px dashed rgba(224, 181, 79, 0.35); }
+.dp-head input { flex: 1; min-width: 0; padding: 4px 0; border: 0; outline: 0; background: none; color: #fff; font: 800 17px/1.1 var(--font-display); text-shadow: 0 2px 8px #000; border-bottom: 1px dashed rgba(224, 181, 79, 0.35); text-overflow: ellipsis; }
 .dp-save { width: 108px; }
 .dp-save .cartouche-btn__label { font-size: 11px; }
 .dp-menu { position: relative; }

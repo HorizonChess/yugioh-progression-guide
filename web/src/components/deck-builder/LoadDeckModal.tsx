@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { SavedDeck } from "@/context/ProgressionContext";
 import "@/components/ui/game-dialog.css";
 
@@ -11,7 +12,8 @@ interface LoadDeckModalProps {
     onClose: () => void;
 }
 
-/** Pick a saved deck: the game's lacquer tablet (see GameDialog) with the decks as slabs inside it. */
+/** Pick a saved deck: the game's lacquer tablet (see GameDialog) with the decks as slabs inside it.
+ *  Drawn on the page itself: inside the desktop board (ScaleWrapper scales it) it covered only part of the screen. */
 export default function LoadDeckModal({ savedDecks, onLoad, onDelete, onClose }: LoadDeckModalProps) {
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -24,7 +26,7 @@ export default function LoadDeckModal({ savedDecks, onLoad, onDelete, onClose }:
     }, [onClose]);
 
     const decks = [...savedDecks].sort((a, b) => b.createdAt - a.createdAt);
-    return (
+    return createPortal(
         <div className="gd ld" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
             <div className="gd__tablet ld__tablet" role="dialog" aria-modal="true" aria-labelledby="ld-title">
                 <span className="gd__eye" aria-hidden="true" />
@@ -54,6 +56,7 @@ export default function LoadDeckModal({ savedDecks, onLoad, onDelete, onClose }:
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }
