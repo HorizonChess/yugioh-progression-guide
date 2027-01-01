@@ -2,6 +2,7 @@
 // placed tournament decks. Rivals of some roads, and every sixth tournament deck, are held out for judging.
 //   npx tsx scripts/deck-lab/train-decks.ts <out.json> <first seed> <roads>     (each road: a few stops, early ones likelier)
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { whenOf } from '@ygo/duel/deck/builder';
 import { newMind, rethink } from '@ygo/duel/deck/mind';
 import { WEIGHTS } from '@ygo/duel/deck/weights';
 import { loadEngine } from '../../src/duel/engine';
@@ -25,7 +26,7 @@ if (out!.includes('tournament')) {
         for (let i = from; i <= Math.min(last, from + Math.max(...stops)); i++) {
             for (const [id, n] of openRun(i, i, 24, rng).owned) { engine.learn(id, cardById.get(id)!.name); owned.set(id, (owned.get(id) ?? 0) + n); }
             if (!stops.has(i - from)) continue;
-            mind = await rethink(engine, mind, owned, new Set(), { weights: WEIGHTS, rng });
+            mind = await rethink(engine, mind, owned, new Set(), { weights: WEIGHTS, rng, when: whenOf(TIMELINE[i]!.tcg_date) });
             mind.decks.forEach((d, k) => rows.push({ name: `rival ${seed}.${i + 1}.${k} ${d.plan ?? 'mixed'}`, kind: d.plan ?? 'mixed', day: day(TIMELINE[i]!.tcg_date!), from: 'rival', held: seed % 5 === 0, main: [...d.main], extra: [...d.extra] }));
         }
         console.log(`road ${seed}: ${rows.length} decks`);
