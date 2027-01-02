@@ -745,6 +745,12 @@ html::-webkit-scrollbar-corner,
   .app-bar__end { flex: 0 1 auto; }
 }
 
+/* The server can't be reached: said above everything, out of the way of taps. */
+.offline-note {
+  position: fixed; left: 50%; top: 84px; z-index: 400; translate: -50% 0; width: max-content; max-width: calc(100vw - 24px); margin: 0; padding: 8px 16px; border-radius: 999px; pointer-events: none;
+  background: rgba(60, 14, 10, 0.94); box-shadow: 0 0 0 1px #e0533c, 0 8px 20px rgba(0, 0, 0, 0.6); font: 600 13px/1.3 var(--font-main); color: #f1e7cc; text-align: center;
+}
+
 /* What the bell opens: the same lacquer tablet as the account panel. */
 .notices {
   position: absolute; right: 0; top: 50px; z-index: 150; width: min(320px, calc(100vw - 20px)); max-height: min(400px, 70vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a6420 transparent;
@@ -870,7 +876,7 @@ html::-webkit-scrollbar-corner,
 }
 
 /* ---------- phone: the Road, packs climbing a vertical path ---------- */
-.road { position: relative; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 44px 0 32px; scrollbar-width: none;
+.road { position: relative; height: 100%; overflow: hidden auto; overscroll-behavior: contain; padding: 44px 0 32px; scrollbar-width: none;
   /* (it sinks into the dock below, rather than being cut off in a line) */
   -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
 .road::-webkit-scrollbar { display: none; }
@@ -898,6 +904,16 @@ html::-webkit-scrollbar-corner,
   animation: road-breathe 3.6s ease-in-out infinite;
 }
 @keyframes road-breathe { 50% { box-shadow: 0 0 0 1px rgba(40, 26, 6, 0.9), 0 10px 18px rgba(0, 0, 0, 0.7), 0 0 38px rgba(255, 214, 120, 0.7); } }
+/* In a shadow match violet fire burns around the current pack, from behind it (lib/shadow-flame.ts); its gold then shines violet too. */
+.pack-flame { position: absolute; inset: -52% -32% -16%; z-index: -1; pointer-events: none; transition: opacity 0.15s; }
+/* (the desktop's row of packs cuts off what rises above it: there it starts higher up, behind the button) */
+.timeline-carousel:has(.pack-flame) { padding-top: calc(clamp(1rem, 3vh, 2.5rem) + 14vh); margin-top: -14vh; }
+.pack-flame canvas { display: block; width: 100%; height: 100%; }
+.pack-flame + .road-stop__frame, .pack-flame + .timeline-node__frame { box-shadow: 0 0 0 1px rgba(40, 26, 6, 0.9), 0 0 16px rgba(150, 84, 255, 0.55); animation: none; }
+/* (the pack flies off to be opened, or isn't in yet: no fire around nothing) */
+.pack-flame:has(+ [style*="hidden"]), .art-loading:not(.is-loaded) > .pack-flame { opacity: 0; }
+.road-stop__art:has(> .pack-flame), .timeline-node__art:has(> .pack-flame) { isolation: isolate; }
+.road-stop__art:has(> .pack-flame) + .road-stop__info { position: relative; z-index: 3; }
 .road-stop--future .road-stop__art img { filter: grayscale(1) brightness(0.45); }
 .road-stop__lock { position: absolute; left: 50%; top: 45%; width: 34%; transform: translate(-50%, -50%); filter: drop-shadow(0 3px 5px #000); }
 .road-stop__stamp { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4); }

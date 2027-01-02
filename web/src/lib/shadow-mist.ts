@@ -104,12 +104,10 @@ void main() {
 /** The moment shown when the mist doesn't move: a wave well across the wall. */
 const STILL = 43;
 
-/** Draws the mist on `canvas` until the function it gives back is called; null where WebGL isn't there. */
-export function startMist(canvas: HTMLCanvasElement, lit: string, ready: () => void): (() => void) | null {
-    const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "low-power" });
-    if (!gl) return null;
+/** Puts a fragment shader to work on the whole canvas, and gives back where its uniforms are; null if it can't. (The pack's fire uses it too.) */
+export function linkShader(gl: WebGLRenderingContext, fragment: string): ((name: string) => WebGLUniformLocation | null) | null {
     const program = gl.createProgram()!;
-    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
+    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment]] as const) {
         const shader = gl.createShader(type)!;
         gl.shaderSource(shader, source);
         gl.compileShader(shader);
@@ -120,10 +118,21 @@ export function startMist(canvas: HTMLCanvasElement, lit: string, ready: () => v
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.bindAttribLocation(program, 0, "p");
-    gl.vertexAttribPointer(gl.getAttribLocation(program, "p"), 2, gl.FLOAT, false, 0, 0);
-    const at = (name: string) => gl.getUniformLocation(program, name);
+    const corner = gl.getAttribLocation(program, "p");
+    gl.enableVertexAttribArray(corner);
+    gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+    const known = new Map<string, WebGLUniformLocation | null>();
+    return (name) => {
+        if (!known.has(name)) known.set(name, gl.getUniformLocation(program, name));
+        return known.get(name)!;
+    };
+}
+
+/** Draws the mist on `canvas` until the function it gives back is called; null where WebGL isn't there. */
+export function startMist(canvas: HTMLCanvasElement, lit: string, ready: () => void): (() => void) | null {
+    const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "low-power" });
+    const at = gl && linkShader(gl, FRAGMENT);
+    if (!gl || !at) return null;
     const size = at("size"), wall = at("wall"), time = at("t");
 
     let frame = 0, over = false, loaded = false, last = 0, clock = mistMoves() ? 40 + Math.random() * 600 : STILL;

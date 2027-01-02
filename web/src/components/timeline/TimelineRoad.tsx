@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { CardSet } from "@/lib/api";
 import { markLoaded } from "@/lib/utils";
 import RoadChain, { type RoadSpan } from "@/components/timeline/RoadChain";
+import PackFlame from "@/components/timeline/PackFlame";
 import { launchFlight } from "@/lib/pack-flight";
 
 type Match = { winner: "player" | "opponent" } | undefined;
@@ -27,10 +28,13 @@ export default function TimelineRoad({
     sets,
     currentSetIndex,
     matchFor,
+    shadow,
 }: {
     sets: CardSet[];
     currentSetIndex: number;
     matchFor: (set: CardSet) => Match;
+    /** A shadow match: the current pack burns violet. */
+    shadow: boolean;
 }) {
     const road = useRef<HTMLDivElement>(null);
     const [spans, setSpans] = useState<RoadSpan[]>([]);
@@ -95,6 +99,7 @@ export default function TimelineRoad({
                         >
                             {/* A fixed slot (the chains hang from it); the gilt frame inside hugs the pack art. */}
                             <div className="road-stop__art art-loading">
+                                {state === "current" && shadow && <PackFlame />}
                                 <div className="road-stop__frame">
                                     {set.set_image && (
                                         <img

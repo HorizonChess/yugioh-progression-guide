@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CardSet } from "@/lib/api";
 import { markLoaded } from "@/lib/utils";
 import ChainConnector from "@/components/timeline/ChainConnector";
+import PackFlame from "@/components/timeline/PackFlame";
 import { launchFlight } from "@/lib/pack-flight";
 
 type Match = { winner: "player" | "opponent" } | undefined;
@@ -21,6 +22,7 @@ export default function TimelineNode({
     reached,
     match,
     showConnector,
+    shadow,
 }: {
     set: CardSet;
     index: number;
@@ -28,6 +30,8 @@ export default function TimelineNode({
     reached: boolean;
     match: Match;
     showConnector: boolean;
+    /** A shadow match: the current pack burns violet. */
+    shadow: boolean;
 }) {
     return (
         <div className="timeline-link">
@@ -47,6 +51,7 @@ export default function TimelineNode({
                     className="timeline-node__art art-loading"
                 >
                     {/* A fixed slot (the chains line up on it); the gilt frame inside hugs the pack art, as on phones. */}
+                    {current && shadow && <PackFlame />}
                     <div className="timeline-node__frame">
                         {set.set_image ? (
                             <img

@@ -120,7 +120,7 @@ export default function Timeline() {
     if (isPhone) {
         return (
             <main className="h-full w-full overflow-hidden text-white grid grid-rows-[minmax(0,1fr)_auto]">
-                <TimelineRoad sets={sets} currentSetIndex={currentSetIndex} matchFor={matchFor} />
+                <TimelineRoad sets={sets} currentSetIndex={currentSetIndex} matchFor={matchFor} shadow={!!series?.rival?.shadow} />
                 <nav className="road-dock" aria-label="Stage actions">
                     <CartoucheButton href={`/packs?set=${currentSetIndex}`} onClick={() => launchFlight(currentSetIndex)}>Open Packs</CartoucheButton>
                     <CartoucheButton href="/record-match">Play / Record</CartoucheButton>
@@ -142,7 +142,8 @@ export default function Timeline() {
                 column spilled out above, under the top bar, and below, over the
                 buttons. There the page scrolls instead. */}
             <section className="relative flex flex-col items-center justify-center gap-[clamp(0.75rem,3vh,2rem)] py-[clamp(0.5rem,2vh,1.5rem)] min-w-0">
-                <div>
+                {/* (in front of the fire over a shadow match's pack) */}
+                <div className="relative z-20">
                     <CartoucheButton href="/deck-builder" className="timeline-lead">
                         Prepare Your Deck
                     </CartoucheButton>
@@ -167,6 +168,7 @@ export default function Timeline() {
                     >
                         {sets.map((set, idx) => (
                             <TimelineNode
+                                shadow={!!series?.rival?.shadow}
                                 key={`${set.set_code}-${idx}`}
                                 set={set}
                                 index={idx}
