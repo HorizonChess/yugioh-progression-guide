@@ -41,7 +41,7 @@ describe("DuelResult", () => {
     });
 
     it("a run's bot rival has a word to say about each game, and the match; a practice bot doesn't", () => {
-        const kaiba = { name: "Seto Kaiba", bot: false, speaks: "kaiba" }, words = () => { act(() => void jest.advanceTimersByTime(2500)); return screen.queryByRole("note")?.textContent; };
+        const kaiba = { name: "Seto Kaiba", bot: false, speaks: { duelist: "kaiba", run: "r1", set: "Metal Raiders" } }, words = () => { act(() => void jest.advanceTimersByTime(2500)); return screen.queryByRole("note")?.textContent; };
         jest.useFakeTimers();
         const { rerender } = render(<DuelResult result={won} match={match(false, null, [1, 0])} rival={kaiba} onLeave={() => {}} />);
         const game = words();

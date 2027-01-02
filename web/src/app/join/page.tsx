@@ -9,6 +9,7 @@ import { useProgression } from "@/context/ProgressionContext";
 import { acceptInvite, declineInvite, listInvites, PENDING_JOIN_KEY, previewInvite, type Invite } from "@/lib/duo-client";
 import { RepoError } from "@/lib/repo/types";
 import Loader from "@/components/ui/Loader";
+import "@/components/ui/game-dialog.css";
 
 type Target = { code: string } | { inviteId: string };
 
@@ -88,44 +89,36 @@ export default function JoinPage() {
     };
 
     return (
-        <div className="h-full flex items-center justify-center p-6 bg-black/70 text-white font-mono">
-            <div className="w-full max-w-md border border-[var(--primary)] bg-gray-950 p-6 space-y-4">
-                <h1 className="text-xl font-bold uppercase tracking-widest text-[var(--primary)]">Duo Series Invitation</h1>
+        <div className="join">
+            <div className="gd__tablet">
+                <span className="gd__eye" aria-hidden="true" />
+                <h1 className="gd__title">Duo series invitation</h1>
                 {problem ? (
-                    <p role="status" className="text-red-400">{problem}</p>
+                    <p role="status" className="gd__message">{problem}</p>
                 ) : !invite ? (
                     <Loader small />
                 ) : (
                     <>
-                        <p>
-                            <strong>{invite.from}</strong> challenges you to <strong>“{invite.series.name}”</strong>.
-                        </p>
-                        <ul className="text-sm text-gray-400 space-y-1">
-                            <li>Starts at: {invite.series.startSetName ?? "the first set"}</li>
-                            <li>Packs per set: {invite.series.rules.packsPerSet}</li>
-                        </ul>
-                        {invite.series.rules.startSetIndex > 0 && (
-                            <p className="text-xs text-gray-500">This series skips the early sets: you can import your collection once, from the Collection page.</p>
-                        )}
-                        {user ? (
-                            <div className="flex gap-3 justify-end">
-                                {target && "inviteId" in target && (
-                                    <button type="button" onClick={decline} disabled={busy} className="px-3 py-1 text-sm text-gray-400 hover:text-white">
-                                        Decline
-                                    </button>
-                                )}
-                                <button type="button" onClick={accept} disabled={busy} className="px-4 py-1 text-sm font-bold bg-[var(--primary)] text-black rounded hover:bg-yellow-400">
-                                    Accept the Duel
+                        <div className="gd__message">
+                            <p><b>{invite.from}</b> challenges you to <b>“{invite.series.name}”</b>.</p>
+                            <p>Starts at {invite.series.startSetName ?? "the first set"}, with {invite.series.rules.packsPerSet} packs per set.</p>
+                            {invite.series.rules.startSetIndex > 0 && (
+                                <p className="join__note">This series skips the early sets: you can import your collection once, from the Collection page.</p>
+                            )}
+                        </div>
+                        <div className="gd__buttons">
+                            {user && target && "inviteId" in target && (
+                                <button type="button" onClick={decline} disabled={busy} className="gd__btn gd__btn--quiet">
+                                    <span className="gd__btn-words">Decline</span>
                                 </button>
-                            </div>
-                        ) : (
-                            <button type="button" onClick={signInFirst} className="w-full px-4 py-2 text-sm font-bold bg-[var(--primary)] text-black rounded hover:bg-yellow-400">
-                                Sign in or sign up to accept
+                            )}
+                            <button type="button" onClick={user ? accept : signInFirst} disabled={busy} className="gd__btn">
+                                <span className="gd__btn-words">{user ? "Accept the Duel" : "Sign in to accept"}</span>
                             </button>
-                        )}
+                        </div>
                     </>
                 )}
-                <Link href="/menu" className="block text-xs text-gray-500 hover:text-white">◀ Back to the menu</Link>
+                <Link href="/menu" className="slots__quiet join__back">Back to the menu</Link>
             </div>
         </div>
     );

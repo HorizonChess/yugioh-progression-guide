@@ -531,10 +531,12 @@
 .df-sheet__grip { width: 40px; height: 4px; margin: 0 auto 8px; border-radius: 2px; background: rgba(212, 175, 55, 0.4); }
 .df-sheet__head { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; }
 .df-sheet__thumb { width: 42px; border-radius: 3px; cursor: zoom-in; box-shadow: 0 2px 6px #000; }
+.df-sheet__head { text-align: center; }
 .df-sheet__title { margin: 0; font: 17px/1.25 var(--font-techno); color: #f5c542; }
 .df-sheet__text { margin: 3px 0 0; font-size: 13px; line-height: 1.35; color: #e6dcc3; }
 .df-sheet__options { display: flex; flex-direction: column; gap: 6px; }
 .df-sheet__options--row { flex-direction: row; }
+.df-sheet__options--confirm .df-opt { justify-content: center; }
 .df-sheet__options--row > * { flex: 1; }
 .df-sheet__bar { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #c9bc9a; }
 .df-sheet__bar > span { flex: 1; }
@@ -577,9 +579,6 @@
     background: rgba(12, 9, 5, 0.85); border: 1px solid rgba(212, 175, 55, 0.45); font-size: 12px; color: #c9bc9a; white-space: nowrap;
 }
 .df-hint--wait { padding: 8px 14px; }
-.df-hint__btn { padding: 6px 12px; border-radius: 14px; border: 1px solid #b8860b; background: linear-gradient(#3a2c17, #21180c); color: #f0e6d2; font: 12px var(--font-techno); cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 232, 170, 0.28), 0 2px 0 #0b0704; transition: transform 0.08s, border-color 0.12s; }
-.df-hint__btn:hover { border-color: #f5c542; }
-.df-hint__btn:active { transform: translateY(2px); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6); }
 /* A picked-up card's choices, popped up just over it: a small stack of buttons, nothing across the screen. */
 .df-pop {
     position: absolute; z-index: 45; translate: -50% -100%; transform-origin: 50% 100%;
@@ -616,7 +615,7 @@
 /* ================================================================ PHONES: portrait, Master Duel style */
 .df--phone {
     /* --ch: a square zone's side (a card's height); --cw: a card's width. Five squares fill the width. */
-    --w: min(100vw, 520px);
+    --w: min(100vw, 740px);
     --h: var(--app-h, 100dvh);
     --ch: min(calc((var(--w) - 16px - 12px - 4 * 4px) / 5), calc((var(--h) - 112px) / 6.8));
     --cw: calc(var(--ch) / 1.46);
@@ -638,7 +637,7 @@
 .df--phone .df-bar .df-zone--mini, .df--phone .df-pile--small { width: var(--mw); height: calc(var(--mw) * 1.46); }
 .df--phone .df-zone--mini .df-card__turn { width: var(--mw); height: calc(var(--mw) * 1.46); }
 .df--phone .df-zone--mini .df-stat { display: none; }
-.df--phone .df-zone--mini::before, .df--phone .df-pile--small::before { font-size: 7px; }
+.df--phone .df-zone--mini::before, .df--phone .df-zone--mini::after, .df--phone .df-pile--small::before { font-size: 7px; letter-spacing: 0; }
 /* A pile's name stays inside its box ("Banished" is wider than a phone's small pile), and goes when a card lies on it. */
 .df-pile::before { overflow: hidden; white-space: nowrap; }
 .df-pile:has(.df-pile__top)::before { display: none; }
@@ -814,3 +813,6 @@
 .df--phone .df-counters { padding: 1px 4px 1px 1px; gap: 2px; bottom: 10px; }
 .df--phone .df-counters i { width: 10px; height: 10px; }
 .df--phone .df-counters b { font-size: 10px; }
+
+/* narrow phones: a long name takes two lines rather than losing its end */
+@media (max-width: 380px) { .df-lp__name { font-size: 11.5px; line-height: 1.1; letter-spacing: 0; white-space: normal; overflow-wrap: anywhere; } }

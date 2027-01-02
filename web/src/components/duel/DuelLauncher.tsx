@@ -22,6 +22,9 @@ const ART = Object.fromEntries(
     ["plate", "rim-gold", "rim-red", "face-gold", "face-red", "gem-empty", "gem-gold", "gem-red"].map((n) => [`--vs-${n}`, `url('${asset(`/ui/versus/${n}.webp`)}')`]),
 ) as React.CSSProperties;
 
+/** A name with a long word is set smaller, so the word stays whole instead of breaking off its last letter. */
+const fit = (name: string) => ({ "--fit": Math.max(0.62, Math.min(1, 9.5 / Math.max(...name.split(/\s+/).map((w) => w.length)))) }) as React.CSSProperties;
+
 /**
  * Playing the run's duel here: challenge the rival, answer the rival's challenge, or go back to the
  * match in progress. A bot rival (`duelist`) has nothing to accept: the match starts at once. (Practice against the bots is the
@@ -119,7 +122,7 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, duelist,
             <div className="vs" role="group" aria-label={`${you} against ${rival}${on && games > 1 ? `: ${mine} to ${rivals}` : ""}`}>
                 <div className="vs-side">
                     <Medallion name={you} userId={user?.id} avatar={user?.avatar} />
-                    <b className="vs-name">{you}</b>
+                    <b className="vs-name" style={fit(you)}>{you}</b>
                     <div className="vs-deck"><img src={CARD_BACK} alt="" />{yourDeck}</div>
                 </div>
                 <div className="vs-mid">
@@ -132,7 +135,7 @@ export default function DuelLauncher({ seriesId, you, rival, rivalFace, duelist,
                 </div>
                 <div className="vs-side vs-side--rival">
                     {duelist ? <span className="medal medal--red" aria-hidden="true"><i className="vs-face" style={faceStyle(duelist)} /></span> : <Medallion name={rival} userId={rivalFace?.id} avatar={rivalFace?.avatar} tone="red" />}
-                    <b className="vs-name">{rival}</b>
+                    <b className="vs-name" style={fit(rival)}>{rival}</b>
                     <div className="vs-deck"><img src={CARD_BACK} alt="" /><span>Face-down</span></div>
                 </div>
             </div>

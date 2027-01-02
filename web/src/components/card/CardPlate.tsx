@@ -24,6 +24,13 @@ export function CardPlate({ card, className = "" }: { card: StageCard; className
     return <div ref={host} className="contents" />;
 }
 
+/** Moves the plate up when its card's text would run off the bottom. */
+const keepOnScreen = (el: HTMLElement | null) => {
+    if (!el) return;
+    const over = el.getBoundingClientRect().bottom - (innerHeight - 8);
+    if (over > 0) el.style.top = `${Math.max(8, parseFloat(el.style.top) - over)}px`;
+};
+
 /**
  * Desktop: resting the mouse on a card shows its plate beside it after a beat.
  * Spread `bind(card)` onto each card element and render `peek` once.
@@ -49,7 +56,7 @@ export function useCardPeek() {
         onPointerLeave: hide,
     });
     const node = peek && typeof document !== "undefined"
-        ? createPortal(<div className="ps-peek ps-peek--react" style={{ left: peek.left, top: peek.top }}><CardPlate card={peek.card} /></div>, document.body)
+        ? createPortal(<div className="ps-peek ps-peek--react" ref={keepOnScreen} style={{ left: peek.left, top: peek.top }}><CardPlate card={peek.card} /></div>, document.body)
         : null;
     return { bind, peek: node, hide };
 }

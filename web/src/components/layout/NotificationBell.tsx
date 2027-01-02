@@ -63,9 +63,9 @@ export default function NotificationBell() {
                 )}
             </button>
             {open && (
-                <div role="dialog" aria-label="Notifications" className="absolute right-0 top-11 w-80 max-h-96 overflow-y-auto custom-scrollbar bg-gray-950 border border-gray-700 rounded shadow-2xl z-[150]">
+                <div role="dialog" aria-label="Notifications" className="notices">
                     {notifications.length === 0 ? (
-                        <p className="p-4 text-sm text-gray-500">Nothing yet. Your rival&apos;s moves show up here.</p>
+                        <p className="notices__none">Nothing yet. Your rival&apos;s moves show up here.</p>
                     ) : (
                         <ul>
                             {notifications.map((n) => (
@@ -73,10 +73,10 @@ export default function NotificationBell() {
                                     <button
                                         type="button"
                                         onClick={() => void go(n)}
-                                        className={`w-full text-left p-3 border-b border-gray-800 hover:bg-gray-900 text-sm ${n.read ? "text-gray-400" : "text-white"}`}
+                                        className={`notices__one ${n.read ? "" : "notices__one--new"}`}
                                     >
                                         {describeNotification(n)}
-                                        <span className="block text-[10px] text-gray-600 mt-1">{new Date(n.createdAt).toLocaleString()}</span>
+                                        <small>{new Date(n.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</small>
                                     </button>
                                 </li>
                             ))}
@@ -112,19 +112,19 @@ function PushToggle() {
         }
     };
     return (
-        <div className="p-3 text-xs text-gray-400 bg-gray-900/60 border-t border-gray-800 sticky bottom-0">
+        <div className="notices__foot">
             {status === "install" ? (
                 <p>To get these on your iPhone even with the game closed, add it to your Home Screen (Share, then Add to Home Screen) and open it from there.</p>
             ) : status === "blocked" ? (
                 <p>Notifications are blocked for this site. Allow them in your browser&apos;s site settings to get these on this device.</p>
             ) : (
-                <div className="flex items-center justify-between gap-3">
+                <div>
                     <span>
                         {failed
                             ? "This browser couldn't turn them on (a private window can't get them). Try again?"
                             : status === "on" ? "These come to this device too, even with the game closed." : "Get these on this device, even with the game closed?"}
                     </span>
-                    <button type="button" disabled={busy} onClick={() => void flip()} className="shrink-0 px-3 py-1 rounded border border-gray-600 text-white hover:bg-gray-800 disabled:opacity-50">
+                    <button type="button" disabled={busy} onClick={() => void flip()} className="ps-btn">
                         {status === "on" ? "Turn off" : "Turn on"}
                     </button>
                 </div>

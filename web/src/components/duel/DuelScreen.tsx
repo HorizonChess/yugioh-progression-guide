@@ -7,7 +7,7 @@ import DuelResult from "./DuelResult";
 import { zoneKey, type ActionVerb, type DuelCardView, type DuelEvent, type DuelPrompt, type DuelView, type Phase, type PlaceZone, type Side, type Zone } from "@ygo/shared";
 import { CardCloseUp, CardPlate } from "@/components/card/CardPlate";
 import { printedIn, type StageCard } from "@/components/packs/stage/plate";
-import { useIsPhone } from "@/lib/useIsPhone";
+import { useIsUpright } from "@/lib/useIsPhone";
 import { rpsSeenKey } from "./PreGame";
 import RpsShowdown from "./RpsShowdown";
 
@@ -51,7 +51,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
     /** The result is booked on the run (a duo rival's match, or a bot rival's). */
     counts?: boolean;
     /** The run's bot rival, who has a word to say as a game ends. */
-    speaks?: string;
+    speaks?: { duelist: string; run: string; set: string };
     /** A practice game against the bot, played on this device. */
     local?: LocalGame;
     /** Leaving once it's all over, with how it went (null: nothing was recorded). */
@@ -59,7 +59,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
     /** On to the next game of the match (its duel id). */
     onNext?: (duelId: string) => void;
 }) {
-    const isPhone = useIsPhone();
+    const isPhone = useIsUpright();
     // A log line is worded when it's drawn, so a card whose name arrives later (one an effect
     // shows from a hidden hand) gets named once it's known.
     const [log, setLog] = useState<LogLine[]>([]);
@@ -424,7 +424,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
             <button key={c.uid} type="button" className="df-listcard" onClick={() => look(c.code)}><img src={cardImage(c.code)} alt="" /><span>{name(c.code)}</span></button>
         ))}</div>{option("Close", () => setBrowse(null), { quiet: true })}</>, { onSwipe: () => setBrowse(null) });
     } else if (duelMenu !== "closed") {
-        question = duelMenuSheet({ duelMenu, setDuelMenu, sheet, state, duel, prefs, music, isPhone, recording, log, logShut, name });
+        question = duelMenuSheet({ counts: !!counts, duelMenu, setDuelMenu, sheet, state, duel, prefs, music, isPhone, recording, log, logShut, name });
     } else if (prompt) {
         const listPick = listPickMaker({ isPhone, eyed, setEyed, setDetail, promptKey, look, name, view });
         question = promptQuestion({ prompt, view, duel, name, sheet, listPick, picked, setPicked, choosing, setChoosing, dropHeld: () => setHeld(null), togglePick, boardPick, quietPlace, promptKey });
@@ -481,7 +481,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
                     </>}
                 </div>
             )}
-            {result && <DuelResult result={result} match={state.match} rival={{ name: view.opp.name, bot: state.rival.bot && !counts, speaks }} prize={prize} onLeave={onLeave} onNext={onNext} />}
+            {result && <DuelResult result={result} match={state.match} rival={{ name: view.opp.name, bot: state.rival.bot && !counts, speaks }} board={{ id: duelId, lp: [view.me.lp, view.opp.lp], turn: view.turn }} prize={prize} onLeave={onLeave} onNext={onNext} />}
         </>
     );
 

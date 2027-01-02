@@ -11,7 +11,7 @@
 import { mkdirSync } from "fs";
 import { join } from "path";
 import { BASE, OUT_DIR, STORE_KEY, launchBrowser, makeSave, openBotsArena, reward, seedStorage, throughPregame } from "./_lib.mjs";
-import { rivalDuel } from "./_rival.mjs";
+import { rivalDuel, signUp } from "./_rival.mjs";
 import { measureSpacing, measureStates } from "./_spacing.mjs";
 
 const label = process.argv[2] ?? "now";
@@ -39,7 +39,7 @@ const found = new Map();
 const browser = await launchBrowser();
 
 for (const width of WIDTHS) {
-    const viewport = { width, height: HEIGHTS[width] ?? 850 }, phone = width < 600;
+    const viewport = { width, height: HEIGHTS[width] ?? 850 }, phone = width < 600, upright = phone || width === 768;
     const options = { viewport, ...(phone ? { isMobile: true, hasTouch: true } : {}) };
     const fresh = async (storage = guest()) => {
         const page = await (await browser.newContext(options)).newPage();
@@ -228,14 +228,14 @@ for (const width of WIDTHS) {
         const page = await fresh();
         await go(page, "/deck-builder/", 2000);
         await look(page, "deck-empty");
-        if (phone) { await button(page, "More").click(); await look(page, "deck-more"); await page.getByRole("menuitem", { name: "Load a deck" }).click(); } else await button(page, "Load Deck").click();
+        if (upright) { await button(page, "More").click(); await look(page, "deck-more"); await page.getByRole("menuitem", { name: "Load a deck" }).click(); } else await button(page, "Load Deck").click();
         await page.getByRole("dialog").waitFor();
         await look(page, "deck-load", { root: "[role=dialog]" });
         await page.locator(".ld__pick").nth(1).click();
         await button(page, "OK").click();
         await page.waitForTimeout(1200);
         await look(page, "deck");
-        if (phone) {
+        if (upright) {
             await button(page, /^Filters/).click();
             await page.waitForTimeout(700);
             await look(page, "deck-filters", { root: ".dp-sheet" });
@@ -328,6 +328,45 @@ for (const width of WIDTHS) {
         await page.waitForTimeout(600);
         await look(page, "duel-menu");
         await page.context().close();
+    });
+
+    // A solo run against a bot rival, each width another one of the four.
+    await scene(["rival"], async () => {
+        const who = process.env.RIVAL ?? ["kaiba", "joey", "pegasus", "yami_yugi"][WIDTHS.indexOf(width) % 4];
+        const you = await signUp(browser, `Seto${width}${Date.now().toString(36).slice(-4)}`, viewport);
+        const { series } = await you.api("POST", "/api/series", { name: "A run against a bot", mode: "solo", startSetIndex: 1, packsPerSet: 10, rival: who });
+        await you.api("POST", `/api/series/${series.id}/collection/import`, { cardIds: main, mode: "replace" });
+        const opened = await you.api("POST", `/api/series/${series.id}/packs/open`, {});
+        await you.api("POST", `/api/series/${series.id}/packs/${(opened.session ?? opened).id}/save`);
+        await you.api("PUT", `/api/series/${series.id}/decks/main`, { name: "Dragon Beatdown", mainDeck: main, extraDeck: [], sideDeck: [] });
+        const page = await you.context.newPage();
+        await seedStorage(page, { [`activeSeriesId:${(await you.api("GET", "/api/auth/me")).user.id}`]: series.id, "ygo-guide": "off" });
+        await go(page, "/record-match/", 1500);
+        await page.waitForTimeout(4500);
+        await look(page, "rival-play-talking", { states: false });
+        await page.waitForTimeout(7000);
+        await look(page, "rival-play");
+        await page.getByRole("button", { name: /^Duel / }).click();
+        await page.waitForURL(/duel/, { timeout: 60_000 });
+        await page.waitForTimeout(2500);
+        await look(page, "rival-pregame");
+        for (let i = 0; i < 60 && !(await page.locator(".df-phases").count()); i++) {
+            for (const n of ["Paper", "Duel!", "Go second"]) if (await page.getByRole("button", { name: n, exact: true }).count()) await page.getByRole("button", { name: n, exact: true }).click().catch(() => {});
+            await page.waitForTimeout(400);
+        }
+        await page.waitForTimeout(4000);
+        await look(page, "rival-duel", { states: false });
+        await page.getByRole("button", { name: "Duel menu" }).click();
+        await page.getByRole("button", { name: "Surrender", exact: true }).click();
+        await look(page, "rival-surrender", { states: false });
+        await page.getByRole("button", { name: "Surrender", exact: true }).click();
+        await page.locator(".df-result").waitFor({ timeout: 20_000 });
+        await page.waitForTimeout(5500);
+        await look(page, "rival-result");
+        await page.getByRole("button", { name: /On to game 2/ }).click();
+        await page.waitForTimeout(3500);
+        await look(page, "rival-siding");
+        await you.context.close();
     });
 
     await scene(["duo"], async () => {

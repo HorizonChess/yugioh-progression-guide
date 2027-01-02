@@ -103,6 +103,7 @@
 .ps-rays--Secret { background: repeating-conic-gradient(rgba(255, 106, 213, 0.5) 0 5deg, transparent 5deg 10deg, rgba(92, 242, 255, 0.5) 10deg 15deg, transparent 15deg 20deg, rgba(255, 224, 102, 0.5) 20deg 25deg, transparent 25deg 30deg); }
 .ps-rays svg { position: absolute; left: 50%; top: 50%; width: 46vmin; height: 46vmin; margin: -23vmin 0 0 -23vmin; }
 .ps-flash { position: fixed; inset: 0; z-index: 255; pointer-events: none; opacity: 0; }
+.ps-count { margin: 6px 0 0; font: 700 clamp(12px, 0.5vw + 9px, 15px)/1 var(--font-main); letter-spacing: 0.1em; color: #ffe08a; text-shadow: 0 1px 4px #000; }
 .ps-banner {
   position: fixed; left: 50%; top: 13%; z-index: 256; pointer-events: none; white-space: nowrap;
   font: 800 clamp(30px, 7.5vw, 66px)/1 var(--font-display); letter-spacing: 0.08em;

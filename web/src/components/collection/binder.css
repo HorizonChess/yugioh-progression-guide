@@ -7,6 +7,8 @@
 }
 .binder { position: relative; flex: 1; min-height: 0; max-height: 680px; aspect-ratio: 1.5; max-width: calc(100% - 46px); margin-right: 40px; transform-style: preserve-3d; }
 @media (max-width: 767px) { .binder { aspect-ratio: 0.74; max-width: 100%; margin: 28px 0 0; } }
+/* upright tablets: the width is what runs out, so the book keeps its shape across it (stretched tall, its pockets ran over the page titles) */
+@media (min-width: 768px) and (max-width: 1100px) and (orientation: portrait) { .binder { flex: none; width: calc(100% - 46px); max-height: none; } }
 
 /* padded leather with a stitched border, worn darker at the edges */
 .binder-shell {
@@ -184,7 +186,17 @@ button.binder-pocket { cursor: pointer; }
 .coll__drawer { position: fixed; z-index: 181; top: 0; right: 0; bottom: 0; width: min(320px, 92vw); padding: 14px 12px; overflow-y: auto; background: linear-gradient(#1a1324, #0d0a07); box-shadow: -2px 0 0 #8a6420, -20px 0 40px rgba(0, 0, 0, 0.6); transform: translateX(105%); transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .coll--filters .coll__drawer-bg { opacity: 1; pointer-events: auto; }
 .coll--filters .coll__drawer { transform: none; }
-.coll__drawer > div { width: 100% !important; }
+/* the filters in it */
+.cf { padding: 4px 6px 0; }
+.cf__head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; }
+.cf__head h2 { margin: 0; font: 800 20px/1.15 var(--font-display); letter-spacing: 0.08em; color: #ffe08a; }
+.cf__group { border-top: 1px solid rgba(224, 181, 79, 0.18); }
+.cf__toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 42px; padding: 0 4px; border: 0; background: none; cursor: pointer; color: #c7b99a; }
+.cf__toggle:hover, .cf__toggle:focus-visible, .cf__toggle[aria-expanded="true"] { color: #ffe08a; outline: none; }
+.cf__label { font: 700 12px/1 var(--font-main); letter-spacing: 0.14em; text-transform: uppercase; }
+.cf__range { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; color: #a99d80; }
+.cf__range .slots__field { min-width: 0; text-align: center; }
+.cf__sort { display: flex; flex-direction: column; gap: 10px; padding: 14px 0 4px; border-top: 1px solid rgba(224, 181, 79, 0.18); color: #c7b99a; }
 .coll__drawer-done { display: block; width: 100%; margin-top: 10px; }
 @media (max-width: 767px) {
   .coll__drawer { top: auto; left: 0; width: auto; max-height: 82vh; border-radius: 16px 16px 0 0; box-shadow: 0 -2px 0 #8a6420, 0 -20px 40px rgba(0, 0, 0, 0.6); transform: translateY(105%); padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
@@ -324,7 +336,6 @@ button.binder-pocket { cursor: pointer; }
 .cvault__rarity { overflow: hidden; text-overflow: ellipsis; }
 .cvault__rarity--short { display: none; }
 @media (max-width: 767px) { .cvault__rarity { display: none; } .cvault__rarity--short { display: inline; } }
-.cscroll__more { padding: 22px 0; text-align: center; font: 600 12px/1 var(--font-main); letter-spacing: 0.12em; text-transform: uppercase; color: rgba(199, 185, 154, 0.6); }
 .cscroll__empty { margin: 60px 0; text-align: center; font: 600 14px/1.4 var(--font-main); color: #c7b99a; }
 @media (max-width: 767px) {
   .cscroll { margin: 0 6px; padding: 0 12px 20px; border-radius: 12px 12px 0 0; }

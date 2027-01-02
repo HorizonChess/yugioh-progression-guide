@@ -1,8 +1,8 @@
-import { useEffect, type CSSProperties } from "react";
+import { useEffect, useMemo, type CSSProperties } from "react";
 import { STARTER_DECKS, borrowedDeck, type DuelState } from "@ygo/shared";
 import { alreadyLent } from "@/lib/guide/arena";
 import CartoucheButton from "@/components/ui/CartoucheButton";
-import { afterGame } from "@/lib/rival-lines";
+import { afterGame, howItEnded, rememberMatch } from "@/lib/rival-lines";
 import RivalSprite from "@/components/layout/RivalSprite";
 import { faceStyle } from "./duelist-face";
 import { uiMoment } from "@/lib/ui-sound";
@@ -19,12 +19,14 @@ const MOTES = Array.from({ length: 18 }, (_, i) => {
  * line (duel-field.css, `.df-result`). Winning a match against a duelist of the Bots Arena for the
  * first time also shows the deck it lends (`prize`).
  */
-export default function DuelResult({ result, match, rival, prize, onLeave, onNext }: {
+export default function DuelResult({ result, match, rival, board, prize, onLeave, onNext }: {
     result: NonNullable<DuelState["result"]>;
     /** The match this game is part of (a single game against the bot is a match of one). */
     match: DuelState["match"];
     /** `bot`: a practice match, which counts for nothing (a bot rival's does). */
-    rival: { name: string; bot: boolean; /** A run's bot rival has a word to say about it. */ speaks?: string };
+    rival: { name: string; bot: boolean; /** A run's bot rival has a word to say about it: who, in which run, on which set. */ speaks?: { duelist: string; run: string; set: string } };
+    /** The board as the game ended: both players' life points, and the turn. */
+    board?: { id: string; lp: [me: number, opp: number]; turn: number };
     /** The deck won by winning the match (the duelist's own, as `id:era`). */
     prize?: string;
     onLeave: (result: "win" | "loss" | "draw" | null) => void;
@@ -45,8 +47,8 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
         : m ? (winner === "me" ? "You win the match!" : winner === "opp" ? `${rival.name} wins the match` : "The match is a draw")
         : winner === "me" ? "You win!" : winner === "opp" ? `${rival.name} wins` : "A draw";
     const booked = !rival.bot && (result.calledOff ? "Nothing was recorded. You can challenge each other again."
-        : going ? "Best of 3: the series is booked when the match is decided."
-        : winner === null ? "A draw: nothing is booked on your series." : "The result is booked on your series.");
+        : going ? "Best of 3: the result counts once the match is decided."
+        : winner === null ? "A draw: it doesn't count for your run." : "It counts for your run.");
     // The deck this win lends, if the arena didn't know it as won already.
     const won = !going && !result.calledOff && winner === "me" && prize && !STARTER_DECKS.includes(prize) && !alreadyLent(prize) ? borrowedDeck(prize) : undefined;
     // The deck a win lends is heard as its line comes up.
@@ -56,7 +58,15 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
         const timer = setTimeout(() => uiMoment("unlock"), 2300);
         return () => clearTimeout(timer);
     }, [lent]);
-    const says = rival.speaks && !result.calledOff ? afterGame(rival.speaks, { over: !going, winner: going ? result.winner : winner, seed: m ? m.game + m.score[0] * 2 + m.score[1] : 0 }) : null;
+    // His word on it, chosen once (saying it marks it as heard).
+    const how = board && result.winner ? howItEnded({ winnerLp: board.lp[result.winner === "me" ? 0 : 1], turn: board.turn, reason: result.reason }) : null;
+    const speaker = result.calledOff ? undefined : rival.speaks?.duelist, whose = going ? result.winner : winner, over = !going, decider = !!m && m.score[0] > 0 && m.score[1] > 0;
+    const id = board?.id ?? "";
+    const says = useMemo(() => (speaker ? afterGame(speaker, { over, winner: whose, id, how, decider }) : null), [speaker, over, whose, id, how, decider]);
+    const run = rival.speaks?.run, set = rival.speaks?.set;
+    useEffect(() => {
+        if (speaker && over && whose && run && set) rememberMatch({ run, set, won: whose === "me", how });
+    }, [speaker, over, whose, run, set, how]);
     const tone = result.calledOff ? "quiet" : (going ? result.winner : winner) ?? "draw";
     return (
         <div className={`df-result df-result--${tone}`}>
@@ -90,7 +100,7 @@ export default function DuelResult({ result, match, rival, prize, onLeave, onNex
                 </div>
             </div>
             {/* (Once the card has unfolded.) */}
-            {says && <RivalSprite duelist={rival.speaks!} says={says} stays after={1900} />}
+            {says && <RivalSprite duelist={speaker!} says={says} stays after={1900} />}
         </div>
     );
 }

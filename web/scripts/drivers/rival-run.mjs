@@ -29,7 +29,7 @@ try {
     check(series[0].rival?.duelist === "kaiba", "the run is against Kaiba");
     check(!!series[0].rival?.shadow === shadow, shadow ? "it's a shadow match" : "it's a fair match");
     // (In person, from the right edge; then a moment for the words to be typed.)
-    const says = () => page.locator(".guide--rival.guide--on [role=note]").textContent({ timeout: 9000 }).catch(() => null);
+    const says = () => page.locator(".guide--rival.guide--on [role=note], .rival-words.is-on").textContent({ timeout: 9000 }).catch(() => null);
     const opened = await you.api("POST", `/api/series/${id}/packs/open`, {});
     const session = opened.session ?? opened;
     await you.api("POST", `/api/series/${id}/packs/${session.id}/save`);
