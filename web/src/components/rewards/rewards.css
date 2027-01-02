@@ -72,6 +72,19 @@
 @keyframes rw-dust { 0% { opacity: 0; transform: translate(0, 0); } 25% { opacity: 0.8; } 100% { opacity: 0; transform: translate(10px, -90px); } }
 @media (prefers-reduced-motion: reduce) { .rw-dust { animation: none; } }
 
+/* Phones: the page keeps to the screen. The altar takes the height that's left (the prize's words, the row of prizes and the
+   phone's own text size all vary), and it and the relic shrink together to fit, down to a size where scrolling is better. */
+@media (max-width: 767px) {
+  .rw:has(.rw-stage) { height: 100%; padding-bottom: 14px; }
+  .rw:has(.rw-stage) > * { flex-shrink: 0; }
+  .rw > .rw-stage:not(.rw-stage--bare) { flex: 0 1 min(66.2vw, 316px); min-height: 140px; container-type: size; }
+  .rw-stage:not(.rw-stage--bare) .rw-altar { --slab: min(84vw, 400px, 126cqh); }
+  .rw-stage:not(.rw-stage--bare) .rw-holder { width: calc(var(--slab) * 0.595); }
+  .rw-stage:not(.rw-stage--bare) .rw-slab { width: var(--slab); margin-top: calc(var(--slab) * -0.075); }
+  .rw-stage:not(.rw-stage--bare) .rw-altar::after { bottom: calc(var(--slab) / 3.75 * 0.78); width: calc(var(--slab) * 0.4); }
+  .rw-stage:not(.rw-stage--bare) .rw-altar--stands::after { width: calc(var(--slab) * 0.5); }
+}
+
 /* claiming: the relic plays its opening, then the reward's own flow opens */
 .rw-burst { position: absolute; left: 50%; top: 40%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 0 rgba(255, 220, 130, 0.9); animation: rw-burst 0.9s ease-out forwards; }
 @keyframes rw-burst { to { box-shadow: 0 0 0 160px rgba(255, 220, 130, 0); } }

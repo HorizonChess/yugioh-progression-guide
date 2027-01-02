@@ -194,7 +194,7 @@ export default function DeckPhone({
                 <CartoucheButton onClick={onSave} className="dp-save">Save</CartoucheButton>
             </div>
             <div className="dp-counts">
-                <span className={`dp-count ${short ? "dp-count--short" : "dp-count--ok"}`}>Main <b>{stats.total}</b>{short ? " / 40" : " / 60"}</span>
+                <span className={`dp-count ${short ? "dp-count--short" : "dp-count--ok"}`}>Main <b>{stats.total}</b></span>
                 <span className="dp-count">Extra <b>{decks.extra.length}</b></span>
                 <span className="dp-count">Side <b>{decks.side.length}</b></span>
                 <span className="dp-count db-gem db-gem--mon" title="Monsters"><i /><b>{stats.monsters}</b></span>
