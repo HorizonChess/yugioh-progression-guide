@@ -26,12 +26,13 @@ for (const file of walk(OUT)) {
 }
 
 const lines = (headers) => Object.entries(headers).map(([k, v]) => `  ${k}: ${v}`);
-const folders = readdirSync(join(WEB, "public"), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+// By kind of file: public/packs shares its name with the page /packs/, which must not be kept for a week.
+const kinds = [...new Set(walk(join(WEB, "public")).map((f) => relative(join(WEB, "public"), f).split(sep)).filter((p) => p.length > 1 && /\.\w+$/.test(p.at(-1))).map((p) => `/${p[0]}/*.${p.at(-1).split(".").pop()}`))].filter((k) => !/\.(html|txt)$/.test(k));
 // (Pages keep Cloudflare's own rule, to always check for a new version.)
 writeFileSync(join(OUT, "_headers"), [
     "/*", ...lines(securityHeaders(IMAGES)),
     "/_next/static/*", "  cache-control: public, max-age=31536000, immutable",
-    ...folders.flatMap((f) => [`/${f}/*`, "  cache-control: public, max-age=604800"]), "",
+    ...kinds.flatMap((k) => [k, "  cache-control: public, max-age=604800"]), "",
 ].join("\n"));
 
 const files = walk(OUT), bad = [];

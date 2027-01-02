@@ -39,6 +39,22 @@ To replace it: export a snapshot with ygo-selfplay's `scripts/export-app-bot.ts`
 tests and the lab scripts (search for the old name). Elo here is on the lab's own scale, from bots playing bots; it says
 nothing exact about people.
 
+### Lessons from duels against people
+
+Read a stored duel as the bot saw it with `api/scripts/review-duel.ts`. From a best of three in Legend of Blue Eyes (2027-01-02; Yugi won 2-1, much of it
+his deck and his cheats):
+
+| What he did | Why | Now |
+|---|---|---|
+| Ran 1550 ATK into the same face-up 1800 DEF wall turn after turn | The net rates attacking at 98%, "don't" near 0%, and the look-ahead only tries what the net gives 3% | Ruled out (`src/net/sense.ts`) |
+| Tributed the monster carrying Legendary Sword, not the weaker one beside it | The net isn't told which monster an Equip Spell is on | Ruled out between monsters without effects; the net itself still doesn't know |
+| Forgot what a monster was once it was face-down again | The guesses drew a new card for every face-down one | Remembered while it stays on the field |
+| Opened with 800 ATK monsters and field Spells that helped nobody | The builder undervalued attack in the first sets | The builder's `early` weights |
+| Attacked unknown face-down monsters with his only good attacker (-450, -400) | A fair guess, but he doesn't weigh how many 1800-2000 DEF walls a set has | Open |
+| Sat on Two-Pronged Attack and Sogen while losing game 1 | Not looked into yet | Open |
+
+Worth teaching the net next time it is trained: what each Equip Spell is on, and face-down monsters already seen.
+
 ## Bot rivals: how they build decks
 
 A rival (Kaiba, Joey, Pegasus or Yami Yugi) opens as many packs as the player, by the same rules, and builds only from what it pulled.
