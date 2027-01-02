@@ -498,7 +498,7 @@
 @keyframes df-result-dim { from { background-color: transparent; opacity: 0; } }
 @keyframes df-result-rays { from { opacity: 0; scale: 0.35; } }
 @keyframes df-result-turn { to { rotate: 360deg; } }
-@keyframes df-result-word { from { opacity: 0; transform: scale(1.35); letter-spacing: 0.3em; filter: blur(6px); } }
+@keyframes df-result-word { from { opacity: 0; transform: scale(1.5, 1.35); filter: blur(6px); } } /* (Never its letter-spacing: that moves the line breaks.) */
 @keyframes df-result-rule { from { opacity: 0; transform: scaleX(0); } }
 @keyframes df-result-open { from { grid-template-rows: 0fr; opacity: 0; } 30% { opacity: 1; } to { grid-template-rows: 1fr; } }
 @keyframes df-result-line { from { opacity: 0; transform: translateY(8px); } }
@@ -789,7 +789,7 @@
 .df-declare { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 12px; text-align: center; }
 .df-declare p { margin: 0; }
 .df-declare b { font: 700 clamp(18px, 3.4vw, 28px)/1.1 var(--font-techno); color: #f4d27a; text-shadow: 0 0 12px rgba(244, 210, 122, 0.45); animation: df-declare-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
-@keyframes df-declare-in { from { opacity: 0; scale: 1.6; letter-spacing: 0.3em; } }
+@keyframes df-declare-in { from { opacity: 0; scale: 1.8 1.6; } }
 
 /* What an effect wrote on a card: a gold tag across its top edge. */
 .df-note { position: absolute; left: 50%; top: -6px; translate: -50% 0; z-index: 3; max-width: calc(var(--cw) + 18px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 5px; border-radius: 3px; background: #f4d27a; color: #2a1a04; font: 700 8px/1.3 var(--font-techno); letter-spacing: 0.02em; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); pointer-events: none; animation: df-affect-in 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
