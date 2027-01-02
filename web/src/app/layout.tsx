@@ -42,7 +42,7 @@ const IMAGE_READY = `(function(){var ok=false,q=[],st;function set(t){t.setAttri
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 /** What a chat shows for a shared link (made by scripts/link-picture.mjs). */
-const PREVIEW = { url: `${SITE_URL}/link-card.jpg`, width: 1200, height: 630, alt: "Progression Road, in gold over a stone road into the light" };
+const PREVIEW = { url: `${SITE_URL}/link-cards.jpg`, width: 1200, height: 630, alt: "Progression Road, in gold under three face-down cards" };
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
