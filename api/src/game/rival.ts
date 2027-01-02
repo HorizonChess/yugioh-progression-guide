@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { ObjectId } from 'mongodb';
 import { WEIGHTS } from '@ygo/duel/deck/weights';
 import { chooseDeck, disappointing, haul, learnFrom, newMind, pickBan, pickCard, pickUnban, rethink, type Mind, type MindDeck, type Thinking } from '@ygo/duel/deck/mind';
-import { banlistAt, collectionKey, duelistById, existedByCutoff, ownedCountsById, parseCollectionKey, resolvePrizeKind, resolveSetIndex, starlightGrant, wildcardGrant, SPIN_PRIZE, type RewardEntry } from '@ygo/shared';
+import { banlistAt, collectionKey, duelistById, existedByCutoff, ownedCountsById, parseCollectionKey, resolvePrizeKind, resolveSetIndex, starlightGrant, wildcardCeiling, wildcardGrant, SPIN_PRIZE, type RewardEntry } from '@ygo/shared';
 import { whenOf } from '@ygo/duel/deck/builder';
 import { loadEngine } from '../duel/engine';
 import { dateOf } from './banlist';
@@ -205,8 +205,9 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
             return cardId === null ? null : { cardId };
         }
         // A wildcard takes one from the set; a Starlight one from every set so far.
+        const inSet = kind === 'wildcard' ? await app.catalog.cardsInSet(anchor.set_name) : [], ceiling = wildcardCeiling(inSet, anchor, reward.prizeId);
         const pool = kind === 'wildcard'
-            ? (await app.catalog.cardsInSet(anchor.set_name)).filter((c) => wildcardGrant(c, anchor, reward.prizeId))
+            ? inSet.filter((c) => wildcardGrant(c, anchor, ceiling))
             : await everyCardUpTo(anchor.tcg_date, setDates);
         const cardId = await pick(pool.map((c) => c.id));
         return cardId === null ? null : { cardId };

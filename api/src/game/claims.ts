@@ -7,6 +7,7 @@ import {
     resolveSetIndex,
     starlightGrant,
     tournamentSetFor,
+    wildcardCeiling,
     wildcardGrant,
     type CardSet,
     type PrizeKind,
@@ -119,8 +120,8 @@ function grantCard(ctx: Context, id: number, setCode: string, rarity: string): E
 
 async function wildcard(ctx: Context): Promise<Effect> {
     const id = requireCardId(ctx);
-    const card = (await ctx.catalog.cardsInSet(ctx.anchor.set_name)).find((c) => c.id === id);
-    const grant = card && wildcardGrant(card, ctx.anchor, ctx.reward.prizeId);
+    const cards = await ctx.catalog.cardsInSet(ctx.anchor.set_name), card = cards.find((c) => c.id === id);
+    const grant = card && wildcardGrant(card, ctx.anchor, wildcardCeiling(cards, ctx.anchor, ctx.reward.prizeId));
     if (!grant) throw notEligible();
     return grantCard(ctx, id, grant.setCode, grant.rarity);
 }

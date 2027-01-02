@@ -4,7 +4,7 @@
 // packs are left out. Writes the deck each would play at these sets, for ygo-selfplay's rivals-robin.ts.
 //   npx tsx scripts/deck-lab/rivals-road.ts <out.json> <first road> <roads> [sets=3,7,12,20]
 import { writeFileSync } from 'node:fs';
-import { ruleEraFor, starlightGrant, wheelPrizesFor, wildcardGrant, type PrizeId } from '@ygo/shared';
+import { ruleEraFor, starlightGrant, wheelPrizesFor, wildcardCeiling, wildcardGrant, type PrizeId } from '@ygo/shared';
 import { whenOf } from '@ygo/duel/deck/builder';
 import { chooseDeck, haul, newMind, pickCard, rethink, type Mind } from '@ygo/duel/deck/mind';
 import { WEIGHTS } from '@ygo/duel/deck/weights';
@@ -38,7 +38,7 @@ for (let road = Number(first); road < Number(first) + Number(roads); road++) {
                 if (luck) { const b = spin(); if (place(b) < place(prize)) prize = b; }
                 if (prize === 'wildcard-starlight') await take(upTo());
                 else if (prize === 'snatch-steal') await take([...all.find((x) => x !== p)!.owned.keys()]);
-                else if (prize.startsWith('wildcard')) await take(cards.filter((c) => wildcardGrant(c, set, prize)).map((c) => c.id));
+                else if (prize.startsWith('wildcard')) { const top = wildcardCeiling(cards, set, prize); await take(cards.filter((c) => wildcardGrant(c, set, top)).map((c) => c.id)); }
             }
             if (p.who === 'kaiba') for (let i = 0; i < 3; i++) await take(upTo());
         }

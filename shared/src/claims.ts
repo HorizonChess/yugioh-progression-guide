@@ -1,4 +1,4 @@
-import { isRarityAtOrBelow, wildcardRarityFloor, type PrizeId } from './rewards';
+import { compareRarity, isRarityAtOrBelow, wildcardRarityFloor, type PrizeId } from './rewards';
 import type { Card, CardSet } from './types';
 
 /*
@@ -15,14 +15,27 @@ export interface Grant {
 
 const SHORT_PRINTS = new Set(['Short Print', 'Super Short Print', 'SP']);
 
-/** A wildcard grants a card from the won set, at or below its rarity: the rarest such printing, when it has several. */
-export function wildcardGrant(card: Card, set: CardSet, prizeId: PrizeId): Grant | null {
-    const ceiling = wildcardRarityFloor(prizeId);
-    const [rarity] = (card.card_sets ?? [])
-        .filter((p) => p.set_name === set.set_name)
-        .map((p) => (SHORT_PRINTS.has(p.set_rarity) ? 'Common' : p.set_rarity))
-        .filter((r) => isRarityAtOrBelow(r, ceiling))
-        .sort((a, b) => (isRarityAtOrBelow(a, b) ? 1 : -1));
+/** The rarities `card` was printed at in `set` (a Short Print is a Common). */
+const raritiesIn = (card: Card, set: CardSet) =>
+    (card.card_sets ?? []).filter((p) => p.set_name === set.set_name).map((p) => (SHORT_PRINTS.has(p.set_rarity) ? 'Common' : p.set_rarity));
+
+/**
+ * The rarest a wildcard reaches in `set`, given the set's cards: its own rarity, or, in a set that has
+ * nothing that low (all foil, all gold), the lowest the set has. So no wildcard is ever worth nothing.
+ */
+export function wildcardCeiling(cards: readonly Card[], set: CardSet, prizeId: PrizeId): string {
+    const own = wildcardRarityFloor(prizeId);
+    let lowest: string | null = null;
+    for (const card of cards) for (const rarity of raritiesIn(card, set)) {
+        if (isRarityAtOrBelow(rarity, own)) return own;
+        if (isRarityAtOrBelow(rarity, rarity) && (lowest === null || compareRarity(rarity, lowest) < 0)) lowest = rarity;
+    }
+    return lowest ?? own;
+}
+
+/** A wildcard grants a card from the won set, at or below `ceiling` (`wildcardCeiling`): the rarest such printing, when it has several. */
+export function wildcardGrant(card: Card, set: CardSet, ceiling: string): Grant | null {
+    const [rarity] = raritiesIn(card, set).filter((r) => isRarityAtOrBelow(r, ceiling)).sort((a, b) => compareRarity(b, a));
     return rarity ? { setCode: set.set_code, rarity } : null;
 }
 

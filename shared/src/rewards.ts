@@ -210,15 +210,17 @@ export function claimedCardCaption(entry: RewardEntry): string {
  * set_rarity labels the API returns (see lib/utils.ts RARITY_ORDER); "Ultimate
  * Rare" and "Secret Rare" share the ultimate/secret tier.
  */
-const WILDCARD_RARITY_LADDER: readonly string[] = [
-    "Common",
-    "Rare",
-    "Super Rare",
-    "Ultra Rare",
-    "Ultimate Rare",
-    "Secret Rare",
-    "Starlight Rare",
-] as const;
+function rarityRank(rarity: string): number {
+    const r = rarity.toLowerCase();
+    if (r.includes('starlight')) return 7;
+    if (r.includes('ghost')) return 6; // (above every wildcard but the Starlight one)
+    if (/secret|platinum|collector/.test(r)) return 5;
+    if (r.includes('ultimate')) return 4;
+    if (/ultra|gold/.test(r)) return 3;
+    if (/common|short print|normal/.test(r) || r === 'sp') return 0; // (before "super" and "rare": Super Short Print, Normal Parallel Rare)
+    if (r.includes('super')) return 2;
+    return r.includes('rare') ? 1 : -1;
+}
 
 const WILDCARD_CEILING: Partial<Record<PrizeId, string>> = {
     "wildcard-common": "Common",
@@ -236,10 +238,10 @@ export function wildcardRarityFloor(prizeId: PrizeId): string {
     return WILDCARD_CEILING[prizeId] ?? "Common";
 }
 
+/** Below zero, zero or above as `a` is less rare than `b`, as rare, or rarer. */
+export const compareRarity = (a: string, b: string): number => rarityRank(a) - rarityRank(b);
+
 /** True if `rarity` is at or below `ceiling` on the wildcard ladder (unknown rarities excluded). */
 export function isRarityAtOrBelow(rarity: string, ceiling: string): boolean {
-    const r = WILDCARD_RARITY_LADDER.indexOf(rarity);
-    const c = WILDCARD_RARITY_LADDER.indexOf(ceiling);
-    if (r === -1 || c === -1) return false;
-    return r <= c;
+    return rarityRank(rarity) >= 0 && rarityRank(ceiling) >= 0 && compareRarity(rarity, ceiling) <= 0;
 }

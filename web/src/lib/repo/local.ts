@@ -8,6 +8,7 @@ import {
     timelineSets,
     tournamentSetFor,
     wheelPrizesFor,
+    wildcardCeiling,
     wildcardGrant,
     type Grant,
 } from "@ygo/shared";
@@ -300,8 +301,8 @@ export class LocalRepo implements GameRepository {
             switch (kind) {
                 case "wildcard": {
                     const card = pickCard();
-                    const found = (await fetchCardsInSet(anchor.set_name)).find((c) => c.id === card);
-                    return granting(found && wildcardGrant(found, anchor, reward.prizeId), card);
+                    const cards = await fetchCardsInSet(anchor.set_name), found = cards.find((c) => c.id === card);
+                    return granting(found && wildcardGrant(found, anchor, wildcardCeiling(cards, anchor, reward.prizeId)), card);
                 }
                 case "starlight": {
                     const card = pickCard();

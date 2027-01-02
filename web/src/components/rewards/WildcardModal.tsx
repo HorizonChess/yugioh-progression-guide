@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardSet, PulledCard, fetchAllSets, fetchCardsInSet } from "@/lib/api";
-import { wildcardGrant } from "@ygo/shared";
+import { wildcardCeiling, wildcardGrant } from "@ygo/shared";
 import { RewardEntry, getPrize, wildcardRarityFloor } from "@/lib/rewards";
 import { useProgression } from "@/context/ProgressionContext";
 import { ownedCountsById } from "@/lib/collection";
@@ -45,7 +45,9 @@ export default function WildcardModal({ entry, onChoose, onClose }: WildcardModa
     const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
     const [pending, setPending] = useState<GalleryItem | null>(null);
 
-    const ceiling = wildcardRarityFloor(entry.prizeId);
+    const own = wildcardRarityFloor(entry.prizeId);
+    /** What it reaches in this set: in one that's all foil, its lowest rarity. */
+    const ceiling = useMemo(() => (set ? wildcardCeiling(cards, set, entry.prizeId) : own), [cards, set, entry.prizeId, own]);
     const prizeLabel = getPrize(entry.prizeId)?.label ?? "Wildcard";
 
     useEffect(() => {
@@ -87,14 +89,14 @@ export default function WildcardModal({ entry, onChoose, onClose }: WildcardModa
                 const print = printIn(c, set);
                 if (!print) return null;
                 // Only what the wildcard covers: rarer cards aren't shown.
-                const rarity = wildcardGrant(c, set, entry.prizeId)?.rarity;
+                const rarity = wildcardGrant(c, set, ceiling)?.rarity;
                 if (!rarity) return null;
                 const card = { card: c, image: c.card_images[0]?.image_url ?? "", tier: tierOf(rarity), rarity, code: print.set_code, owned: n, ownedNote: n ? `You own ×${n}` : "Not owned yet" };
                 return { key: String(c.id), card, count: 0 };
             })
             .filter((i): i is GalleryItem => i !== null)
             .sort((a, b) => a.card.code.localeCompare(b.card.code, undefined, { numeric: true }));
-    }, [cards, set, collection, entry.prizeId]);
+    }, [cards, set, collection, ceiling]);
 
     const confirmChoice = () => {
         if (!pending || !set) return;
@@ -106,7 +108,9 @@ export default function WildcardModal({ entry, onChoose, onClose }: WildcardModa
             prizeId={entry.prizeId}
             kicker={set ? `Won on the ${set.set_name} wheel` : "Wildcard"}
             title={prizeLabel}
-            lead={<>Choose any <b>{ceiling}</b> or lower card{set ? ` from ${set.set_name}` : ""}.</>}
+            lead={ceiling === own
+                ? <>Choose any <b>{own}</b> or lower card{set ? ` from ${set.set_name}` : ""}.</>
+                : <>{set?.set_name} has nothing as low as {own}, so choose any <b>{ceiling}</b> card.</>}
             onClose={onClose}
         >
             {status === "error" ? (

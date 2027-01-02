@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tournamentSetFor, wildcardGrant } from './claims';
+import { tournamentSetFor, wildcardCeiling, wildcardGrant } from './claims';
 import type { Card, CardSet } from './types';
 
 const set = (set_name: string, tcg_date: string): CardSet => ({ set_name, set_code: 'XX', num_of_cards: 60, tcg_date });
@@ -20,10 +20,23 @@ describe('wildcardGrant', () => {
     const rise = set('Rise', '2004-10-01');
     it('grants the rarest printing the wildcard covers, whatever order they are listed in', () => {
         for (const card of [printed('Rare', 'Ultimate Rare'), printed('Ultimate Rare', 'Rare')]) {
-            expect(wildcardGrant(card, rise, 'wildcard-ultimate-secret')?.rarity).toBe('Ultimate Rare');
-            expect(wildcardGrant(card, rise, 'wildcard-super')?.rarity).toBe('Rare');
-            expect(wildcardGrant(card, rise, 'wildcard-common')).toBeNull();
+            expect(wildcardGrant(card, rise, 'Secret Rare')?.rarity).toBe('Ultimate Rare');
+            expect(wildcardGrant(card, rise, 'Super Rare')?.rarity).toBe('Rare');
+            expect(wildcardGrant(card, rise, 'Common')).toBeNull();
         }
     });
-    it('counts a Short Print as a Common', () => expect(wildcardGrant(printed('Short Print'), rise, 'wildcard-common')?.rarity).toBe('Common'));
+    it('counts a Short Print as a Common', () => expect(wildcardGrant(printed('Short Print'), rise, 'Common')?.rarity).toBe('Common'));
+
+    const reach = (prize: Parameters<typeof wildcardCeiling>[2], ...cards: Card[]) => wildcardCeiling(cards, rise, prize);
+    it('reaches its own rarity where the set has anything that low', () => {
+        expect(reach('wildcard-common', printed('Ultra Rare'), printed('Short Print'))).toBe('Common');
+        expect(reach('wildcard-rare', printed('Common'), printed('Secret Rare'))).toBe('Rare');
+    });
+    it('reaches the lowest rarity of a set that is all foil or all gold', () => {
+        expect(reach('wildcard-common', printed('Secret Rare'), printed('Super Rare'))).toBe('Super Rare');
+        expect(reach('wildcard-super', printed('Gold Secret Rare'), printed('Gold Rare'))).toBe('Gold Rare');
+        expect(wildcardGrant(printed('Gold Rare'), rise, 'Gold Rare')?.rarity).toBe('Gold Rare');
+        expect(wildcardGrant(printed('Gold Secret Rare'), rise, 'Gold Rare')).toBeNull();
+    });
+    it('never gives a Ghost Rare for less than a Starlight', () => expect(wildcardGrant(printed('Ghost Rare'), rise, 'Secret Rare')).toBeNull());
 });
