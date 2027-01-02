@@ -50,8 +50,7 @@
 @keyframes op-step { from { opacity: 0; translate: 12px 0; } }
 .op-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; text-align: left; }
 .op-name { font: 900 24px/1.1 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; color: #f5c542; text-shadow: 0 2px 8px #000; }
-.op-rating { font: 800 11px/1.2 var(--font-display); letter-spacing: 0.2em; text-transform: uppercase; color: #c9bc9a; }
-.op-rating i { font: 400 17px/1 var(--font-techno); font-style: normal; letter-spacing: 0.04em; color: #ffe08a; }
+.op-level { font: 800 11px/1.2 var(--font-display); letter-spacing: 0.2em; text-transform: uppercase; color: #c9bc9a; }
 .op-blurb { margin: 0; font: 600 14px/1.45 var(--font-main); color: #e6d9b8; }
 .op-era { font: 800 10px/1 var(--font-display); letter-spacing: 0.22em; text-transform: uppercase; color: #f5c542; }
 .op-chips { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -23,7 +23,7 @@ import "./bots-arena.css";
 
 /**
  * The Bots Arena (route: /bots-arena): practice against the bots, in the manner of chess.com's.
- * The duelists from the anime, weakest to strongest, each with their sprite, a rating, their deck
+ * The duelists from the anime, weakest to strongest, each with their sprite, a level, their deck
  * in an era of the show and your record against them; the practice bot, which plays your own deck
  * at the level you pick; and solo, to try your deck against an opponent who only passes. Practice
  * counts for nothing in the series and can be played any time, as often as you like.
@@ -304,7 +304,7 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
         <button key={key} type="button" role="radio" aria-checked={on} aria-label={label} className={`op-tile ${on ? "is-on" : ""}`} disabled={busy} onClick={() => { pick(); setDoor(true); }}>
             {face}
             <span className="op-tile__name">{label}</span>
-            <small>{sub}</small>
+            {sub && <small>{sub}</small>}
             {won && <em className="op-tile__record" aria-label={`Your record: ${won}`}>{won}</em>}
         </button>
     );
@@ -353,8 +353,8 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
                             <div className={`op-figure ${duelist ? "" : "op-figure--bot"}`}>{duelist ? <img key={duelist.id} src={sprite(duelist)} alt="" /> : choice.kind === "solo" ? <HandGlyph /> : <BotGlyph />}</div>
                             <div className="op-info">
                                 <b className="op-name">{duelist ? duelist.name : choice.kind === "solo" ? "Solo" : "Practice Bot"}</b>
-                                <span className="op-rating">
-                                    {duelist ? <><i>{duelist.rating}</i> · {LEVEL_NAMES[duelist.level]}</> : choice.kind === "solo" ? "Only passes its turns" : "Plays a copy of your deck"}
+                                <span className="op-level">
+                                    {duelist ? LEVEL_NAMES[duelist.level] : choice.kind === "solo" ? "Only passes its turns" : "Plays a copy of your deck"}
                                 </span>
                                 {choice.kind !== "solo" && <span className="op-record">Your record: <b>{mine || "no matches yet"}</b></span>}
                                 <p className="op-blurb">
@@ -434,7 +434,7 @@ export default function BotsArena({ seriesId, guest, setName, setDate, decks }: 
                                             duelist?.id === d.id,
                                             d.name,
                                             <span className="op-face" style={faceStyle(d)} />,
-                                            String(d.rating),
+                                            "",
                                             recordText(record[d.id]),
                                             () => meet({ kind: "duelist", id: d.id, era: duelist?.id === d.id && era ? era.id : d.eras[0]!.id }),
                                         ),

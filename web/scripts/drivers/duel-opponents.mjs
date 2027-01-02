@@ -1,5 +1,5 @@
 // Choosing who to practice against, chess.com style: the Bots Arena's roster (the practice
-// bot and solo, then the duelists from the anime, weakest first, each with their face and rating). Picking
+// bot and solo, then the duelists from the anime, weakest first, each with their face). Picking
 // one puts them on the stage, with their eras to choose from; the match is against them, by name,
 // and the choice is remembered for next time. A guest practice match.
 //
@@ -41,19 +41,18 @@ try {
     check(names.length === 21 && names[0] === "Practice Bot" && names[1] === "Solo", `the roster has the practice bot, solo and 19 duelists (${names.length})`);
     const groups = await page.locator(".op-group h4").allTextContents();
     check(groups.join(",") === "Practice,Beginner,Intermediate,Advanced", `grouped by strength (${groups.join(", ")})`);
-    const ratings = await page.locator(".op-tile small").allTextContents();
-    const numbers = ratings.slice(2).map(Number);
-    check(numbers.every((n, i) => i === 0 || n >= numbers[i - 1]), `weakest first (${numbers.join(" ")})`);
+    const small = await page.locator(".op-tile small").allTextContents();
+    check(small.join() === "Your deck,Test your deck", `no ratings on the tiles (${small.join(", ")})`);
     const faces = await page.locator(".op-face:not(.op-face--bot)").evaluateAll((els) => els.filter((e) => /sprites\//.test(getComputedStyle(e).backgroundImage)).length);
     check(faces === 19, `each duelist shows their face (${faces})`);
     await page.waitForTimeout(600); // (the faces fade in)
     await shot("roster");
 
-    // Joey on stage: his name, rating, level, and his three eras; Battle City chosen.
+    // Joey on stage: his name, level, and his three eras; Battle City chosen.
     await radio("Joey Wheeler").click();
     await page.locator(".op-name", { hasText: "Joey Wheeler" }).waitFor();
     check((await page.locator(".op-name").textContent()) === "Joey Wheeler", "Joey takes the stage");
-    check(/1200/.test((await page.locator(".op-rating").textContent()) ?? "") && /Normal/.test((await page.locator(".op-rating").textContent()) ?? ""), "with his rating and level");
+    check((await page.locator(".op-level").textContent()) === "Normal", "with his level, and no rating");
     const figure = page.locator(".op-figure img");
     check(/joey_neutral_transparent/.test((await figure.getAttribute("src")) ?? ""), "and his sprite");
     const eras = page.getByRole("radiogroup", { name: "Joey's deck", exact: true }).getByRole("radio");

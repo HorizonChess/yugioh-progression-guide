@@ -3,7 +3,7 @@ import decks from './duelist-decks.json';
 
 /**
  * The duelists you can practice against, in the manner of chess.com's bots: each from the anime,
- * with a sprite, a strength of their own (the bot's level, shown as a rating) and the deck they
+ * with a sprite, a strength of their own (the bot's level) and the deck they
  * played in an era of the show. The decks are as fans rebuilt them on YGOPRODeck ("Anime Decks"),
  * from cards printed before the progression's cutoff: anime cards were mostly printed years later,
  * so a duelist plays their deck whatever set the series has reached.
@@ -32,8 +32,7 @@ export interface Duelist {
     name: string;
     /** The sprite under /sprites/. */
     sprite: string;
-    /** For show, chess.com style; the level is what decides how it plays. */
-    rating: number;
+    /** How well the bot underneath plays. */
     level: BotLevel;
     /** One line about how they duel. */
     blurb: string;
@@ -48,27 +47,27 @@ const comp = (deckNum: number, name: string, author: string, format: string, pla
 /** Weakest first. */
 export const DUELISTS: readonly Duelist[] = [
     {
-        id: 'serenity', name: 'Serenity Wheeler', sprite: 'serenity_neutral_transparent', rating: 400, level: 'easy',
+        id: 'serenity', name: 'Serenity Wheeler', sprite: 'serenity_neutral_transparent', level: 'easy',
         blurb: 'Gentle fairies and witches, and St. Joan when it counts.',
         eras: [era('vw', VW, 107274, "Serenity Wheeler's character deck", 'zcgreenprofile')],
     },
     {
-        id: 'tea', name: 'Téa Gardner', sprite: 'tea_neutral_transparent', rating: 450, level: 'easy',
+        id: 'tea', name: 'Téa Gardner', sprite: 'tea_neutral_transparent', level: 'easy',
         blurb: 'Fairies and friendship: she wins by holding on.',
         eras: [era('bc', BC, 335327, 'Téa Gardner Deck', 'LC Playmaker')],
     },
     {
-        id: 'tristan', name: 'Tristan Taylor', sprite: 'tristan_neutral_transparent', rating: 500, level: 'easy',
+        id: 'tristan', name: 'Tristan Taylor', sprite: 'tristan_neutral_transparent', level: 'easy',
         blurb: 'Robolady, Roboyarou and a lot of heart.',
         eras: [era('vw', VW, 106974, "Tristan Taylor's character deck (Virtual World version)", 'zcgreenprofile')],
     },
     {
-        id: 'mokuba', name: 'Mokuba Kaiba', sprite: 'mokuba_neutral_transparent', rating: 600, level: 'easy',
+        id: 'mokuba', name: 'Mokuba Kaiba', sprite: 'mokuba_neutral_transparent', level: 'easy',
         blurb: 'Dueling the way his big brother taught him.',
         eras: [era('dk', DK, 700890, 'Duelist Kingdom - Mokuba Kaiba', 'WormPrince')],
     },
     {
-        id: 'rex', name: 'Rex Raptor', sprite: 'rex_neutral_transparent', rating: 700, level: 'easy',
+        id: 'rex', name: 'Rex Raptor', sprite: 'rex_neutral_transparent', level: 'easy',
         blurb: 'Dinosaurs. Big ones. He attacks first and thinks later.',
         eras: [
             era('dk', DK, 22672, 'Rex Raptor (Duelist Kingdom) Deck', 'kale115'),
@@ -76,7 +75,7 @@ export const DUELISTS: readonly Duelist[] = [
         ],
     },
     {
-        id: 'weevil', name: 'Weevil Underwood', sprite: 'weevil_neutral_transparent', rating: 750, level: 'easy',
+        id: 'weevil', name: 'Weevil Underwood', sprite: 'weevil_neutral_transparent', level: 'easy',
         blurb: 'Insects, traps and a plan he is very proud of.',
         eras: [
             era('dk', DK, 22669, 'Weevil Underwood (Duelist Kingdom) Deck', 'kale115'),
@@ -84,12 +83,12 @@ export const DUELISTS: readonly Duelist[] = [
         ],
     },
     {
-        id: 'duke', name: 'Duke Devlin', sprite: 'duke_neutral_transparent', rating: 900, level: 'normal',
+        id: 'duke', name: 'Duke Devlin', sprite: 'duke_neutral_transparent', level: 'normal',
         blurb: 'Dice, machines and a gambler\'s nerve.',
         eras: [era('bc', BC, 193275, '08 - Duke Devlin (LUCKY DICE)', 'Heragorns')],
     },
     {
-        id: 'keith', name: 'Bandit Keith', sprite: 'keith_neutral_transparent', rating: 1000, level: 'normal',
+        id: 'keith', name: 'Bandit Keith', sprite: 'keith_neutral_transparent', level: 'normal',
         blurb: 'Machines, 7 Completed and no manners at all.',
         eras: [
             era('dk', DK, 22717, 'Bandit Keith (Duelist Kingdom) Deck', 'kale115'),
@@ -97,12 +96,12 @@ export const DUELISTS: readonly Duelist[] = [
         ],
     },
     {
-        id: 'bakura', name: 'Bakura Ryou', sprite: 'bakura_neutral_transparent', rating: 1050, level: 'normal',
+        id: 'bakura', name: 'Bakura Ryou', sprite: 'bakura_neutral_transparent', level: 'normal',
         blurb: 'Polite, quiet, and his deck is full of ghosts.',
         eras: [era('bc', BC, 153201, 'Ryou Bakura Deck', 'Captain Cookie')],
     },
     {
-        id: 'mai', name: 'Mai Valentine', sprite: 'mai_neutral_transparent', rating: 1100, level: 'normal',
+        id: 'mai', name: 'Mai Valentine', sprite: 'mai_neutral_transparent', level: 'normal',
         blurb: 'Harpie Ladies, and she always knows what you hold.',
         eras: [
             era('dk', DK, 22675, 'Mai Valentine (Duelist Kingdom) Deck', 'kale115',
@@ -114,7 +113,7 @@ export const DUELISTS: readonly Duelist[] = [
         ],
     },
     {
-        id: 'joey', name: 'Joey Wheeler', sprite: 'joey_neutral_transparent', rating: 1200, level: 'normal',
+        id: 'joey', name: 'Joey Wheeler', sprite: 'joey_neutral_transparent', level: 'normal',
         blurb: 'Warriors, dice and coins: he never counts himself out.',
         eras: [
             era('dk', DK, 22681, 'Joey Wheeler (Duelist Kingdom) Deck', 'kale115',
@@ -126,24 +125,24 @@ export const DUELISTS: readonly Duelist[] = [
         ],
     },
     {
-        id: 'marik', name: 'Marik Ishtar', sprite: 'marik_neutral_transparent', rating: 1300, level: 'normal',
+        id: 'marik', name: 'Marik Ishtar', sprite: 'marik_neutral_transparent', level: 'normal',
         blurb: 'Slimes, traps and a god card he can\'t wait to show you.',
         eras: [era('bc', BC, 22729, 'Marik Ishtar (Battle City) Deck', 'kale115',
             comp(60994, 'The Winged Dragon of Ra', 'IAMNOTANOOB', META, 'the 2017 meta'))],
     },
     {
-        id: 'ishizu', name: 'Ishizu Ishtar', sprite: 'ishizu_neutral_transparent', rating: 1450, level: 'hard',
+        id: 'ishizu', name: 'Ishizu Ishtar', sprite: 'ishizu_neutral_transparent', level: 'hard',
         blurb: 'She has seen how the duel ends. Your Graveyard is hers.',
         eras: [era('bc', BC, 107419, "Ishizu Ishtar's character deck", 'zcgreenprofile')],
     },
     {
-        id: 'pegasus', name: 'Maximillion Pegasus', sprite: 'pegasus_neutral_transparent', rating: 1600, level: 'hard',
+        id: 'pegasus', name: 'Maximillion Pegasus', sprite: 'pegasus_neutral_transparent', level: 'hard',
         blurb: 'Toon World, Relinquished, and he reads you like a book.',
         eras: [era('dk', DK, 22690, 'Pegasus Deck', 'kale115',
             comp(276029, 'Toon GOAT', 'DoesMachines', GOAT, 'Goat format, 2005'))],
     },
     {
-        id: 'yami_bakura', name: 'Yami Bakura', sprite: 'yami_bakura_neutral_transparent', rating: 1750, level: 'hard',
+        id: 'yami_bakura', name: 'Yami Bakura', sprite: 'yami_bakura_neutral_transparent', level: 'hard',
         blurb: 'Occult cards and cruel tricks. He enjoys this.',
         eras: [
             era('dk', DK, 22684, 'Bakura (Duelist Kingdom) Deck', 'kale115'),
@@ -151,13 +150,13 @@ export const DUELISTS: readonly Duelist[] = [
         ],
     },
     {
-        id: 'yami_marik', name: 'Yami Marik', sprite: 'yami_marik_neutral_transparent', rating: 1900, level: 'hard',
+        id: 'yami_marik', name: 'Yami Marik', sprite: 'yami_marik_neutral_transparent', level: 'hard',
         blurb: 'The Winged Dragon of Ra, and pain for the loser.',
         eras: [era('bc', BC, 24569, 'Yami Marik - Battle City', 'AkaiRosé',
             comp(252443, 'goat burn', 'snoreos', GOAT, 'Goat format, 2005'))],
     },
     {
-        id: 'yugi', name: 'Yugi Muto', sprite: 'yugi_muto_neutral_transparent', rating: 1950, level: 'hard',
+        id: 'yugi', name: 'Yugi Muto', sprite: 'yugi_muto_neutral_transparent', level: 'hard',
         blurb: 'Dark Magician Girl and the heart of the cards, dueling as himself.',
         eras: [
             era('cd', CD, 65296, 'Yugi Muto Ceremonial Character Deck ( Rivals of The Pharaoh)', 'meecho96',
@@ -167,7 +166,7 @@ export const DUELISTS: readonly Duelist[] = [
         ],
     },
     {
-        id: 'kaiba', name: 'Seto Kaiba', sprite: 'kaiba_neutral_transparent', rating: 2000, level: 'hard',
+        id: 'kaiba', name: 'Seto Kaiba', sprite: 'kaiba_neutral_transparent', level: 'hard',
         blurb: 'Three Blue-Eyes White Dragons, and no patience for friendship speeches.',
         eras: [
             era('dk', DK, 22678, 'Seto Kaiba (Duelist Kingdom) Deck', 'kale115',
@@ -181,7 +180,7 @@ export const DUELISTS: readonly Duelist[] = [
         ],
     },
     {
-        id: 'yami_yugi', name: 'Yami Yugi', sprite: 'yami_yugi_neutral_transparent', rating: 2100, level: 'hard',
+        id: 'yami_yugi', name: 'Yami Yugi', sprite: 'yami_yugi_neutral_transparent', level: 'hard',
         blurb: 'The King of Games. He believes in his deck, and his deck answers.',
         eras: [
             era('dk', DK, 22693, 'Yugi Muto (Duelist Kingdom) Deck', 'kale115',

@@ -185,7 +185,7 @@ each other headless (`match.ts`, `trace.ts`) and flags any harmful pick of the b
 ## Duelists from the anime (shared/src/duel/duelists.ts; page, `OpponentPicker`)
 
 Besides the practice bot (a mirror of your deck at the level you pick), you can practice against
-the anime's duelists, chosen as on chess.com: each has a sprite, a rating, a level of their own
+the anime's duelists, chosen as on chess.com: each has a sprite, a level of their own
 (Easy, Normal or Hard, the bot underneath) and their deck in one or more eras of the show. The
 decks are fans' rebuilds from YGOPRODeck's "Anime Decks", picked for being faithful and made only
 of cards out in the TCG before the cutoff; `api/scripts/build-duelists.ts` fetches and checks them
