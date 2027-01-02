@@ -1,6 +1,7 @@
 "use client";
 
 import { tourOnRoad, useReplays } from "@/lib/guide/welcome";
+import { rivalOf } from "@/lib/rival";
 import { useTour } from "@/lib/guide/useTour";
 import { guide } from "@/lib/guide/store";
 import { shadowRoadLine } from "@/lib/guide/shadow";
@@ -115,6 +116,7 @@ export default function Timeline() {
         );
     }
 
+    const shadowPlate = shadowRival && <p className="shadow-plate"><b>Shadow match</b> vs {rivalOf(series, null)?.name}</p>;
     const matchFor = (set: CardSet) => matchHistory.find((m) => m.packName === set.set_name);
 
     if (isPhone) {
@@ -122,6 +124,7 @@ export default function Timeline() {
             <main className="h-full w-full overflow-hidden text-white grid grid-rows-[minmax(0,1fr)_auto]">
                 <TimelineRoad sets={sets} currentSetIndex={currentSetIndex} matchFor={matchFor} />
                 <nav className="road-dock" aria-label="Stage actions">
+                    {shadowPlate}
                     <CartoucheButton href={`/packs?set=${currentSetIndex}`} onClick={() => launchFlight(currentSetIndex)}>Open Packs</CartoucheButton>
                     <CartoucheButton href="/record-match">Play / Record</CartoucheButton>
                     <div className="road-dock__small">
@@ -183,6 +186,7 @@ export default function Timeline() {
             {/* Row 2: Bottom HUD — actions and scoreboard. All vh-driven so it
                 compresses on short screens. */}
             <footer className="relative flex flex-col items-center gap-[clamp(0.5rem,2vh,1.5rem)] px-6 pb-[clamp(0.5rem,2vh,1.5rem)]">
+                {shadowPlate}
                 <div className="flex flex-wrap justify-center gap-[clamp(1rem,2vw,1.5rem)]">
                     <CartoucheButton href={`/packs?set=${currentSetIndex}`} onClick={() => launchFlight(currentSetIndex)} className="w-[clamp(11rem,min(16vw,24vh),15rem)]">
                         Open Packs
