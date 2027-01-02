@@ -125,6 +125,14 @@ export default function PackStageView({
         setSound(!sound);
     };
 
+    /** The close-up moves on to the next card that's face up (one still face down stays a surprise). */
+    const stepTo = (dir: 1 | -1) => {
+        if (inspected === null) return undefined;
+        let i = inspected + dir;
+        while (pack[i] && !flippedCards.has(i)) i += dir;
+        return pack[i] ? () => (setInspected(i), stage.current?.show(i)) : undefined;
+    };
+
     return (
         <div className="ps-view h-full w-full flex flex-col min-h-0">
             <header className="ps-head flex items-center justify-between gap-3 px-3 md:px-4 pt-2 pb-2 shrink-0">
@@ -169,6 +177,8 @@ export default function PackStageView({
                     mark
                     from={() => stage.current?.cardAt(inspected)}
                     onClose={() => setInspected(null)}
+                    onPrev={stepTo(-1)}
+                    onNext={stepTo(1)}
                 />
             )}
         </div>
