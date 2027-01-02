@@ -25,7 +25,8 @@ async function stored(request, env, key) {
     })) headers.set(name, value);
     if (request.method === "HEAD") return new Response(null, { headers });
     // (No body: the browser's own copy is still the same.)
-    return "body" in file && file.body ? new Response(file.body, { headers }) : new Response(null, { status: 304, headers });
+    // ("manual": the engine's data is stored gzipped and goes out as it is, not gzipped a second time.)
+    return "body" in file && file.body ? new Response(file.body, { headers, ...(headers.has("content-encoding") ? { encodeBody: "manual" } : {}) }) : new Response(null, { status: 304, headers });
 }
 
 const worker = {
