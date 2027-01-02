@@ -8,3 +8,6 @@ export const ABOUT = "Open booster packs in the order they came out, build decks
 
 /** The words that say whose game this isn't: on the title screen, the menu's footer and the terms. */
 export const FAN_NOTICE = "Unofficial fan project. Not affiliated with or endorsed by Konami. Yu-Gi-Oh! is a trademark of its owners.";
+
+/** Where the game is played: a shared link's picture needs its full address. */
+export const SITE_URL = "https://ygo.progression-road.workers.dev";

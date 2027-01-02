@@ -15,7 +15,7 @@ import LongPressDetails from "@/components/card/LongPressDetails";
 import UiSound from "@/components/layout/UiSound";
 import BackgroundMusic from "@/components/layout/BackgroundMusic";
 import PushLanding from "@/components/layout/PushLanding";
-import { ABOUT } from "@/lib/about";
+import { ABOUT, SITE_URL } from "@/lib/about";
 
 
 // The visible height, as --app-h: it follows the browser's own bars as they slide in and out, but
@@ -41,9 +41,15 @@ const IMAGE_READY = `(function(){var ok=false,q=[],st;function set(t){t.setAttri
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
+/** What a chat shows for a shared link (made by scripts/link-picture.mjs). */
+const PREVIEW = { url: `${SITE_URL}/link-preview.jpg`, width: 1200, height: 630, alt: "Progression Road, in gold on a carved stone wall" };
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "YGO Progression Road",
   description: ABOUT,
+  openGraph: { type: "website", siteName: "YGO Progression Road", title: "YGO Progression Road", description: ABOUT, url: SITE_URL, images: [PREVIEW] },
+  twitter: { card: "summary_large_image", title: "YGO Progression Road", description: ABOUT, images: [PREVIEW] },
   // Installed on a phone's home screen it opens as an app (the manifest: app/manifest.ts).
   applicationName: "YGO Road",
   appleWebApp: { capable: true, title: "YGO Road", statusBarStyle: "black" },
