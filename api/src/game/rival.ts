@@ -40,7 +40,7 @@ const BOUGHT = 3;
 const BEST_PRIZES = ['wildcard-starlight', 'snatch-steal', 'wildcard-ultimate-secret', 'wildcard-ultra', 'wildcard-super'];
 const place = (id: string) => (BEST_PRIZES.indexOf(id) + 1 || BEST_PRIZES.length + 1);
 
-/** Lets the server answer others between its thoughts. */
+/** Lets the server answer others between its thoughts (when someone waits for it to be done: see `hurry`). */
 const breathe = () => new Promise<void>((done) => setImmediate(done));
 
 /** The other side of a run: the duo rival, or the bot rival of a solo one. */
@@ -49,8 +49,9 @@ export function otherPlayer(series: SeriesDoc, userId: ObjectId): ObjectId | nul
 }
 
 export interface RivalMinder {
-    /** Gets the rival ready for the set being played: packs opened, prizes claimed, decks built. One at a time per run. */
-    ready(seriesId: ObjectId): Promise<void>;
+    /** Gets the rival ready for the set being played: packs opened, prizes claimed, decks built. One at a time per run.
+     *  `patient`: no one is waiting for it yet, so it steps aside for every other request (its thinking is heavy, and the server small). */
+    ready(seriesId: ObjectId, patient?: boolean): Promise<void>;
     /** The deck it brings to its next match (after `ready`), and how good it plays. */
     deckFor(series: SeriesDoc): Promise<MindDeck | null>;
     /** A match is over and booked: what it learned from it, and its prize. */
@@ -59,6 +60,8 @@ export interface RivalMinder {
 
 export function createRivalMinder(app: FastifyInstance): RivalMinder {
     const queues = new Map<string, Promise<void>>();
+    /** Runs whose player waits for the rival to be ready. */
+    const hurry = new Set<string>();
     const serial = (seriesId: ObjectId, task: () => Promise<void>): Promise<void> => {
         const id = seriesId.toHexString();
         const run = (queues.get(id) ?? Promise.resolve()).then(task, task);
@@ -77,7 +80,7 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
     /** How it thinks at this point of the run: by the year and the banlist of the set being played. */
     async function thinkingAt(series: SeriesDoc): Promise<Thinking> {
         const date = await dateOf(app, series);
-        return { weights: WEIGHTS, rng: cryptoRng, breathe, ...(date ? { when: whenOf(date) } : {}), ...(lucky(series) ? { lucky: true } : {}) };
+        return { weights: WEIGHTS, rng: cryptoRng, breathe: () => (hurry.has(series._id.toHexString()) ? breathe() : app.quiet(1000)), ...(date ? { when: whenOf(date) } : {}), ...(lucky(series) ? { lucky: true } : {}) };
     }
 
     async function load(seriesId: ObjectId) {
@@ -240,12 +243,21 @@ export function createRivalMinder(app: FastifyInstance): RivalMinder {
     }
 
     return {
-        ready: (seriesId) => serial(seriesId, async () => {
-            await claim(seriesId);
-            await shop(seriesId);
-            await open(seriesId);
-            await thinkAgain(seriesId);
-        }),
+        async ready(seriesId, patient = false) {
+            const id = seriesId.toHexString();
+            if (!patient) hurry.add(id);
+            try {
+                await serial(seriesId, async () => {
+                    if (!hurry.has(id)) await app.quiet(3000);
+                    await claim(seriesId);
+                    await shop(seriesId);
+                    await open(seriesId);
+                    await thinkAgain(seriesId);
+                });
+            } finally {
+                if (!patient) hurry.delete(id);
+            }
+        },
         async deckFor(series) {
             const at = await load(series._id);
             return at?.player.mind ? chooseDeck(at.player.mind) : null;

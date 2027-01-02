@@ -23,6 +23,7 @@ export default function OpeningSummary({
     packCount,
     ownedCount,
     onSave,
+    saving = false,
     onBack,
     onOpenMore,
     onReroll,
@@ -38,6 +39,8 @@ export default function OpeningSummary({
     /** How many of a card the player had before this opening. */
     ownedCount: (id: number) => number;
     onSave: () => void;
+    /** The cards are on their way into the collection. */
+    saving?: boolean;
     onBack: () => void;
     onOpenMore?: () => void;
     onReroll?: () => void;
@@ -100,9 +103,9 @@ export default function OpeningSummary({
             <CardGallery items={items} onLook={stage === undefined ? undefined : (c) => guide.say(cardTip(c, stage, seed()))} />
 
             <nav className="haul__dock" aria-label="Finish opening">
-                <CartoucheButton onClick={onSave} next className="haul__btn">{saveLabel}</CartoucheButton>
-                {onOpenMore && <CartoucheButton onClick={onOpenMore} className="haul__btn">Open More</CartoucheButton>}
-                {onReroll && <CartoucheButton onClick={onReroll} className="haul__btn">Reroll</CartoucheButton>}
+                <CartoucheButton onClick={onSave} next disabled={saving} className="haul__btn">{saving ? "Saving…" : saveLabel}</CartoucheButton>
+                {onOpenMore && <CartoucheButton onClick={onOpenMore} disabled={saving} className="haul__btn">Open More</CartoucheButton>}
+                {onReroll && <CartoucheButton onClick={onReroll} disabled={saving} className="haul__btn">Reroll</CartoucheButton>}
                 <Link href="/timeline" onClick={(e) => (e.preventDefault(), onBack())} className="haul__back">{backLabel}</Link>
             </nav>
         </div>

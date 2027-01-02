@@ -155,8 +155,11 @@ function PacksPageContent() {
         }
     };
 
+    // Putting the cards away takes the server a moment: the buttons say so, and a second press does nothing.
+    const [saving, setSaving] = useState(false);
     const handleSaveAndContinue = async () => {
-        if (!openingId.current) return;
+        if (!openingId.current || saving) return;
+        setSaving(true);
         try {
             await flushFlips();
             await saveOpening(openingId.current);
@@ -165,13 +168,15 @@ function PacksPageContent() {
             tour.did("packs", { quiet: true });
             router.push("/collection");
         } catch (error) {
+            setSaving(false);
             alertRepoError(error);
         }
     };
 
     /** Back to the store for more: what was just opened goes into the collection first. */
     const handleOpenMore = async () => {
-        if (!openingId.current) return;
+        if (!openingId.current || saving) return;
+        setSaving(true);
         try {
             await flushFlips();
             await saveOpening(openingId.current);
@@ -181,6 +186,7 @@ function PacksPageContent() {
         } catch (error) {
             alertRepoError(error);
         }
+        setSaving(false);
     };
 
     const handleReroll = async () => {
@@ -298,6 +304,7 @@ function PacksPageContent() {
                     packCount={pack.packsToOpen.length}
                     ownedCount={ownedCount}
                     onSave={handleSaveAndContinue}
+                    saving={saving}
                     onBack={handleDiscardAndExit}
                     onOpenMore={repo.freePacks ? handleOpenMore : undefined}
                     onReroll={hasTicket ? handleReroll : undefined}

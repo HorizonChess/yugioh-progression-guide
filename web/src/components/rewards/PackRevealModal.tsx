@@ -21,7 +21,7 @@ interface PackRevealModalProps {
     opening: Opening;
     onFlip: (flipped: number[]) => void;
     /** Adds the cards to the collection, then the modal closes. */
-    onCollect: () => void;
+    onCollect: () => void | Promise<void>;
     onClose: () => void;
 }
 
@@ -40,6 +40,13 @@ export default function PackRevealModal({ opening, onFlip, onCollect, onClose }:
     const [set, setSet] = useState<CardSet | null>(null);
     const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
     const pack = usePackOpening(onFlip);
+    const [saving, setSaving] = useState(false);
+    const collect = async () => {
+        if (saving) return;
+        setSaving(true);
+        await onCollect();
+        setSaving(false);
+    };
 
     useEffect(() => {
         let cancelled = false;
@@ -87,7 +94,8 @@ export default function PackRevealModal({ opening, onFlip, onCollect, onClose }:
                         cards={pack.allOpenedCards}
                         packCount={pack.packsToOpen.length}
                         ownedCount={(id) => owned.get(id) ?? 0}
-                        onSave={onCollect}
+                        onSave={collect}
+                        saving={saving}
                         onBack={onClose}
                         saveLabel="Add to Collection"
                         backLabel="Not now"
