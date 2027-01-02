@@ -50,6 +50,10 @@ writeFileSync(join(OUT, "_headers"), [
     ...kinds.flatMap((k) => [k, "  cache-control: public, max-age=604800"]), "",
 ].join("\n"));
 
+// The Worker, and what goes through it (cloudflare/pages/wrangler.jsonc).
+copyFileSync(join(WEB, "cloudflare", "worker.js"), join(OUT, "_worker.js"));
+writeFileSync(join(OUT, "_routes.json"), JSON.stringify({ version: 1, include: ["/api/*", "/store/*"], exclude: [] }));
+
 const files = walk(OUT), bad = [];
 if (files.length > MAX_FILES) bad.push(`${files.length} files: the free plan takes ${MAX_FILES}`);
 for (const f of files) {

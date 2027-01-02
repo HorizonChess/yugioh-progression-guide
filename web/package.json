@@ -8,7 +8,7 @@
     "prebuild": "node scripts/copy-ort.mjs",
     "build": "next build",
     "build:cloudflare": "node scripts/cloudflare-build.mjs",
-    "deploy:cloudflare": "npx --yes wrangler@4 deploy",
+    "deploy:cloudflare": "npx --yes wrangler@4 --cwd cloudflare/pages pages deploy --branch main",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

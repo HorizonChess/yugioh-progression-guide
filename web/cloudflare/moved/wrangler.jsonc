@@ -1,0 +1,9 @@
+// The site's first address on Cloudflare, https://ygo.progression-road.workers.dev: it sends people on to the new one (../pages).
+//   npx --yes wrangler@4 --cwd cloudflare/moved deploy      (from web/; once: it changes only if the address does)
+{
+    "name": "ygo",
+    "main": "worker.js",
+    "compatibility_date": "2026-12-01",
+    "r2_buckets": [{ "binding": "STORE", "bucket_name": "yugioh-cards" }],
+    "vars": { "API_ORIGIN": "https://ygo-progression.onrender.com", "HOME": "https://ygo-progression.pages.dev" }
+}

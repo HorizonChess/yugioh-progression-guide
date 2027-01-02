@@ -1,0 +1,11 @@
+// The site on Cloudflare Pages, https://ygo-progression.pages.dev: `npm run build:cloudflare -w web`, then `npm run deploy:cloudflare -w web`.
+// (The build puts ../worker.js and its routes beside the files: /api/* and /store/* go through it. Everything else is a file: those
+// requests are free and unlimited, the Worker's are 100,000 a day.)
+{
+    "name": "ygo-progression",
+    "pages_build_output_dir": "../../out",
+    "compatibility_date": "2026-12-01",
+    // The card pictures and the duel engine's data.
+    "r2_buckets": [{ "binding": "STORE", "bucket_name": "yugioh-cards" }],
+    "vars": { "API_ORIGIN": "https://ygo-progression.onrender.com" }
+}

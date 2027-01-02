@@ -40,7 +40,7 @@ services:
       # Entered in the Render dashboard, never committed (Render asks for each one).
       - key: MONGODB_URI
         sync: false
-      # The site's own address, https://ygo.progression-road.workers.dev (Cloudflare serves it and passes /api on
+      # The site's own address, https://ygo-progression.pages.dev (Cloudflare serves it and passes /api on
       # to this service, web/cloudflare/worker.js). Pages opened at this service's address go there, and email links and the Google redirect are built from it.
       - key: PUBLIC_URL
         sync: false
