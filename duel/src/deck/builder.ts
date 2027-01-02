@@ -34,6 +34,8 @@ export interface DeckWeights {
     /** What a card is worth beyond its traits, by its passcode. */
     cards: Record<string, number>;
     /** What each kind of deck (plans.ts) is worth beyond its cards, for a whole one. */ kinds?: Record<string, number>;
+    /** What counts for more in the game's first years (`earlyAt`): `atk` and `def` of a monster without Tributes, per 1000 over the usual body's 1200 and 1000 (which monsters, not how many); `big`, of one with; `arms`, a field or equip Spell, as far as the monsters suit it; and `monsters`, how much of the price of many monsters is let off. */
+    early?: Record<'atk' | 'def' | 'big' | 'arms' | 'monsters', number>;
 }
 
 export interface BuiltDeck { main: number[]; extra: number[]; side: number[]; /** The kind of deck it is (plans.ts), if people play one like it. */ plan?: string }
@@ -74,10 +76,21 @@ export function traitsOf(p: Profile, now?: number): Record<(typeof TRAITS)[numbe
     };
 }
 
-const cardWorth = (p: Profile, w: DeckWeights, now?: number) => {
+/**
+ * How much the game is still a matter of attack, 0 to 1. In the first sets there's hardly an effect to play: the bigger monster
+ * wins, a wall holds, and a deck is mostly monsters for want of anything better. That passes quickly: about 0.8 in the first set,
+ * half that by the fourth (at full weight there, decks lost 58% of their duels), and next to nothing two years on.
+ */
+export const earlyAt = (now?: number): number => (now ? Math.max(0, Math.min(1, (2005 - now) / 3)) ** 3 : 0);
+
+const cardWorth = (p: Profile, w: DeckWeights, now?: number, phase = 0) => {
     const t = traitsOf(p, now);
     let v = w.cards[p.canon] ?? 0;
     for (const k of TRAITS) v += t[k] * (w.traits[k] ?? 0);
+    const early = w.early ? phase : 0;
+    if (early && p.type & T.MONSTER && !p.special) v += early * (p.level <= 4 ? (w.early!.atk * (p.atk - 1200) + w.early!.def * Math.max(0, p.def - 1000)) / 1000 : (w.early!.big * (p.atk - 1800)) / 1000);
+    // (200 more attack is a whole class of monster then. How well it suits the deck multiplies it: `live`.)
+    if (early && p.type & T.SPELL && p.type & (T.FIELD | T.EQUIP) && p.links.some((l) => (l.role === 'boost' || l.role === 'equip') && isParticular(l))) v += early * w.early!.arms;
     return v;
 };
 
@@ -138,6 +151,8 @@ export interface Pool {
     packages: { i: number; want: number }[][];
     /** The year it's built in. */
     now: number;
+    /** How early in the game's life it is (`earlyAt`). */
+    early: number;
 }
 
 /** `with`: who it's seen with (`want` copies), how much each counts; `always`: what the Extra Deck gives of it; `all`: what full company would be. */
@@ -173,8 +188,8 @@ function companies(cards: readonly Profile[], max: readonly number[], extras: re
 }
 
 /** When a deck is built: the year, and the banlist's copies per card. Without it the cards say the year, and three of each may be played. */
-export interface When { year: number; limits?: ReadonlyMap<number, number> }
-export const whenOf = (date: string): When => ({ year: Number(date.slice(0, 4)), limits: copyLimitsAt(date) });
+export interface When { year: number; /** How early in the game's life (`earlyAt`), by the day: the first year changes fast. */ early?: number; limits?: ReadonlyMap<number, number> }
+export const whenOf = (date: string): When => ({ year: Number(date.slice(0, 4)), early: earlyAt(Number(date.slice(0, 4)) + (Number(date.slice(5, 7)) - 1) / 12), limits: copyLimitsAt(date) });
 
 /** Prepares `owned` (passcode → copies) for building, without the cards in `banned`. */
 export function poolOf(engine: Engine, owned: ReadonlyMap<number, number>, banned: ReadonlySet<number> = new Set(), when?: When): Pool {
@@ -190,10 +205,10 @@ export function poolOf(engine: Engine, owned: ReadonlyMap<number, number>, banne
     const all = [...byName.values()];
     if (when?.limits) for (const x of all) x.n = Math.min(x.n, copiesAllowed(when.limits, x.p.code));
     const now = when?.year ?? timeOf(all.map((x) => x.p));
-    return wire(engine, all.filter((x) => !(x.p.type & EXTRA_TYPES)), all.filter((x) => x.p.type & EXTRA_TYPES).map((x) => x.p), now);
+    return wire(engine, all.filter((x) => !(x.p.type & EXTRA_TYPES)), all.filter((x) => x.p.type & EXTRA_TYPES).map((x) => x.p), now, when?.early ?? earlyAt(now));
 }
 
-function wire(engine: Engine, mains: { p: Profile; n: number }[], extras: Profile[], now: number): Pool {
+function wire(engine: Engine, mains: { p: Profile; n: number }[], extras: Profile[], now: number, early: number): Pool {
     const cards = mains.map((x) => x.p);
     // Many cards look for the same thing: each filter is worked out once.
     const fitted = new Map<string, Uint8Array>();
@@ -219,6 +234,7 @@ function wire(engine: Engine, mains: { p: Profile; n: number }[], extras: Profil
         idle: cards.map((p) => !!p.calls?.all && !extras.some((e) => fitsAny(p.calls!.any, e))),
         plans: plansFor(cards, max, now),
         now,
+        early,
     };
 }
 
@@ -323,15 +339,24 @@ const usualLoners = (now: number): number => (now ? LONERS[Math.max(0, Math.min(
 /** How far a deck that has so much of a plan counts as that kind of deck: a fifth of one is none yet, three fifths is all there is to ask. */
 export const isKind = (has: number): number => Math.max(0, Math.min(1, (has - 0.2) / 0.4));
 
+const isField = (p: Profile) => (p.type & T.FIELD) !== 0 && (p.type & T.SPELL) !== 0;
+/** How far a deck's monsters are those a field Spell strengthens: for three in ten of them it's no use (it may well help the other side more), for two in three all it can be. */
+function fieldFit(pool: Pool, i: number, deck: readonly number[], n: ArrayLike<number>, bodies: number): number {
+    const boosts = pool.wired[i]!.filter((w) => w.link.role === 'boost');
+    if (!boosts.length) return 1;
+    return Math.max(0, Math.min(1, (Math.max(...boosts.map((w) => total(w.fit, deck, n, i))) / Math.max(1, bodies) - 0.3) / 0.35));
+}
+
 /** Measures a deck (`n`: copies of each card of the pool): what fills `out` is FEATURES, and the result says how live each card is. `only`: the one plan it's held to. */
 export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number>, out: Float64Array, live: Float64Array, only?: Plan): { plan: Plan; has: number } | null {
     out.fill(0);
     let monsters = 0, tribute1 = 0, tribute2 = 0, traps = 0, stuck = 0;
     const types = new Map<number, number>();
     let bodies = 0;
-    for (const i of deck) if (pool.cards[i]!.type & T.MONSTER) bodies += n[i]!;
+    let fields = 0;
+    for (const i of deck) if (pool.cards[i]!.type & T.MONSTER) bodies += n[i]!; else if (isField(pool.cards[i]!)) fields += n[i]!;
     for (const i of deck) {
-        const p = pool.cards[i]!, copies = n[i]!;
+        const p = pool.cards[i]!, copies = n[i]!, at = isField(p) ? fieldFit(pool, i, deck, n, bodies) : 1;
         let l = 1;
         for (const w of pool.wired[i]!) {
             const { zones, count, need } = w.link;
@@ -342,7 +367,7 @@ export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number
             const suits = w.link.role === 'equip' || w.link.role === 'boost' ? Math.min(1, (1.25 * k) / Math.max(1, bodies)) : 1;
             const chance = (zones & ZONE.DECK ? inDeck(k) : drawn(k, count)) * suits;
             if (need) l *= chance;
-            if (w.particular) out[w.role]! += chance * copies;
+            if (w.particular) out[w.role]! += chance * copies * at;
         }
         if (p.does.fuses && p.type & T.SPELL) {
             let best = 0;
@@ -354,12 +379,8 @@ export function measure(pool: Pool, deck: readonly number[], n: ArrayLike<number
         if (p.only) { let others = 0; for (const j of deck) if (pool.cards[j]!.type & T.MONSTER && !fitsAny(p.only, pool.cards[j]!)) others += n[j]!; l *= Math.max(0, 1 - (1.5 * others) / Math.max(1, bodies)); }
         const by = pool.bringers[i];
         if (by) l *= drawn(total(by, deck, n));
-        // A field Spell is for a deck of the monsters it suits, and one at a time.
-        if (p.type & T.FIELD && p.type & T.SPELL) {
-            const boosts = pool.wired[i]!.filter((w) => w.link.role === 'boost');
-            if (boosts.length) l *= Math.min(1, (1.5 * Math.max(...boosts.map((w) => total(w.fit, deck, n, i)))) / Math.max(1, bodies));
-            l *= 1 - 0.2 * (copies - 1);
-        }
+        // A field Spell is for a deck of the monsters it suits, and one at a time: another, of whatever kind, takes its place.
+        if (isField(p)) l *= at * Math.max(0, 1 - 0.2 * (copies - 1) - 0.3 * (fields - copies));
         if (pool.idle[i]) l = 0;
         live[i] = l;
         // With its company it does what people ran it for; on its own it's a stray.
@@ -457,15 +478,15 @@ interface Start { idea: number[]; deck?: number; /** Cards to start the deck fro
 /** A collection cut down and weighed, ready to search from any start. */
 function searchIn(whole: Pool, options: BuildOptions) {
     if (whole.max.reduce((a, b) => a + b, 0) < MAIN) return null;
-    const { weights, rng } = options, { now } = whole;
+    const { weights, rng } = options, { now, early } = whole;
     const gauss = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
     const jitter = whole.cards.map(() => (options.noise ? gauss() * options.noise : 0));
     const kept = new Set((options.decks ?? []).flat());
-    const pool = shortlisted(whole, whole.cards.map((p, i) => cardWorth(p, weights, now) + jitter[i]!), options.shortlist ?? 130, kept);
+    const pool = shortlisted(whole, whole.cards.map((p, i) => cardWorth(p, weights, now, early) + jitter[i]!), options.shortlist ?? 130, kept);
     const at = new Map(whole.cards.map((p, i) => [p, i]));
-    const worth = pool.cards.map((p) => cardWorth(p, weights, now) + jitter[at.get(p)!]!);
+    const worth = pool.cards.map((p) => cardWorth(p, weights, now, early) + jitter[at.get(p)!]!);
     const w = Float64Array.from(FEATURES, (f) => (weights.deck[f] ?? 0) + (options.shapeNoise ? gauss() * options.shapeNoise : 0));
-    const out = new Float64Array(FEATURES.length), live = new Float64Array(pool.cards.length);
+    const out = new Float64Array(FEATURES.length), live = new Float64Array(pool.cards.length), letOff = (weights.early?.monsters ?? 0) * early;
     const scoreFor = (only?: Plan) => (n: Uint8Array) => {
         const deck: number[] = [];
         for (let i = 0; i < n.length; i++) if (n[i]) deck.push(i);
@@ -473,6 +494,8 @@ function searchIn(whole: Pool, options: BuildOptions) {
         // What duels say of that kind of deck, as far as it is one.
         let s = kind ? (weights.kinds?.[kind.plan.name] ?? 0) * isKind(kind.has) : 0;
         for (let f = 0; f < w.length; f++) s += out[f]! * w[f]!;
+        // (Many monsters are no fault while there's little else worth playing.)
+        s -= out[AT.monstersOver!]! * w[AT.monstersOver!]! * letOff;
         // (Held to one plan, it goes further for it: or every deck ends up the same pile of staples.)
         if (only) s += out[AT.plan!]! * PLAN_PULL;
         for (const i of deck) s += live[i]! * n[i]! * worth[i]!;
@@ -576,7 +599,7 @@ export async function buildMany(whole: Pool, options: BuildOptions & { keep: num
  */
 export async function bestAdditions(whole: Pool, decks: readonly (readonly number[])[], candidates: readonly number[], options: BuildOptions, breathe: () => Promise<void> = async () => undefined): Promise<{ code: number; gain: number }[]> {
     const search = searchIn(whole, { ...options, decks: [...decks.map((d) => [...d]), [...candidates]].filter((d) => d.length) });
-    if (!search) return candidates.map((code) => ({ code, gain: cardWorth(profileOf(whole.engine, code)!, options.weights, whole.now) })).sort((a, b) => b.gain - a.gain);
+    if (!search) return candidates.map((code) => ({ code, gain: cardWorth(profileOf(whole.engine, code)!, options.weights, whole.now, whole.early) })).sort((a, b) => b.gain - a.gain);
     const now = decks.map((d) => search.counts(d));
     const list: { code: number; gain: number; i: number }[] = [];
     for (const code of candidates) {
@@ -630,7 +653,7 @@ function shortlisted(pool: Pool, worth: number[], size: number, kept: ReadonlySe
     for (const i of [...worth.keys()].filter((j) => !(pool.cards[j]!.type & T.MONSTER) && promise[j]! > -1).sort((a, b) => worth[b]! - worth[a]!).slice(0, 35)) keep.add(i);
     pool.cards.forEach((p, i) => { if (kept.has(p.code)) keep.add(i); });
     const at = [...keep], company = new Set(at.flatMap((i) => (COMPANY.get(pool.cards[i]!.canon) ?? []).map((x) => x.card)));
-    return wire(pool.engine, at.map((i) => ({ p: pool.cards[i]!, n: pool.max[i]! })), [...pool.extras.filter((e) => e.way).sort((a, b) => b.way!.worth - a.way!.worth).filter((e, i) => i < 40 || company.has(e.p.canon)).map((e) => e.p), ...called(pool, at).filter((p) => !pool.extras.some((e) => e.p === p && e.way))], pool.now);
+    return wire(pool.engine, at.map((i) => ({ p: pool.cards[i]!, n: pool.max[i]! })), [...pool.extras.filter((e) => e.way).sort((a, b) => b.way!.worth - a.way!.worth).filter((e, i) => i < 40 || company.has(e.p.canon)).map((e) => e.p), ...called(pool, at).filter((p) => !pool.extras.some((e) => e.p === p && e.way))], pool.now, pool.early);
 }
 
 /** The Extra Deck monsters these cards bring out by their own effect: the best five each. */
@@ -754,7 +777,7 @@ function climb(pool: Pool, n: Uint8Array, scoreOf: (n: Uint8Array) => number, rn
 function finish(whole: Pool, pool: Pool, n: Uint8Array, worth: number[]): BuiltDeck {
     const main: number[] = [], deck: number[] = [];
     n.forEach((k, i) => { if (k) deck.push(i); for (let c = 0; c < k; c++) main.push(pool.cards[i]!.code); });
-    const wired = wire(whole.engine, pool.cards.map((p, i) => ({ p, n: pool.max[i]! })), whole.extras.filter((e) => e.way).map((e) => e.p), whole.now);
+    const wired = wire(whole.engine, pool.cards.map((p, i) => ({ p, n: pool.max[i]! })), whole.extras.filter((e) => e.way).map((e) => e.p), whole.now, whole.early);
     const reached = wired.extras.map((e) => ({ code: e.p.code, v: e.way ? reach(wired, e.way, deck, n) * e.way.worth : 0 })).filter((e) => e.v > 0).sort((a, b) => b.v - a.v).map((e) => e.code);
     // What its cards call on comes first: without it they do nothing.
     const extra = [...new Set([...called({ ...pool, extras: whole.extras }, deck).map((p) => p.code), ...reached])].slice(0, 15);

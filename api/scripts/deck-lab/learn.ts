@@ -120,6 +120,7 @@ const learned: DeckWeights = {
     traits: Object.fromEntries(TRAITS.map((f, i) => [f, r(w[F + i]! + (SENSE.traits[f] ?? 0))])),
     cards: { ...SENSE.cards },
     kinds: Object.fromEntries([...KIND].map(([name, code]): [string, number] => [name, r(w[F + N + cardAt.get(code)!]!)]).filter(([, x]) => Math.abs(x) >= 0.01).sort((a, b) => b[1] - a[1])),
+    early: SENSE.early,
 };
 console.log('KINDS', JSON.stringify(learned.kinds));
 // (What the lab's pilot loves and no one ever placed with is more likely its own blind spot than a secret: half.)

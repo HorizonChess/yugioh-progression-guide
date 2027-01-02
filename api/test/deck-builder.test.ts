@@ -45,6 +45,15 @@ describe.skipIf(!engineDataAvailable())('the deck builder', () => {
         for (const n of ['Electro-Whip', 'Violet Crystal', 'Blue-Eyes Toon Dragon', 'Gate Guardian', 'Left Leg of the Forbidden One']) expect(deck.main, n).not.toContain(id(n));
     });
 
+    it('plays its biggest bodies in the first set, and no field Spell its monsters have no use for', () => {
+        const fields = ['Yami', 'Umi', 'Forest', 'Mountain', 'Wasteland', 'Sogen'], weak = ['Kagemusha of the Blue Flame', 'Dark Gray', 'Monster Egg'];
+        const main = buildFrom(poolOf(engine, own(...fields, ...weak), new Set(), whenOf('2002-03-08')), { weights: WEIGHTS, rng: seededRng(1) })!.main;
+        for (const n of weak) expect(main, n).not.toContain(id(n));
+        expect(main).toContain(id('Giant Soldier of Stone'));
+        // One kind of field at most: each takes the other's place.
+        expect(fields.filter((n) => main.includes(id(n))).length).toBeLessThanOrEqual(1);
+    });
+
     it('takes a card that needs another once it has the other', () => {
         const without = build(own('Dark Magic Attack')), together = build(own('Dark Magic Attack', 'Dark Magician', 'Skilled Dark Magician'));
         expect(without.main).not.toContain(id('Dark Magic Attack'));

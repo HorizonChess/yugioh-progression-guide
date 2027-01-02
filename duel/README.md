@@ -57,6 +57,9 @@ A rival (Kaiba, Joey, Pegasus or Yami Yugi) opens as many packs as the player, b
 3. **The year** ([lore.ts](src/deck/lore.ts), [plans.ts](src/deck/plans.ts)). What was played, which kinds of decks placed and
    which cards kept company, by year, learned from 1,015 placed tournament decks (Format Library). Copies follow the banlist
    of the set being played: forbidden and limited cards are one copy, semi-limited two.
+   **The game's phase** counts too (`earlyAt`, `SENSE.early`): in 2002 a deck is its biggest bodies and what strengthens them, and
+   that fades fast as effects take over (half by the fourth set, nearly gone by 2004). A field Spell is worth what share of the monsters it suits
+   (`fieldFit`: nothing under three in ten), and less with every other field Spell in the deck, as each takes the last one's place.
 4. **Searching.** It starts from its best cards, from each kind of deck it has cards for, and from packages, then swaps
    single cards, pairs and whole packages for as long as the deck gets better.
 5. **The weights** ([weights.ts](src/deck/weights.ts)) are learned from 43,135 duels between built decks: which of two decks won.
@@ -84,14 +87,18 @@ Since then attack counts for much less, and cards that call on the Extra Deck br
 the version measured above (3,000 duels; these collections also helped choose how much attack should count): 54.2% ± 1.1, 54.3% in sets 1-19,
 55.1% in 20-60 and 52.8% from 61 on, with 1.5 monsters a deck that only stand there instead of 5.
 
+The game's phase and the field Spell rule, against the version before them (15 packs a set, 2,991 duels): 54.8% ± 3.4 in the first
+set, 52.3% ± 3.4 in sets 2-3, 47.8% ± 3.7 in set 4, 52.0% ± 4.4 in sets 5-11. In sets 22-58, 105 of 106 pairs of decks were the same.
+
 **Known limits.** The weights come from bots playing bots, where big attackers win more than they might against a person, even with their worth cut. Late
 decks are often strong cards with a package or two, not a whole theme.
 
 ### Changing it
 
-Scripts are in [api/scripts/deck-lab](../api/scripts/deck-lab). `quick.ts` tries one idea in about a minute on saved
+Scripts are in [api/scripts/deck-lab](../api/scripts/deck-lab). (`api/scripts/review-duel.ts` goes through a stored duel as the bot saw it.) `quick.ts` tries one idea in about a minute on saved
 collections; only what wins there deserves a long run. `varied-pairs.ts` and `learn.ts` learn the weights, `lore.ts` reads the
-tournament decks again, `road.ts` with `web/scripts/drivers/draw-decks.mjs` draws decks along a run. Raise `BUILDER` in
+tournament decks again, `against.ts` duels this
+builder against an older copy of it on the sets you name, `first.ts` writes out the decks of many openings, `road.ts` with `web/scripts/drivers/draw-decks.mjs` draws decks along a run. Raise `BUILDER` in
 `api/src/game/rival.ts` afterwards, so that rivals in running games think again.
 
 ## Shadow matches
