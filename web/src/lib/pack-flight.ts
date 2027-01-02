@@ -11,6 +11,8 @@ type Box = { left: number; top: number; width: number; height: number };
 type Flight = {
     index: number;
     el: HTMLElement;
+    /** The timeline's own pack in its frame, out of sight while its copy flies: the pack itself has left. */
+    source: HTMLElement;
     from: Box;
     /** Where the copy heads before the pack screen exists (then, where its pack last was). */
     guess: Box;
@@ -40,6 +42,7 @@ const clear = () => {
     flight.tween?.kill();
     clearTimeout(flight.timer);
     flight.el.remove();
+    flight.source.style.visibility = "";
     flight = null;
 };
 
@@ -84,6 +87,7 @@ export function dropFlight() {
     sweep();
     if (!f) return;
     flight = null;
+    f.source.style.visibility = "";
     f.tween?.kill();
     clearTimeout(f.timer);
     const gone = () => f.el.remove();
@@ -101,7 +105,7 @@ export function launchFlight(index: number) {
     const art = document.querySelector<HTMLElement>(`#set-${index} .timeline-node__art, #set-${index} .road-stop__art`);
     const img = art?.querySelector("img");
     if (!art || !img?.currentSrc) return;
-    const from = boxOf(art);
+    const from = boxOf(img), source = img.parentElement ?? img;
     const el = document.createElement("div");
     el.setAttribute("aria-hidden", "true");
     el.dataset.packFlight = "";
@@ -114,10 +118,12 @@ export function launchFlight(index: number) {
     Object.assign(copy.style, { width: "100%", height: "100%", objectFit: "contain", display: "block" });
     el.appendChild(copy);
     document.body.appendChild(el);
+    // (The timeline stays up until the pack screen has loaded, a second on a slow phone: with its pack still there, two were in sight.)
+    source.style.visibility = "hidden";
     // Head for roughly where the pack screen will show it; the real target bends the path onto itself.
     const h = Math.min(innerHeight * 0.5, 460), w = (h * from.width) / from.height;
     const guess = { left: innerWidth / 2 - w / 2, top: innerHeight * 0.47 - h / 2, width: w, height: h };
-    const f: Flight = { index, el, from, guess, p: { t: 0 }, joinedAt: 0, timer: setTimeout(clear, 10000) };
+    const f: Flight = { index, el, source, from, guess, p: { t: 0 }, joinedAt: 0, timer: setTimeout(clear, 10000) };
     f.tween = gsap.to(f.p, {
         t: 1, duration: DURATION, ease: "none",
         onUpdate: () => place(f),
@@ -145,6 +151,7 @@ export function landFlight(index: number, target: HTMLElement): (() => void) | n
     const swap = () => {
         if (f.target !== target) return;
         target.style.visibility = "";
+        f.source.style.visibility = "";
         // (A phone pauses frames in a hidden tab: the timer takes the copy off if they never come.)
         const drop = () => f.el.remove();
         requestAnimationFrame(() => requestAnimationFrame(drop));
