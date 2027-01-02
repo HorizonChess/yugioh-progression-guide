@@ -183,6 +183,8 @@ export class EventLog {
     readonly stories = new Map<string, CardStory>();
     private readonly cause: [Cause, Cause] = [0, 1].map(() => ({ chain: [], activated: new Set<string>(), phase: '', pending: [] })) as unknown as [Cause, Cause];
     /** Per player: each card's code as it last saw it shown (by uid), and its reading of the other's hand. */
+    /** What lies on the field, by uid, as each player last saw it face up there: known still when it's turned face-down (but not once it has left and come back). */
+    private readonly shown: [Map<string, number>, Map<string, number>] = [new Map<string, number>(), new Map<string, number>()];
     private readonly seen: [Map<string, number>, Map<string, number>] = [new Map<string, number>(), new Map<string, number>()];
     private readonly ownHand: [Map<string, number>, Map<string, number>] = [new Map<string, number>(), new Map<string, number>()];
     readonly hands: [HandWatch, HandWatch] = [new HandWatch(), new HandWatch()];
@@ -222,6 +224,7 @@ export class EventLog {
             this.total[t] = from.total[t]!;
             this.epochs[t] = new Map(from.epochs[t]);
             this.seen[t] = new Map(from.seen[t]);
+            this.shown[t] = new Map(from.shown[t]);
             this.ownHand[t] = new Map(from.ownHand[t]);
             const c = from.cause[t];
             this.cause[t] = { chain: [...c.chain], activated: new Set(c.activated), phase: c.phase, pending: c.pending.map((p) => ({ ...p })) };
@@ -299,6 +302,16 @@ export class EventLog {
         const seen = this.seen[team];
         if ((e.k === 'move' || e.k === 'reposition' || e.k === 'destroyed') && e.code) seen.set(e.uid, e.code);
         else if (e.k === 'activate' && e.uid && e.code) seen.set(e.uid, e.code);
+        const shown = this.shown[team];
+        if (e.k === 'move') {
+            if (e.code && FIELD_ZONES.has(String(e.to))) shown.set(e.uid, e.code);
+            else shown.delete(e.uid);
+        } else if (e.k === 'reposition' && e.code) shown.set(e.uid, e.code);
+    }
+
+    /** What a card on the field is, if `team` has seen it face up there (0: it hasn't). */
+    shownAs(team: Team, uid: string): number {
+        return this.shown[team].get(uid) ?? 0;
     }
 
     /**

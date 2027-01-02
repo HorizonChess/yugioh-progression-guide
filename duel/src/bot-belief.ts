@@ -2,6 +2,7 @@ import { DUELISTS, duelistDeck } from '@ygo/shared';
 import type { Engine } from './engine';
 import type { DuelSession, Team } from './session';
 import { sees } from './shadow';
+import { EventLog } from './net/events';
 
 /*
  * What the bot believes about the cards it can't see, for its look-ahead (bot-sim.ts): in each copy
@@ -123,8 +124,12 @@ export function guessScript(duel: DuelSession, team: Team, belief: Belief, rand:
     const view = duel.view(team);
     const rival = 1 - team;
     const list = (n: number, w: Weighted) => `{${Array.from({ length: n }, () => (w.total ? draw(w, rand) : 0)).join(',')}}`;
-    const setCount = view.opp.spells.filter((c) => c && !c.faceUp).length + (view.opp.field && !view.opp.field.faceUp ? 1 : 0);
-    const monsterCount = view.opp.monsters.filter((c) => c && !c.faceUp).length;
+    // (A card it has seen face up where it lies is no guess: it stays what it is.)
+    const log = EventLog.of(duel), known = (c: { uid: string } | null) => !!c && !!log?.shownAs(team, c.uid);
+    const hidden = (zone: readonly ({ uid: string; faceUp: boolean } | null)[]) => zone.flatMap((c, i) => (c && !c.faceUp && !known(c) ? [i] : []));
+    const sets = hidden(view.opp.spells), monsters = hidden(view.opp.monsters);
+    if (view.opp.field && !view.opp.field.faceUp && !known(view.opp.field)) sets.push(5);
+    const among = (at: number[]) => `function(c) return c:IsFacedown() and (${at.map((i) => `c:GetSequence()==${i}`).join(' or ') || 'false'}) end`;
     const own = Array.from({ length: view.me.deck }, (_, i) => i + 1);
     for (let i = own.length - 1; i > 0; i--) {
         const j = Math.floor(rand() * (i + 1));
@@ -141,8 +146,8 @@ export function guessScript(duel: DuelSession, team: Team, belief: Belief, rand:
         ...(eye ? [] : [`each(Duel.GetFieldGroup(${rival},LOCATION_HAND,0),${list(view.opp.hand.length, belief.any)})`]),
         `each(Duel.GetFieldGroup(${rival},LOCATION_DECK,0),${list(view.opp.deck, belief.any)})`,
         ...(eye ? [] : [
-            `each(Duel.GetMatchingGroup(Card.IsFacedown,${rival},LOCATION_SZONE,0,nil),${list(setCount, belief.set)})`,
-            `each(Duel.GetMatchingGroup(Card.IsFacedown,${rival},LOCATION_MZONE,0,nil),${list(monsterCount, belief.monster)})`,
+            `each(Duel.GetMatchingGroup(${among(sets)},${rival},LOCATION_SZONE,0,nil),${list(sets.length, belief.set)})`,
+            `each(Duel.GetMatchingGroup(${among(monsters)},${rival},LOCATION_MZONE,0,nil),${list(monsters.length, belief.monster)})`,
         ]),
         `local g=Duel.GetFieldGroup(${team},LOCATION_DECK,0) local codes={} for c in aux.Next(g) do codes[#codes+1]=c:GetOriginalCode() end`,
         `each(g,(function() local P={${own.join(',')}} local out={} for i,p in ipairs(P) do out[i]=codes[p] end return out end)())`,

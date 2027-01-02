@@ -61,7 +61,7 @@ export async function netPolicy() {
 }
 
 /** `watch` sees every answer before it's given. */
-export async function netPilot(engine: Engine, watch?: (m: OcgMessage, duel: DuelSession, team: Team, answer: OcgResponse) => void): Promise<Play> {
+export async function netPilot(engine: Engine, watch?: (m: OcgMessage, duel: DuelSession, team: Team, answer: OcgResponse) => void, started?: (duel: DuelSession) => void): Promise<Play> {
     const { policy, table } = await netPolicy();
     const net = new NetBot(policy, table, 0);
     return async (decks, mode, seed) => {
@@ -69,6 +69,7 @@ export async function netPilot(engine: Engine, watch?: (m: OcgMessage, duel: Due
         const duel = new DuelSession(engine, { seed, mode, decks, names: ['A', 'B'], bots: [true, true], botLevel: 'plain', rules: DUEL_RULES } as never,
             { pauseForBot: true, unwatched: true, answerer: (m: OcgMessage, d: DuelSession, t: Team) => { const a = next; next = null; return a ?? botAnswer(m, d, t); } });
         try {
+            started?.(duel);
             EventLog.attach(duel);
             duel.start();
             for (let n = 0; n < 4000 && duel.botToThink; n++) {

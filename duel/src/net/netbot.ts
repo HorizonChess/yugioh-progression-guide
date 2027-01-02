@@ -5,6 +5,7 @@ import type { FeatureTable } from './data';
 import { EventLog } from './events';
 import { applyChoice, netAnswers, newMemory, observe, type Pending, type PlayerMemory } from './obs';
 import { skipCancelled } from './cancelled';
+import { commonSense } from './sense';
 import { overlook } from './overlook';
 import { sample, type Policy } from './policy';
 import type { WinSearch } from './win-search';
@@ -93,7 +94,7 @@ export class NetBot {
             if (built.options.length > 1) {
                 const [ev] = await this.policy.evaluate([built.obs]);
                 const type = (code: number) => cardRows()[String(code)]?.type ?? 0;
-                const seen = overlook(skipCancelled(ev!.logits, built.options, duel.view(team), type), built.options, this.misses, this.salt + team, (duel as unknown as { turn: number }).turn, type);
+                const seen = overlook(commonSense(skipCancelled(ev!.logits, built.options, duel.view(team), type), built.options, m, duel, team, mem[team]), built.options, this.misses, this.salt + team, (duel as unknown as { turn: number }).turn, type);
                 index = sample(seen, this.rand, this.temperature, this.floor).index;
             }
             const r = applyChoice(m, built, index, pending, mem[team]);
