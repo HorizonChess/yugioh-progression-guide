@@ -9,8 +9,10 @@
         "html_handling": "auto-trailing-slash",
         "not_found_handling": "404-page",
         // Everything else is a file: those requests are free and unlimited, the Worker's are 100,000 a day.
-        "run_worker_first": ["/api/*"]
+        "run_worker_first": ["/api/*", "/store/*"]
     },
+    // The card pictures and the duel engine's data ("remote": the real bucket when tried with wrangler dev).
+    "r2_buckets": [{ "binding": "STORE", "bucket_name": "yugioh-cards", "remote": true }],
     "vars": { "API_ORIGIN": "https://ygo-progression.onrender.com" },
     "observability": { "enabled": true }
 }

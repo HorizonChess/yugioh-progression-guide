@@ -9,7 +9,9 @@ import { fileURLToPath } from "node:url";
 import { securityHeaders } from "./cloudflare-headers.mjs";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), ".."), OUT = join(WEB, "out");
-const IMAGES = process.env.NEXT_PUBLIC_IMAGE_HOST ?? "https://pub-9397530dccf24d04a56c8eafb6e3edd0.r2.dev";
+// Card pictures and the duel engine's data come through the site itself (cloudflare/worker.js, /store), not from R2's
+// test address, which is slowed down under traffic. Pages opened before this still load from there, so it stays allowed.
+const IMAGES = "/store", OLD_IMAGES = "https://pub-9397530dccf24d04a56c8eafb6e3edd0.r2.dev";
 const MAX_FILES = 20_000, MAX_BYTES = 25 * 1024 * 1024; // the free plan's
 
 // (Set here so .env.local's, which point at the local server, don't get built in.)
@@ -30,7 +32,7 @@ const lines = (headers) => Object.entries(headers).map(([k, v]) => `  ${k}: ${v}
 const kinds = [...new Set(walk(join(WEB, "public")).map((f) => relative(join(WEB, "public"), f).split(sep)).filter((p) => p.length > 1 && /\.\w+$/.test(p.at(-1))).map((p) => `/${p[0]}/*.${p.at(-1).split(".").pop()}`))].filter((k) => !/\.(html|txt)$/.test(k));
 // (Pages keep Cloudflare's own rule, to always check for a new version.)
 writeFileSync(join(OUT, "_headers"), [
-    "/*", ...lines(securityHeaders(IMAGES)),
+    "/*", ...lines(securityHeaders(OLD_IMAGES)),
     "/_next/static/*", "  cache-control: public, max-age=31536000, immutable",
     ...kinds.flatMap((k) => [k, "  cache-control: public, max-age=604800"]), "",
 ].join("\n"));

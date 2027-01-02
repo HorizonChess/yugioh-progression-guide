@@ -8,7 +8,7 @@ import type { FromWorker, ToWorker } from "./duel.worker";
  * out. The answers are sent to the server to keep as the game goes; at its end, the result too.
  */
 
-const BASE = process.env.NEXT_PUBLIC_IMAGE_HOST ?? "";
+const HOST = process.env.NEXT_PUBLIC_IMAGE_HOST ?? "";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -94,7 +94,8 @@ export function connectLocalDuel(
     const onFailure = (event: ErrorEvent) => onError(event.message || "The duel engine failed to start");
     worker.addEventListener("message", onWorker);
     worker.addEventListener("error", onFailure);
-    send({ type: "open", base: BASE, duelId, conn, device, botDir: `${location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/bot` });
+    send({ type: "open", base: HOST.startsWith("/") ? location.origin + HOST : HOST, // (in full: the worker starts from a blob, which has no address of its own)
+        duelId, conn, device, botDir: `${location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/bot` });
 
     return {
         answer: (seq, answer) => send({ type: "answer", seq, answer }),
