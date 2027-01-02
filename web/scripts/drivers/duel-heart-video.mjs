@@ -14,7 +14,7 @@ const save = makeSave({ currentSetIndex: 0, collection: Object.fromEntries(MAIN.
 const browser = await launchBrowser();
 const page = await browser.newPage(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
 const asked = [];
-page.on("request", (r) => /youtube/.test(r.url()) && asked.push(r.url()));
+page.on("request", (r) => /youtube|pot-of-greed/.test(r.url()) && asked.push(r.url()));
 await page.addInitScript(() => {
     const add = Worker.prototype.addEventListener;
     Worker.prototype.addEventListener = function (kind, f, ...rest) {
@@ -46,14 +46,14 @@ try {
         await page.waitForTimeout(900);
     }
     check(await mark.count() > 0, "the rival's bent draw has an i in the log");
-    check(!asked.length, "nothing was asked of YouTube before it's pressed");
+    check(!asked.length, "the video isn't fetched before it's pressed");
     await page.screenshot({ path: outPath(`heart-log-${size}.png`) });
     await mark.click();
-    await page.locator(".heart-video iframe").waitFor();
-    await page.waitForTimeout(6000);
-    const frame = page.frames().find((f) => /youtube/.test(f.url()));
-    const player = await frame?.evaluate(() => ({ error: document.querySelector(".ytp-error")?.textContent ?? "", at: document.querySelector("video")?.currentTime ?? -1 })).catch((e) => ({ error: e.message, at: -1 }));
-    check(!!player && !player.error, `YouTube lets it play here (${JSON.stringify(player)})`);
+    await page.locator(".heart-video video").waitFor();
+    await page.waitForTimeout(2500);
+    const player = await page.locator(".heart-video video").evaluate((v) => ({ error: v.error?.message ?? "", at: v.currentTime, paused: v.paused, muted: v.muted, width: v.videoWidth }));
+    check(!player.error && player.at > 1 && !player.paused && !player.muted && player.width === 720, `it plays, with sound (${JSON.stringify(player)})`);
+    check(!asked.some((u) => /youtube/.test(u)), "nothing comes from YouTube");
     const box = await page.locator(".heart-video__frame").boundingBox(), view = page.viewportSize();
     check(box.x >= 0 && box.y >= 44 && box.x + box.width <= view.width && box.y + box.height <= view.height, "the video and its close button are on the screen");
     await page.screenshot({ path: outPath(`heart-video-${size}.png`) });

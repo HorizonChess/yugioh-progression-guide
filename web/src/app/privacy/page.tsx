@@ -43,7 +43,6 @@ export default function PrivacyPage() {
                     <li><b>MongoDB Atlas</b> holds the database.</li>
                     <li><b>Cloudflare R2</b> serves card images and the duel engine&apos;s files. Cloudflare sees your IP address when your browser loads them.</li>
                     <li><b>Google</b>, if you sign in with Google; Gmail also sends the confirmation and password-reset emails.</li>
-                    <li><b>YouTube</b> (Google), only if you open a video in the game: its player then loads from YouTube, which sees your IP address.</li>
                     <li><b>YGOPRODeck</b> provides the card data. Your browser may ask it for card data directly.</li>
                 </ul>
 

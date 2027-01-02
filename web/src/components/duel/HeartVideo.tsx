@@ -2,12 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { asset } from "@/lib/utils";
 import { duckMusic } from "@/lib/music";
 
-/** "Pot of Greed lets you draw 4?!", by Dunwall Dev: what the small "i" on one of Yugi's bent draws opens (see DuelLogLine). */
-const VIDEO = "zKvGeO3-rd4";
-
-/** YouTube's own player over the duel; nothing is asked of YouTube until this is opened. */
+/** What the small "i" on one of Yugi's bent draws plays (DuelLogLine), over the duel: a clip of our own hosting, fetched only once it's opened. */
 export default function HeartVideo({ onClose }: { onClose: () => void }) {
     const close = useRef<HTMLButtonElement>(null);
     useEffect(() => {
@@ -31,7 +29,7 @@ export default function HeartVideo({ onClose }: { onClose: () => void }) {
     return createPortal(
         <div className="heart-video" role="dialog" aria-modal="true" aria-label="A video" onClick={onClose}>
             <div className="heart-video__frame" onClick={(e) => e.stopPropagation()}>
-                <iframe src={`https://www.youtube-nocookie.com/embed/${VIDEO}?autoplay=1&playsinline=1&rel=0`} title="Pot of Greed lets you draw 4?!" allow="autoplay; encrypted-media; fullscreen" referrerPolicy="strict-origin-when-cross-origin" />
+                <video src={asset("/videos/pot-of-greed.mp4")} autoPlay playsInline controls aria-label="Pot of Greed lets you draw 4?!" />
                 <button ref={close} type="button" className="heart-video__close" onClick={onClose} aria-label="Close the video">✕</button>
             </div>
         </div>,
