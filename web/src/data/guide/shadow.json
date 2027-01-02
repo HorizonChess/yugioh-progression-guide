@@ -1,0 +1,27 @@
+{
+  "_about": "Yugi on a bot rival in a shadow match. He has noticed something about each, but he doesn't know what it is: he may wonder, never explain, and never say that anyone cheats. Nor does he say that something happened in a duel: he can't know that it did. pick: said as the player chooses them for a shadow match. road: said on the campaign after 2 and 5 matches, each once a run. Lines stay under 140 characters.",
+  "pick": {
+    "kaiba": "Kaiba's deck is never quite the one I remember. He must have quite a collection to choose from...",
+    "joey": "Joey in a shadow match? His luck gets wild when it matters. I've seen him win duels nobody could win!",
+    "pegasus": "Be careful with Pegasus. When I dueled him, nothing I did ever seemed to surprise him...",
+    "yami_yugi": "The other me never gives up on his deck. And somehow, when it matters most, it never gives up on him."
+  },
+  "road": {
+    "kaiba": [
+      "I wonder what Kaiba will bring next time. His deck never seems to stay the same for long...",
+      "Where does Kaiba keep finding new cards? I asked him once. He just laughed."
+    ],
+    "joey": [
+      "I've opened packs with Joey for years, and the cards he pulls still amaze me.",
+      "I'm trying to remember the last time Joey lost a coin toss..."
+    ],
+    "pegasus": [
+      "I always set my cards so carefully against Pegasus... and he'd just smile. What did he know?",
+      "Do you ever feel like Pegasus is a step ahead? I never worked out how he does it."
+    ],
+    "yami_yugi": [
+      "Even when the other me is losing, I never count him out. There's always one more card to draw...",
+      "He says to believe in the heart of the cards. I do... but for him it's something more."
+    ]
+  }
+}

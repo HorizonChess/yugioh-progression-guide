@@ -102,9 +102,13 @@ cheats in a way of their own. The player is never told when: nothing is said, lo
 | Rival | Cheat | Where |
 |---|---|---|
 | Yami Yugi | The card he needs is on top of his Deck as he draws, twice a duel: once when he likes, once below 4000 Life Points. Twice a duel he also draws one card more. At most one of these a turn, none on his first. | [src/shadow.ts](src/shadow.ts) `heartOfTheCards` |
-| Pegasus | He sees the player's hand and Set cards: his look-ahead leaves them as they are instead of guessing, and the net gets them as cards it was just shown. | `sees`, used in [src/bot-belief.ts](src/bot-belief.ts) and [src/net/obs.ts](src/net/obs.ts) |
+| Pegasus | He sees the player's hand and Set cards: his look-ahead, and his search for a win, leave them as they are instead of guessing. The net isn't told: it never met such cards in training, and played worse for it. | `sees`, used in [src/bot-belief.ts](src/bot-belief.ts) |
 | Joey | His coins fall well 75 times in 100 (the player's 40), his dice are the better of two, he wins rock-paper-scissors more often, opens the better of two boxes, takes the better of two spins, and his builder values cards that gamble. | `shadowSetup` and `bendTosses`; `api/src/duel/hub-rules.ts`; `api/src/game/rival.ts` |
 | Kaiba | He buys three cards after every match, any printed by then, the ones his decks gain most from. In a duel he plays fair. | `api/src/game/rival.ts` `shop` |
+
+What the cheats are worth, bots against a fair Hard bot, each with decks from packs of their own (ygo-selfplay `scripts/rivals-robin.ts`, no look-ahead,
+8,640 duels in all): Kaiba won 70%, Yugi 61%, Joey 57%. Pegasus, measured with look-ahead and the same deck on both sides: 55.0% ± 2.5
+(409 duels; 49.0% ± 2.5 over 414 when the net was told as well). That is about 100 points of Elo between them, so the game shows no ratings for them.
 
 A duel is rebuilt from its answers (a reload, Back, the server checking it), so a cheat may depend on nothing but the duel: no clock, no
 random numbers but the engine's. Changing what `shadow.ts` decides would break shadow matches under way: raise `Shadow.v` and keep the

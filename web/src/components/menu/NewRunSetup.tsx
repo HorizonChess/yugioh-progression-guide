@@ -1,7 +1,7 @@
 "use client";
 
 import MenuHead from "@/components/menu/MenuHead";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { PACKS_PER_SET_OPTIONS, RIVAL_IDS, duelistById } from "@ygo/shared";
 import { faceStyle } from "@/components/duel/duelist-face";
@@ -9,18 +9,32 @@ import Dropdown from "@/components/ui/Dropdown";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
 import { fetchAllSets, type CardSet } from "@/lib/api";
 import { inviteLink, inviteRival } from "@/lib/duo-client";
+import { shadowPickLine } from "@/lib/guide/shadow";
+import { guide } from "@/lib/guide/store";
+import { PRIORITY } from "@/lib/guide/lines";
 import type { SeriesMode } from "@/lib/repo/types";
 
 /** What each pack count means, so the choice reads without Yugi. */
 const PACK_NOTE: Record<number, string> = { 10: "Tight: every pull counts", 15: "A bit more to build with", 24: "A full booster box" };
 
-/** One option of a choice: a small tablet with a title and what it means. */
+/** One option of a choice: a small tablet with a title. What it means is behind its "i": pointed at, or tapped. */
 function Choice({ on, onPick, title, note }: { on: boolean; onPick: () => void; title: ReactNode; note: string }) {
+    const [open, setOpen] = useState(false);
+    const box = useRef<HTMLDivElement>(null), id = useId();
+    // Tapped open, it closes at the next tap anywhere else (a phone has no pointer to move away).
+    useEffect(() => {
+        if (!open) return;
+        const close = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.querySelector(".setup__info")?.contains(e.target as Node)) setOpen(false); };
+        document.addEventListener("pointerdown", close);
+        document.addEventListener("keydown", close);
+        return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
+    }, [open]);
     return (
-        <button type="button" className="setup__choice" aria-pressed={on} onClick={onPick}>
-            <b>{title}</b>
-            <small>{note}</small>
-        </button>
+        <div className="setup__option" ref={box}>
+            <button type="button" className="setup__choice" aria-pressed={on} aria-describedby={id} onClick={onPick}><b>{title}</b></button>
+            <button type="button" className="setup__info" aria-label={`About ${title}`} aria-expanded={open} aria-describedby={id} onClick={() => setOpen(!open)}><i aria-hidden>i</i></button>
+            <span role="tooltip" id={id} className="setup__tip">{note}</span>
+        </div>
     );
 }
 
@@ -51,6 +65,13 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
     useEffect(() => {
         void fetchAllSets().then(setSets);
     }, []);
+
+    /** Yugi has noticed something about each of them in a shadow match, though not what. */
+    const hunch = (who: string) => {
+        const line = shadowPickLine(who);
+        // (His welcome is up: it waits, as the player has moved on.)
+        if (line && !guide.say(line, { asked: true })) guide.say({ ...line, priority: PRIORITY.result });
+    };
 
     const begin = async (e: FormEvent) => {
         e.preventDefault();
@@ -114,18 +135,17 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
                             <span className="slots__label" id="setup-rival">Your rival</span>
                             <div className="setup__rivals" role="group" aria-labelledby="setup-rival">
                                 {RIVAL_IDS.flatMap((id) => duelistById(id) ?? []).map((d) => (
-                                    <button key={d.id} type="button" className="setup__rival" aria-pressed={duelist === d.id} aria-label={`${d.name}, rated ${d.rating}`} title={d.name} onClick={() => setDuelist(d.id)}>
+                                    <button key={d.id} type="button" className="setup__rival" aria-pressed={duelist === d.id} aria-label={d.name} title={d.name} onClick={() => { setDuelist(d.id); if (shadow) hunch(d.id); }}>
                                         <span style={faceStyle(d)} />
                                         <b>{d.name}</b>
-                                        <small>{d.rating}</small>
                                     </button>
                                 ))}
                             </div>
-                            <p className="setup__hint" aria-live="polite"><b>{duelistById(duelist)?.name}</b> opens as many packs as you, builds decks from them, and learns from yours. The rating is how well they duel.</p>
+                            <p className="setup__hint" aria-live="polite"><b>{duelistById(duelist)?.name}</b> opens as many packs as you, builds decks from them, and learns from yours.</p>
                             <span className="slots__label" id="setup-shadow">How they duel</span>
                             <div className="setup__choices" role="group" aria-labelledby="setup-shadow">
                                 <Choice on={!shadow} onPick={() => setShadow(false)} title="Fair match" note="By the same rules as you" />
-                                <Choice on={shadow} onPick={() => setShadow(true)} title="Shadow match" note="At their best, and each has a secret" />
+                                <Choice on={shadow} onPick={() => { setShadow(true); hunch(duelist); }} title="Shadow match" note="Was Yu-Gi-Oh! ever fair?" />
                             </div>
                         </>
                     )}

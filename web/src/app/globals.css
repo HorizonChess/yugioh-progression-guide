@@ -1380,26 +1380,35 @@ body:has(.closeup) .guide-spot--card { display: none; }
 .setup__choices--3 { grid-template-columns: repeat(3, 1fr); }
 .cartouche-btn:disabled { cursor: default; filter: grayscale(0.7) brightness(0.8); }
 .setup__choice {
-  display: flex; flex-direction: column; gap: 5px; padding: 11px 12px; border: 0; border-radius: 6px; cursor: pointer; text-align: left;
+  display: flex; align-items: center; width: 100%; height: 100%; min-height: 44px; padding: 10px 32px 10px 12px; border: 0; border-radius: 6px; cursor: pointer; text-align: left;
   background: #120d18; box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.3), inset 0 2px 4px rgba(0, 0, 0, 0.6); transition: box-shadow 0.15s, background 0.15s;
 }
 .setup__choice b { font: 800 15px/1.1 var(--font-display); letter-spacing: 0.08em; color: #d9cdb0; }
-.setup__choice small { font: 600 11px/1.3 var(--font-main); letter-spacing: 0.03em; color: #9a8f76; }
 .setup__choice:hover { box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.6), inset 0 2px 4px rgba(0, 0, 0, 0.6); }
 .setup__choice[aria-pressed="true"] { background: linear-gradient(#3a2a0c, #1f1606); box-shadow: inset 0 0 0 1px #ffe08a, 0 0 14px rgba(212, 175, 55, 0.35); }
 .setup__choice[aria-pressed="true"] b { color: #ffe08a; }
-.setup__choice[aria-pressed="true"] small { color: #e0d2a8; }
 .setup__choice:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }
+/* What a choice means, behind a small "i" in its corner (a finger's width around it). */
+.setup__option { position: relative; min-width: 0; }
+.setup__info { position: absolute; top: 0; right: 0; bottom: 0; width: 34px; display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: help; outline: none; }
+.setup__info i { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(224, 181, 79, 0.55); font: italic 700 11px/1 Georgia, serif; color: #c7b184; transition: background 0.15s, color 0.15s; }
+.setup__info:hover i, .setup__info[aria-expanded="true"] i, .setup__info:focus-visible i { background: #ffe08a; color: #1d1405; }
+.setup__tip {
+  position: absolute; right: 0; bottom: calc(100% + 7px); z-index: 20; width: max-content; max-width: min(230px, 62vw); padding: 8px 11px; border-radius: 6px; pointer-events: none;
+  background: #1d1410; box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.55), 0 8px 20px rgba(0, 0, 0, 0.7); font: 600 12px/1.35 var(--font-main); color: #f1e7cc; text-wrap: balance;
+  opacity: 0; visibility: hidden; transform: translateY(3px); transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
+}
+.setup__info:hover ~ .setup__tip, .setup__info:focus-visible ~ .setup__tip, .setup__info[aria-expanded="true"] ~ .setup__tip { opacity: 1; visibility: visible; transform: none; }
+/* (The first column's opens to the right, so it stays on the panel.) */
+.setup__option:first-child .setup__tip { right: auto; left: 0; }
 .setup__sets { margin-top: 10px; }
-/* The duelists to race, weakest to strongest: their faces, and how well they duel. */
+/* The duelists to race: their faces, and how well they duel. */
 .setup__rivals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.setup__rival { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 6px; padding: 6px 0; cursor: pointer; }
+.setup__rival { display: grid; align-content: start; justify-items: center; gap: 6px; padding: 6px 0; cursor: pointer; }
 .setup__rival b { font: 600 12px/1.2 var(--font-main); color: #e8dcc0; text-align: center; text-wrap: balance; }
 .setup__rival span { width: 64px; height: 64px; border-radius: 50%; background: #1a120a no-repeat 50% 1% / auto 330%; box-shadow: inset 0 0 0 2px rgba(224, 181, 79, 0.45), 0 2px 6px rgba(0, 0, 0, 0.6); }
-.setup__rival small { font: 400 11px/1 var(--font-techno); color: #a99d80; }
 .setup__rival:hover span { box-shadow: inset 0 0 0 2px #ffd76a, 0 2px 6px rgba(0, 0, 0, 0.6); }
 .setup__rival[aria-pressed="true"] span { box-shadow: inset 0 0 0 2px #ffe08a, 0 0 14px rgba(255, 200, 90, 0.7); }
-.setup__rival[aria-pressed="true"] small { color: #ffe08a; }
 .setup__rival:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; border-radius: 8px; }
 .setup__hint { margin: 14px 0 0; font: 600 12px/1.45 var(--font-main); color: #a99d80; }
 .setup__begin { padding: 12px 24px; font-size: 13px; }

@@ -17,9 +17,9 @@ const shot = (name) => page.screenshot({ path: outPath(`rival-run-${name}-${tag}
 try {
     await page.goto(`${BASE}/menu/`);
     await button(/new game/i).first().click();
-    await button(/Bot rival/).click();
+    await button(/^Bot rival$/).click();
     await button(/Seto Kaiba/).click();
-    if (shadow) await button(/Shadow match/).click();
+    if (shadow) await button(/^Shadow match$/).click();
     await page.waitForTimeout(1200);
     await shot("setup");
     await button(/Begin/).click();

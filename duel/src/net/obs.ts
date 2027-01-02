@@ -4,7 +4,6 @@ import {
 } from 'ocgcore-wasm';
 import type { DuelCardView, DuelView } from '@ygo/shared';
 import type { DuelSession, Team } from '../session';
-import { sees } from '../shadow';
 import { announceCard, declarable } from './announce';
 import { cardRows } from './data';
 import { EVENT_KINDS, EventLog, type MemEvent } from './events';
@@ -479,14 +478,14 @@ function hash(s: string): number {
 
 /** The board as one player sees it, as tokens. */
 function boardTokens(view: DuelView, toks: TokenList, team: Team, picked: Set<string>, story: (uid: string) => number[] | null = () => null, objects?: { key: (uid: string) => string; at: Map<string, number> },
-    hands?: ReturnType<EventLog['handView']>, eye?: Map<string, number>) {
+    hands?: ReturnType<EventLog['handView']>) {
     const targets = new Set(view.chain.flatMap((c) => c.targets ?? []));
     const chainOf = new Map(view.chain.map((c, i) => [c.uid ?? '', i + 1]));
     for (const side of ['me', 'opp'] as const) {
         const s = view[side];
         const mine = side === 'me';
         const t = mine ? team : 1 - team;
-        const put = (card: DuelCardView | null, loc: (typeof TOK_LOCS)[number], location: number, seq: number, extra: Parameters<typeof tokDyn>[3] = {}, code = (card?.code || eye?.get(`${location}:${seq}`)) ?? 0) => {
+        const put = (card: DuelCardView | null, loc: (typeof TOK_LOCS)[number], location: number, seq: number, extra: Parameters<typeof tokDyn>[3] = {}, code = card?.code ?? 0) => {
             if (!card) return;
             const i = toks.add(code, tokDyn(mine, loc, card, { seq, chainLink: chainOf.get(card.uid), targeted: targets.has(card.uid), picked: picked.has(card.uid), ...extra }), TokenList.key(t, location, seq));
             // Cards a player can follow as objects: on the field, and face-up in the piles.
@@ -561,16 +560,6 @@ function deckTop(duel: DuelSession, team: Team, table: FeatureTable): Int32Array
         }
     });
     return out;
-}
-
-/** The rival's hand and Set cards, for one who sees them (shadow.ts): read straight from the engine. A Set card by its place, `location:sequence`. */
-function eyeOf(duel: DuelSession, team: Team): { hand: number[]; sets: Map<string, number> } {
-    const s = duel as unknown as Queryable, sets = new Map<string, number>();
-    if (!s.handle) return { hand: [], sets };
-    const at = (location: number) => s.core.duelQueryLocation(s.handle, { flags: Q_CODE, controller: 1 - team, location }).map((c) => c?.code ?? 0);
-    // (Only asked about a card the view hides, and only the rival's: a player's own always shows.)
-    for (const location of [L.MZONE, L.SZONE]) at(location).forEach((code, seq) => code && sets.set(`${location}:${seq}`, code));
-    return { hand: at(L.HAND), sets };
 }
 
 /** What the rival's hidden tokens really are (see Obs.tokTrue), read straight from the engine (no view: no side effects). */
@@ -654,11 +643,8 @@ export function observe(duel: DuelSession, team: Team, m: OcgMessage, pending: P
     const toks = new TokenList(table);
     const log = EventLog.of(duel), turn = (duel as unknown as { turn: number }).turn;
     const objects = log ? { key: (uid: string) => log.objKey(team, uid), at: new Map<string, number>() } : undefined;
-    const eye = sees(duel, team) ? eyeOf(duel, team) : null;
-    let hands = log?.handView(team, view.me.hand.flatMap((c) => (c ? [{ uid: c.uid, code: c.code }] : [])), view.opp.hand.length, turn);
-    // (To the net, as cards it was just shown.)
-    if (hands && eye) hands = { ...hands, opp: hands.opp.map(({ f }, i) => ({ code: eye.hand[i] ?? 0, f: [1, 0, 0, 0, f[4] ?? 0] })) };
-    boardTokens(view, toks, team, new Set(), (uid) => (log ? log.storyFeatures(uid, turn) : null), objects, hands, eye?.sets);
+    const hands = log?.handView(team, view.me.hand.flatMap((c) => (c ? [{ uid: c.uid, code: c.code }] : [])), view.opp.hand.length, turn);
+    boardTokens(view, toks, team, new Set(), (uid) => (log ? log.storyFeatures(uid, turn) : null), objects, hands);
     watchLoop(m, mem, view, log?.count(team) ?? 0);
     const options = withoutLoops(m, optionsOf(m, pending, mem, view, duel, team), mem);
     // Every option's card gets a token (a card in the Deck being searched, a material under an Xyz).
