@@ -72,14 +72,38 @@ export function pushOf(doc: NotificationDoc) {
     };
 }
 
+/** What one player can set off again and again: asking and taking back, challenging and withdrawing. */
+const REPEATABLE: readonly NotificationType[] = ['duel-challenge', 'duel-call-off', 'report', 'report-rejected'];
+/** Said again this soon, before it was read, it takes the last one's place in silence. */
+const REPEAT_MS = 10 * 60_000;
+/** How often one duelist may invite another by name in a day. */
+const INVITES_A_DAY = 3;
+
+/** Whether `from` has invited `userId` by name as often as a day allows. */
+export async function invitedOften(db: Db, from: string, userId: ObjectId): Promise<boolean> {
+    const since = new Date(Date.now() - 86_400_000);
+    return (await notificationsCollection(db).countDocuments({ userId, type: 'invite', 'payload.from': from, createdAt: { $gt: since } }, { limit: INVITES_A_DAY })) >= INVITES_A_DAY;
+}
+
 export function createNotifier(db: Db, pusher?: Pusher): Notifier {
     const sockets = new Map<string, Set<WebSocket>>();
+    const tell = (userId: ObjectId, doc: NotificationDoc) => {
+        const message = JSON.stringify({ notification: publicNotification(doc) });
+        for (const socket of sockets.get(userId.toHexString()) ?? []) socket.send(message);
+    };
     return {
         async send(userId, type, seriesId, payload) {
+            if (REPEATABLE.includes(type)) {
+                const again = await notificationsCollection(db).findOneAndUpdate(
+                    { userId, type, seriesId, 'payload.from': payload.from, readAt: null, createdAt: { $gt: new Date(Date.now() - REPEAT_MS) } },
+                    { $set: { payload } },
+                    { returnDocument: 'after', sort: { createdAt: -1 } },
+                );
+                if (again) return tell(userId, again);
+            }
             const doc: NotificationDoc = { _id: new ObjectId(), userId, type, seriesId, payload, readAt: null, createdAt: new Date() };
             await notificationsCollection(db).insertOne(doc);
-            const message = JSON.stringify({ notification: publicNotification(doc) });
-            for (const socket of sockets.get(userId.toHexString()) ?? []) socket.send(message);
+            tell(userId, doc);
             await pusher?.send(userId, pushOf(doc));
         },
         listening: (userId) => sockets.get(userId.toHexString())?.size ?? 0,

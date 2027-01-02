@@ -54,7 +54,7 @@ export function describeNotification({ type, payload: p }: Pick<AppNotification,
         case 'banlist':
             return `${p.from} ${p.banned ? 'banned' : 'unbanned'} a card in ${series}.`;
         case 'rival-left':
-            return `${p.from} left ${series}. The series is paused.`;
+            return `${p.from} left ${series}. It's paused: invite a new rival from your runs.`;
         case 'duel-challenge':
             return `${p.from} challenges you to a duel on ${p.setName}!`;
         case 'duel-accepted':
@@ -62,7 +62,7 @@ export function describeNotification({ type, payload: p }: Pick<AppNotification,
         case 'duel-declined':
             return `Your challenge on ${p.setName} was declined.`;
         case 'duel-call-off':
-            return p.done ? `Your duel with ${p.from} on ${p.setName} was called off. Nothing was recorded.` : `${p.from} asks to call off your duel on ${p.setName}. Open it to answer.`;
+            return p.alone ? `${p.from} ended your duel on ${p.setName}: your move had been waiting for over a day. Nothing was recorded.` : p.done ? `Your duel with ${p.from} on ${p.setName} was called off. Nothing was recorded.` : `${p.from} asks to call off your duel on ${p.setName}. Open it to answer.`;
         case 'duel-turn':
             return `${p.from} made a move in your duel on ${p.setName}. It's your move.`;
         case 'duel-result':

@@ -32,7 +32,7 @@ export async function inviteRoutes(app: FastifyInstance): Promise<void> {
         const names = await duelistNames(app.db, [invite.fromUserId]);
         return {
             from: names.get(invite.fromUserId.toHexString()) ?? '?',
-            series: { id: series._id.toHexString(), name: series.name, rules: series.rules, startSetName: timeline[series.rules.startSetIndex]?.set_name ?? null },
+            series: { id: series._id.toHexString(), name: series.name, rules: series.rules, startSetName: timeline[series.rules.startSetIndex]?.set_name ?? null, underwayAt: series.currentSetIndex > series.rules.startSetIndex ? series.currentSetName : null },
             expiresAt: invite.expiresAt.toISOString(),
         };
     };

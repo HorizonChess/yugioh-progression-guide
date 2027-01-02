@@ -73,6 +73,8 @@ export interface SeriesPlayerDoc {
     mindBasis?: string | null;
     /** Kaiba's in a shadow match: how many matches he has been shopping after. */
     shopped?: number;
+    /** Took a free seat in a run already under way: they may import a collection once, wherever the run started. */
+    joinedLate?: boolean;
     createdAt: Date;
 }
 
@@ -174,24 +176,28 @@ export async function deleteSeries(mongo: MongoClient, db: Db, seriesId: ObjectI
 }
 
 /**
- * A duo player walks away. Their cards and openings go with them and the series
- * pauses for the rival; it's deleted once nobody is left in it.
+ * A duo player walks away. Their cards and openings go with them, and the series pauses and
+ * belongs to the rival, who can invite someone else; it's deleted once nobody is left in it.
  */
 export async function leaveSeries(mongo: MongoClient, db: Db, seriesId: ObjectId, userId: ObjectId): Promise<'left' | 'deleted'> {
     const session = mongo.startSession();
     try {
         const remaining = await session.withTransaction(async () => {
-            const after = await seriesCollection(db).findOneAndUpdate(
-                { _id: seriesId, memberIds: userId },
-                { $pull: { memberIds: userId }, $set: { status: 'paused', updatedAt: new Date() }, $inc: { version: 1 } },
-                { session, returnDocument: 'after' },
+            const before = await seriesCollection(db).findOne({ _id: seriesId, memberIds: userId }, { session });
+            // (Already out, by a second tap: what's left isn't theirs to touch.)
+            if (!before) return true;
+            const rival = before.memberIds.find((id) => !id.equals(userId));
+            await seriesCollection(db).updateOne(
+                { _id: seriesId },
+                { $pull: { memberIds: userId }, $set: { status: 'paused', ownerId: rival ?? before.ownerId, updatedAt: new Date() }, $inc: { version: 1 } },
+                { session },
             );
             await seriesPlayersCollection(db).deleteOne({ seriesId, userId }, { session });
             await db.collection('packSessions').deleteMany({ seriesId, userId }, { session });
             // The rival has nobody left to play, and nobody could open the leaver's practice duels again.
             await closeDuels(db, { seriesId, $or: [{ kind: 'rival' }, { challengerId: userId }] }, session);
             await db.collection('matchReports').updateMany({ seriesId, status: 'pending' }, { $set: { status: 'rejected' } }, { session });
-            return after?.memberIds.length ?? 0;
+            return !!rival;
         });
         if (remaining) return 'left';
     } finally {

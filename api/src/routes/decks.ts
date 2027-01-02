@@ -80,13 +80,13 @@ export async function deckRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(204).send();
     });
 
-    // Solo series may import anytime; a duo player only once, and only when the series skipped early sets.
+    // Solo series may import anytime; a duo player only once, and only when the series skipped early sets or they joined it under way.
     app.post('/collection/import', guard, async (request, reply) => {
         const body = ImportBodySchema.safeParse(request.body);
         if (!body.success) return reply.code(400).send({ error: 'Invalid input' });
         const series = request.series!;
         const duo = series.mode !== 'solo';
-        if (duo && series.rules.startSetIndex === 0) return reply.code(409).send({ error: 'This series starts at the first set' });
+        if (duo && series.rules.startSetIndex === 0 && !(await findPlayer(app.db, series._id, request.user!._id))?.joinedLate) return reply.code(409).send({ error: 'This series starts at the first set' });
 
         const known = await app.catalog.knownIds(body.data.cardIds);
         if (body.data.cardIds.some((id) => !known.has(id))) return reply.code(400).send({ error: 'The list has unknown cards' });

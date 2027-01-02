@@ -131,7 +131,7 @@ export default function SaveSlotList({ onNew }: { onNew: () => void }) {
                             <button type="button" className="run__more" aria-expanded={open} aria-label={`Manage ${save.name}`} onClick={() => setManaging(open ? null : save.id)}>⋯</button>
                             {open && (
                                 <div className="run__manage">
-                                    {save.status === "awaiting_rival" && save.ownerId === userId && (
+                                    {save.mode === "duo" && save.members.length === 1 && (
                                         <button type="button" onClick={() => void shareLink(save.id)} className="slots__quiet">Copy invite link</button>
                                     )}
                                     <button type="button" onClick={() => handleDelete(save)} className="slots__quiet run__delete" aria-label={isShared(save) ? `Leave ${save.name}` : `Delete ${save.name}`}>

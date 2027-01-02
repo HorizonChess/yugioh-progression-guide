@@ -101,9 +101,9 @@ export default function JoinPage() {
                     <>
                         <div className="gd__message">
                             <p><b>{invite.from}</b> challenges you to <b>“{invite.series.name}”</b>.</p>
-                            <p>Starts at {invite.series.startSetName ?? "the first set"}, with {invite.series.rules.packsPerSet} packs per set.</p>
-                            {invite.series.rules.startSetIndex > 0 && (
-                                <p className="join__note">This series skips the early sets: you can import your collection once, from the Collection page.</p>
+                            <p>{invite.series.underwayAt ? `Already at ${invite.series.underwayAt}` : `Starts at ${invite.series.startSetName ?? "the first set"}`}, with {invite.series.rules.packsPerSet} packs per set.</p>
+                            {(invite.series.rules.startSetIndex > 0 || invite.series.underwayAt) && (
+                                <p className="join__note">{invite.series.underwayAt ? "You'd take the place of a duelist who left" : "This series skips the early sets"}: you can import your collection once, from the Collection page.</p>
                             )}
                         </div>
                         <div className="gd__buttons">

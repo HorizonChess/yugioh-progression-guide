@@ -11,7 +11,7 @@ export interface Invite {
     /** Absent on a link invite's preview. */
     id?: string;
     from: string;
-    series: { id: string; name: string; rules: { startSetIndex: number; packsPerSet: number }; startSetName: string | null };
+    series: { id: string; name: string; rules: { startSetIndex: number; packsPerSet: number }; startSetName: string | null; /** The set it has reached, when it's already under way (its rival left). */ underwayAt?: string | null };
     expiresAt: string;
 }
 

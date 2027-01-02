@@ -113,6 +113,16 @@ describe('duo series invites', () => {
         expect((await yami.call('POST', `/api/series/${solo}/invites`, { duelistName: 'Kaiba' })).statusCode).toBe(409);
     });
 
+    it('lets a duelist be invited by name three times a day by the same one', async () => {
+        const yami = await player('Yami'), kaiba = await player('Kaiba'), joey = await player('Joey');
+        const id = await duo(yami), ask = (who: Player, run: string) => who.call('POST', `/api/series/${run}/invites`, { duelistName: 'Kaiba' });
+        for (let i = 0; i < 3; i++) { expect((await ask(yami, id)).statusCode).toBe(201); await app.settleBackground(); }
+        expect((await ask(yami, id)).statusCode).toBe(429);
+        expect((await ask(joey, await duo(joey))).statusCode).toBe(201);
+        expect((await kaiba.notifications()).filter((n) => n.type === 'invite')).toHaveLength(4);
+        expect((await yami.call('POST', `/api/series/${id}/invites`, {})).statusCode).toBe(201);
+    });
+
     it('tells the owner when an invite is declined', async () => {
         const yami = await player('Yami');
         const kaiba = await player('Kaiba');
@@ -122,6 +132,46 @@ describe('duo series invites', () => {
         expect((await kaiba.call('POST', `/api/invites/${invite.id}/decline`)).statusCode).toBe(204);
         expect((await yami.notifications())[0]).toMatchObject({ type: 'invite-declined', payload: { from: 'Kaiba' } });
         expect((await kaiba.call('POST', '/api/invites/accept', { inviteId: invite.id })).statusCode).toBe(404);
+    });
+});
+
+describe('a duo run whose rival left', () => {
+    it('belongs to the one who stayed, who invites another to take the seat', async () => {
+        const { yami, kaiba, id, series } = await pair();
+        const joey = await player('Joey');
+        // (Further along than where it started.)
+        await app.db.collection('series').updateOne({ _id: new ObjectId(id) }, { $set: { currentSetIndex: 1, currentSetName: TIMELINE[1]! } });
+        expect((await yami.call('POST', `/api/series/${id}/invites`, {})).statusCode).toBe(409);
+        expect((await yami.call('DELETE', `/api/series/${id}`)).statusCode).toBe(204);
+        expect((await series(kaiba)).series).toMatchObject({ status: 'paused', ownerId: (await series(kaiba)).series.members[0]!.id });
+
+        const { code } = (await kaiba.call('POST', `/api/series/${id}/invites`, {})).json<InviteCodeReply>();
+        expect((await joey.call('GET', `/api/invites/link?code=${code}`)).json<InviteLinkReply>().invite).toMatchObject({ from: 'Kaiba', series: { underwayAt: TIMELINE[1] } });
+        expect((await joey.call('POST', '/api/invites/accept', { code })).statusCode).toBe(201);
+        const now = (await series(joey)).series;
+        expect(now).toMatchObject({ status: 'active', currentSetIndex: 1 });
+        expect(now.members.map((m) => m.duelistName)).toEqual(['Kaiba', 'Joey']);
+        expect((await yami.call('GET', `/api/series/${id}`)).statusCode).not.toBe(200);
+        // Joey missed the first set, so may bring a collection, once; Kaiba was there from the start.
+        const bring = (who: Player) => who.call('POST', `/api/series/${id}/collection/import`, { cardIds: [1], mode: 'add' });
+        await cardsCollection(app.db).insertOne({ _id: 1, id: 1, name: 'One', type: 'Normal Monster', card_sets: [], card_images: [] } as never);
+        expect((await bring(kaiba)).statusCode).toBe(409);
+        expect((await bring(joey)).statusCode).toBe(204);
+        expect((await bring(joey)).statusCode).toBe(409);
+    });
+
+    it('can be carried on by the one left in a run from before, whose owner had gone', async () => {
+        const { kaiba, id, yami } = await pair();
+        await yami.call('DELETE', `/api/series/${id}`);
+        await app.db.collection('series').updateOne({ _id: new ObjectId(id) }, { $set: { ownerId: new ObjectId() } });
+        expect((await kaiba.call('POST', `/api/series/${id}/invites`, {})).statusCode).toBe(201);
+    });
+
+    it('is not taken down by leaving it twice', async () => {
+        const { yami, kaiba, id, series } = await pair();
+        const left = await Promise.all([yami.call('DELETE', `/api/series/${id}`), yami.call('DELETE', `/api/series/${id}`)]);
+        expect(left.some((r) => r.statusCode === 204)).toBe(true);
+        expect((await series(kaiba)).series.status).toBe('paused');
     });
 });
 

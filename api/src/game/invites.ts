@@ -32,14 +32,14 @@ export async function ensureInviteIndexes(db: Db): Promise<void> {
     await invitesCollection(db).createIndex({ seriesId: 1 });
 }
 
-async function replaceInvite(db: Db, series: SeriesDoc, to: Pick<InviteDoc, 'toUserId' | 'codeHash'>): Promise<InviteDoc> {
+async function replaceInvite(db: Db, series: SeriesDoc, from: ObjectId, to: Pick<InviteDoc, 'toUserId' | 'codeHash'>): Promise<InviteDoc> {
     const kind = to.toUserId ? 'toUserId' : 'codeHash';
     await invitesCollection(db).updateMany({ seriesId: series._id, [kind]: { $exists: true }, status: 'pending' }, { $set: { status: 'cancelled' } });
     const now = new Date();
     const invite: InviteDoc = {
         _id: new ObjectId(),
         seriesId: series._id,
-        fromUserId: series.ownerId,
+        fromUserId: from,
         ...to,
         status: 'pending',
         expiresAt: new Date(now.getTime() + LIFETIME_DAYS * 86_400_000),
@@ -49,12 +49,12 @@ async function replaceInvite(db: Db, series: SeriesDoc, to: Pick<InviteDoc, 'toU
     return invite;
 }
 
-export const inviteByName = (db: Db, series: SeriesDoc, toUserId: ObjectId) => replaceInvite(db, series, { toUserId });
+export const inviteByName = (db: Db, series: SeriesDoc, from: ObjectId, toUserId: ObjectId) => replaceInvite(db, series, from, { toUserId });
 
 /** A fresh link code; the series' previous link stops working. */
-export async function inviteByLink(db: Db, series: SeriesDoc): Promise<string> {
+export async function inviteByLink(db: Db, series: SeriesDoc, from: ObjectId): Promise<string> {
     const code = newToken();
-    await replaceInvite(db, series, { codeHash: hashToken(code) });
+    await replaceInvite(db, series, from, { codeHash: hashToken(code) });
     return code;
 }
 
@@ -74,12 +74,13 @@ export async function acceptInvite(mongo: MongoClient, db: Db, invite: InviteDoc
         return await session.withTransaction(async () => {
             await checkSeriesCap(db, userId, session);
             const series = await seriesCollection(db).findOneAndUpdate(
-                { _id: invite.seriesId, status: 'awaiting_rival', memberIds: { $size: 1 } },
-                { $push: { memberIds: userId }, $set: { status: 'active', updatedAt: new Date() }, $inc: { version: 1 } },
+                // (Paused: its rival left, and the one who stayed invites another. It's theirs from then on.)
+                { _id: invite.seriesId, mode: 'duo', status: { $in: ['awaiting_rival', 'paused'] }, memberIds: [invite.fromUserId] },
+                { $push: { memberIds: userId }, $set: { status: 'active', ownerId: invite.fromUserId, updatedAt: new Date() }, $inc: { version: 1 } },
                 { session, returnDocument: 'after' },
             );
             if (!series) return 'closed' as const;
-            await seriesPlayersCollection(db).insertOne(blankPlayer(series._id, userId), { session });
+            await seriesPlayersCollection(db).insertOne({ ...blankPlayer(series._id, userId), ...(series.currentSetIndex > series.rules.startSetIndex ? { joinedLate: true } : {}) }, { session });
             await invitesCollection(db).updateOne({ _id: invite._id }, { $set: { status: 'accepted' } }, { session });
             await invitesCollection(db).updateMany(
                 { seriesId: series._id, status: 'pending', _id: { $ne: invite._id } },

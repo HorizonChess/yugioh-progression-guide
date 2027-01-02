@@ -6,6 +6,7 @@ import type { CardCatalog } from '../cards/catalog';
 import { guestSaveCardIds, importGuestSave } from '../game/guest-saves';
 import { inviteByLink, inviteByName } from '../game/invites';
 import { findPendingReport, publicReport } from '../game/matches';
+import { invitedOften } from '../game/notifications';
 import { packSessions } from '../game/packs';
 import {
     TooManySeriesError,
@@ -71,7 +72,7 @@ const ownName = (user: { _id: ObjectId; duelistName: string; avatarAt?: number }
  *   POST   /import                move a guest save from the browser in, as a solo series
  *   GET    /                      the signed-in player's series, most recent first
  *   GET    /:seriesId             one series, with the caller's own state in it
- *   POST   /:seriesId/invites     invite the rival by name, or get a link (duo owner only)
+ *   POST   /:seriesId/invites     invite a rival by name, or get a link (duo, while the seat is free)
  *   DELETE /:seriesId             delete a solo series; leave a duo one
  */
 export async function seriesRoutes(app: FastifyInstance, options: { catalog: CardCatalog }): Promise<void> {
@@ -163,15 +164,16 @@ export async function seriesRoutes(app: FastifyInstance, options: { catalog: Car
         if (!body.success) return reply.code(400).send({ error: body.error.issues[0]?.message ?? 'Invalid input' });
         const series = request.series!;
         const user = request.user!;
-        if (!series.ownerId.equals(user._id)) return reply.code(403).send({ error: 'Only the series owner can invite' });
-        if (series.status !== 'awaiting_rival') return reply.code(409).send({ error: 'This series already has its rival' });
+        // (The only one in it may always invite: a rival who owned it may have left.)
+        if (series.mode !== 'duo' || series.memberIds.length > 1) return reply.code(409).send({ error: 'This series already has its rival' });
 
         const name = body.data.duelistName;
-        if (name === undefined) return reply.code(201).send({ code: await inviteByLink(app.db, series) });
+        if (name === undefined) return reply.code(201).send({ code: await inviteByLink(app.db, series, user._id) });
         const rival = await findUserByDuelistName(app.db, name);
         if (!rival) return reply.code(404).send({ error: 'No duelist goes by that name' });
         if (rival._id.equals(user._id)) return reply.code(400).send({ error: "You can't invite yourself" });
-        const invite = await inviteByName(app.db, series, rival._id);
+        if (await invitedOften(app.db, user.duelistName, rival._id)) return reply.code(429).send({ error: `You've invited ${rival.duelistName} several times today. Give them time to answer, or send the link.` });
+        const invite = await inviteByName(app.db, series, user._id, rival._id);
         app.notify(rival._id, 'invite', series._id, { seriesName: series.name, from: user.duelistName, inviteId: invite._id.toHexString() });
         return reply.code(201).send({ invite: { id: invite._id.toHexString(), to: rival.duelistName } });
     });
