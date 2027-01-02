@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useProgression } from "@/context/ProgressionContext";
 import { keysOn, musicOn, setKeysOn, setMusicOn, setSoundOn, soundOn } from "@/components/packs/stage/fx";
+import { mistMoves, setMistMoves } from "@/lib/shadow-mist";
 import { replayWelcome } from "@/lib/guide/welcome";
 import MenuHead from "@/components/menu/MenuHead";
 
@@ -20,13 +21,14 @@ function Toggle({ label, note, on, disabled, onChange }: { label: string; note: 
     );
 }
 
-/** The menu's Options: sound and the guide, remembered on this device. */
+/** The menu's Options: sound, the guide and the mist, remembered on this device. */
 export default function MenuOptions() {
     const { isGuideVisible, setGuideVisible } = useProgression();
     // Only shown after a tap in the menu, never in the static render, so storage can be read straight away.
     const [sound, setSound] = useState(soundOn);
     const [music, setMusic] = useState(musicOn);
     const [keys, setKeys] = useState(keysOn);
+    const [mist, setMist] = useState(mistMoves);
     const [replayed, setReplayed] = useState(false);
 
     return (
@@ -36,6 +38,7 @@ export default function MenuOptions() {
             <Toggle label="Music" note="Music in the background, its own in the arena and in duels" on={sound && music} disabled={!sound} onChange={(on) => { setMusicOn(on); setMusic(on); }} />
             <Toggle label="Yugi's typewriter" note="Keys clacking as his words type out" on={sound && keys} disabled={!sound} onChange={(on) => { setKeysOn(on); setKeys(on); }} />
             <Toggle label="Yugi, the guide" note="Tips on sets and cards, and words on your pulls and duels" on={isGuideVisible} onChange={setGuideVisible} />
+            <Toggle label="Moving mist" note="The shadow mist drifts on the campaign of a shadow match; off, it stays still" on={mist} onChange={(on) => { setMistMoves(on); setMist(on); }} />
             <div className={`menu-option menu-option--action ${!isGuideVisible ? "menu-option--disabled" : ""}`}>
                 <span>
                     <b>Yugi&apos;s welcome</b>

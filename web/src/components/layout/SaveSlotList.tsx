@@ -71,7 +71,7 @@ export default function SaveSlotList({ onNew }: { onNew: () => void }) {
 
     /** Who a run is against, from this player's side. */
     const versus = (save: SeriesSummary) => {
-        if (save.mode !== "duo") return save.rival ? `Solo vs ${rivalOf(save, userId)?.name}` : "Solo";
+        if (save.mode !== "duo") return save.rival ? `${save.rival.shadow ? "Shadow match" : "Solo"} vs ${rivalOf(save, userId)?.name}` : "Solo";
         if (save.status === "awaiting_rival") return "Duo · waiting for a rival";
         if (save.status === "paused") return "Duo · paused, your rival left";
         return `Duo vs ${rivalOf(save, userId)?.name ?? "?"}`;
@@ -119,7 +119,7 @@ export default function SaveSlotList({ onNew }: { onNew: () => void }) {
                                     <b>{save.name}{save.id === activeSeriesId && <em>Current</em>}</b>
                                     <span className="run__set">Stage {save.currentSetIndex + 1} · {setName}</span>
                                     <span className="run__meta">
-                                        <span>{versus(save)}</span>
+                                        <span className={save.rival?.shadow ? "run__shadow" : undefined}>{versus(save)}</span>
                                         <span className="run__record"><i className="text-win">{wins}W</i> <i className="text-loss">{losses}L</i></span>
                                         <span>Played {lastPlayed(save.lastPlayed, now)}</span>
                                     </span>
