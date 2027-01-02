@@ -36,6 +36,8 @@ export type StageOptions = {
 export type PackStage = {
     flipAll: () => void;
     spin: (dir: 1 | -1) => void;
+    /** Phones: the ring turns to the card at `index` (the close-up moved on to it). */
+    show: (index: number) => void;
     /** The card at `index` on the stage, for the close-up to fly out of and back into. */
     cardAt: (index: number) => HTMLElement | null;
     destroy: () => void;
@@ -332,6 +334,11 @@ export function createPackStage(stage: HTMLElement, o: StageOptions): PackStage 
             if (Math.abs(t - state.t) > step * 0.3) Sfx.whoosh();
             spinning = to(state, { t, duration, ease, onUpdate: render, onComplete: () => ((spinning = null), onFront(), then?.()) });
         };
+        /** Turns the ring to a card, the short way round. */
+        const showCard = (i: number, then?: () => void) => {
+            const k = Math.round(state.t / step), off = (((i - (((k % n) + n) % n)) + n + Math.floor(n / 2)) % n) - Math.floor(n / 2);
+            spinTo((k + off) * step, then);
+        };
         const goReady = () => {
             ready = true;
             busy = false;
@@ -482,8 +489,7 @@ export function createPackStage(stage: HTMLElement, o: StageOptions): PackStage 
             // A face-down common flips where it is; a rare or better comes to the front for its reveal,
             // and a face-up card comes forward to be looked at.
             if (!isUp(el) && o.cards[i]!.tier === "Common") return reveal(i);
-            const k = Math.round(state.t / step), off = (((i - (((k % n) + n) % n)) + n + Math.floor(n / 2)) % n) - Math.floor(n / 2);
-            spinTo((k + off) * step);
+            showCard(i);
         }, { signal });
         stage.addEventListener("pointercancel", () => {
             drag = null;
@@ -492,6 +498,9 @@ export function createPackStage(stage: HTMLElement, o: StageOptions): PackStage 
         return {
             spin: (dir) => {
                 if (ready && !busy) spinTo((Math.round(state.t / step) + dir) * step);
+            },
+            show: (i) => {
+                if (ready && !busy) showCard(i);
             },
             flipAll: () => {
                 if (!ready || busy) return;
@@ -504,9 +513,8 @@ export function createPackStage(stage: HTMLElement, o: StageOptions): PackStage 
                 const next = () => {
                     const i = hits.shift();
                     if (i === undefined) return onFront();
-                    const k = Math.round(state.t / step), off = (((i - (((k % n) + n) % n)) + n + Math.floor(n / 2)) % n) - Math.floor(n / 2);
                     busy = true;
-                    spinTo((k + off) * step, () => {
+                    showCard(i, () => {
                         busy = false;
                         reveal(i, next);
                     });
@@ -682,6 +690,7 @@ export function createPackStage(stage: HTMLElement, o: StageOptions): PackStage 
 
         return {
             spin: () => undefined,
+            show: () => undefined,
             flipAll: () => {
                 if (!ready || busy || focused) return;
                 const left = els.filter((el, i) => o.cards[i]!.tier === "Common" && !isUp(el));
