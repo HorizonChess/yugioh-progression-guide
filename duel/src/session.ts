@@ -60,6 +60,8 @@ export interface DuelSetup {
      *   4: a player is asked to order cards (Spellbook Organization) and which cards lose counters.
      */
     rules?: number;
+    /** The Decks are played in the order they're listed, the first card on top (tutorial.ts). */
+    stacked?: boolean;
     /** A shadow match: the bot rival cheats (shadow.ts). */
     shadow?: Shadow;
 }
@@ -278,7 +280,7 @@ export class DuelSession {
         if (rigged && !core.loadScript(handle, 'shadow.lua', rigged)) throw new Error('The shadow match could not be set up');
         for (const t of [0, 1] as const) {
             const deck = this.setup.decks[t];
-            for (const code of shuffled(deck.main, seed[0] * 2n + BigInt(t)))
+            for (const code of this.setup.stacked ? [...deck.main].reverse() : shuffled(deck.main, seed[0] * 2n + BigInt(t)))
                 core.duelNewCard(handle, { team: t, duelist: 0, code, controller: t, location: L.DECK, sequence: 0, position: P.FACEDOWN_DEFENSE });
             for (const code of deck.extra)
                 core.duelNewCard(handle, { team: t, duelist: 0, code, controller: t, location: L.EXTRA, sequence: 0, position: P.FACEDOWN_DEFENSE });
