@@ -45,7 +45,7 @@ for (let n = 0; n < answers.length; n++) {
         if (seen.options.length < 2) continue;
         const [ev] = await policy.evaluate([seen.obs]), top = Math.max(...ev!.logits), odds = ev!.logits.map((l) => Math.exp(l - top)), all = odds.reduce((a, b) => a + b, 0);
         const did = plain(answers[n]), sense = commonSense(ev!.logits, seen.options, q.m, duel, q.team, mem);
-        const moves = seen.options.map((o, i) => { const r = applyChoice(q.m, seen, i, pending, newMemory()), at = o as unknown as { kind: string; code?: number }; return { text: `${at.kind} ${at.code ? name(at.code) : 'answer' in r ? about(q.m as never, r.answer as never) : ''}`.trim(), p: odds[i]! / all, no: sense[i] === -Infinity, played: 'answer' in r && plain(r.answer) === did }; }).sort((a, b) => b.p - a.p);
+        const moves = seen.options.map((o, i) => { const r = applyChoice(q.m, seen, i, pending, newMemory()), at = o as unknown as { kind: string; code?: number }; return { text: `${at.kind} ${at.code ? name(at.code) : 'answer' in r ? about(q.m as never, r.answer as never) : ''}`.trim(), p: odds[i]! / all, no: sense[i]! < ev!.logits[i]!, played: 'answer' in r && plain(r.answer) === did }; }).sort((a, b) => b.p - a.p);
         // (Who it declared an attack with counts when it picks the target.)
         const played = seen.options.findIndex((_, i) => { const r = applyChoice(q.m, seen, i, pending, newMemory()); return 'answer' in r && plain(r.answer) === did; });
         if (played >= 0) { const next = { ...mem }; applyChoice(q.m, seen, played, pending, next); mem = next; }
