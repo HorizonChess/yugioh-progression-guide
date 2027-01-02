@@ -1,4 +1,4 @@
-// The shadow run's mist as it is (the live shader, read from src/lib/shadow-mist.ts) beside two calmer ones, with the real
+// The shadow run's mist as it was (its shader, read from the commit before) beside two calmer ones, of which B was chosen, with the real
 // Rewards screen over them.
 //   PW_CHANNEL=chrome API_BASE=... APP_BASE=... node scripts/prototypes/calm-mist/film.mjs [seconds] [stills]   (from web/; needs ffmpeg)
 // Writes scripts/drivers/out/calm-mist.mp4, or with `stills` a sheet of moments; prints how much each one moves.
@@ -10,7 +10,7 @@ import { BASE, launchBrowser, outPath } from "../../drivers/_lib.mjs";
 import { signUp } from "../../drivers/_rival.mjs";
 
 const seconds = Number(process.argv[2] ?? 30), stills = process.argv[3] === "stills", FPS = 15, W = 1152, H = 780, JOBS = 3, FROM = 61;
-const live = /const FRAGMENT = `([\s\S]*?)`;/.exec(readFileSync("src/lib/shadow-mist.ts", "utf8"))[1];
+const live = /const FRAGMENT = `([\s\S]*?)`;/.exec(execFileSync("git", ["show", "db6977a:web/src/lib/shadow-mist.ts"], { encoding: "utf8" }))[1];
 const swap = (s, a, b) => { if (!(a instanceof RegExp ? a.test(s) : s.includes(a))) throw Error(`not in the shader: ${a}`); return s.replace(a, b); };
 /** Slower smoke, a softer light, no flare, and a place for the magic of its own. */
 function calm(tide, { smoke, light }) {
@@ -42,7 +42,7 @@ float tide(float bend, out float front) {
   return clamp(.44 + .2 * sin(t * .2 + own) + bend * .35, 0., 1.);
 }
 `;
-const LOOKS = [["Now", live], ["A · Slow tide", calm(SLOW_TIDE, { smoke: 0.35, light: 0.8 })], ["B · Quiet glow", calm(QUIET_GLOW, { smoke: 0.15, light: 0.75 })]];
+const LOOKS = [["Before", live], ["A · Slow tide", calm(SLOW_TIDE, { smoke: 0.35, light: 0.8 })], ["B · Quiet glow", calm(QUIET_GLOW, { smoke: 0.15, light: 0.75 })]];
 const PAGE = `<!doctype html><meta charset="utf-8"><style>
 body { margin: 0; background: #0b0810; color: #e9d9ad; font: 600 19px Georgia, serif; } #row { display: flex; gap: 18px; padding: 10px 18px; }
 .ph { width: 360px; text-align: center; } .ph p { margin: 0 0 8px; } .sc { position: relative; height: 720px; overflow: hidden; border-radius: 18px; } .sc > * { position: absolute; inset: 0; width: 100%; height: 100%; }

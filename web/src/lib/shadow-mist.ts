@@ -1,8 +1,8 @@
 /*
- * The mist of a shadow match, on the run's wall (WebGL). A tide of shadow: waves of slow smoke roll
- * over the wall, each from a side of its own, so no part of it stays lit or dark. Where one lies the
- * torchlit stone gives way to the same wall lit by shadow magic, every carving glowing from inside,
- * with smoke in front; the carvings flare as it reaches them. (Chosen from scripts/prototypes/shadow-wall.)
+ * The mist of a shadow match, on the run's wall (WebGL). Nothing crosses it: patches of the carvings slowly
+ * brighten and dim where they are, each in its own time. Where one is lit the torchlit stone gives way to the
+ * same wall lit by shadow magic, with a little smoke in front. (Chosen from scripts/prototypes/calm-mist, after
+ * the waves of scripts/prototypes/shadow-wall proved too lively to read over.)
  * That wall is a painting over our own (public/ui/walls/*-lit.webp, scripts/images/shadow-wall-art.mjs),
  * so the two line up, and the light comes and goes with the mist.
  */
@@ -44,33 +44,22 @@ float smoke(vec2 p) {
   return v;
 }
 float carved(vec3 c) { return smoothstep(.1, .5, c.b - .55 * (c.r + c.g)); } // (the glowing lines; the rest of the painting is dark stone)
-// Two waves, half a crossing apart: how deep in one this place is, and (front) where it is just arriving.
-float tide(float bend, out float front) {
-  vec2 screen = size / min(size.x, size.y), from = (gl_FragCoord.xy - .5 * size) / min(size.x, size.y);
-  float none = 1.; front = 0.;
-  for (int i = 0; i < 2; i++) {
-    float at = t / 17. + .5 * float(i), turn = mod(floor(at), 512.), u = fract(at);
-    float angle = 6.283 * hash(vec2(turn * 3.7 + 1., float(i) * 9.1 + 4.));
-    vec2 way = vec2(cos(angle), sin(angle));
-    float far = .5 * dot(abs(way), screen), s = dot(from, way) + bend * .75;
-    float head = mix(-far - .6, far + 1.6, u);             // (it starts and ends out of sight)
-    none *= 1. - .95 * smoothstep(head + .05, head - .3, s) * smoothstep(head - 1.05, head - .45, s);
-    front = max(front, exp(-pow((s - head + .12) * 6.5, 2.)));
-  }
-  return 1. - none;
+// How deep in the magic this place is: a slow breath (about half a minute), each part of the wall in a time of its own.
+float glowing(float bend) {
+  vec2 from = (gl_FragCoord.xy - .5 * size) / min(size.x, size.y);
+  return clamp(.44 + .2 * sin(t * .2 + 6.283 * 1.6 * noise(from * 1.3 + 41.)) + bend * .35, 0., 1.);
 }
 void main() {
-  float tall = step(size.x, size.y);
+  float tall = step(size.x, size.y), slow = t * .15;      // (the smoke barely drifts)
   vec2 p = gl_FragCoord.xy / min(size.x, size.y) * mix(2.1, 1.7, tall);
   // smoke that curls: the field is bent by itself, twice over, as it rises
-  vec2 q = vec2(smoke(p + vec2(t * .045, -t * .03)), smoke(p + vec2(5.2, 1.3 - t * .05)));
-  vec2 r = vec2(smoke(p + 2.2 * q + vec2(1.7, 9.2 - t * .06)), smoke(p + 2.2 * q + vec2(8.3 + t * .04, 2.8)));
-  float f = smoke(p + 2. * r - vec2(0., t * .05));
-  // where the tide is now, its edges bent by slow, broad billows so that no outline is left to see
-  vec2 big = p * .9 + vec2(t * .02, -t * .03);
+  vec2 q = vec2(smoke(p + vec2(slow * .045, -slow * .03)), smoke(p + vec2(5.2, 1.3 - slow * .05)));
+  vec2 r = vec2(smoke(p + 2.2 * q + vec2(1.7, 9.2 - slow * .06)), smoke(p + 2.2 * q + vec2(8.3 + slow * .04, 2.8)));
+  float f = smoke(p + 2. * r - vec2(0., slow * .05));
+  // how lit this place is, bent by slow, broad billows so that no outline is left to see
+  vec2 big = p * .9 + vec2(slow * .02, -slow * .03);
   vec2 bend = vec2(noise(big + 3.1), noise(big + 17.4)) - .5 + .7 * (r - .5);
-  float front, gather = tide(bend.x, front);
-  front *= smoothstep(0., .25, gather);
+  float gather = glowing(bend.x);
   float mist = smoothstep(.2, .95, gather * (.1 + 1.6 * f));
   float wisp = pow(smoothstep(.34, .72, f + .35 * (r.x - .5)), 1.5) * mist;
   // the wall lies as "cover", centred
@@ -90,18 +79,17 @@ void main() {
   float breath = .7 + .75 * r.y;
   vec3 dim = vec3(.085) * vec3(.72, .5, 1.1);             // (what the stone under a carving would be, were it not lit)
   vec3 stone = mix(vec3(dot(c, vec3(.33))) * vec3(.62, .46, 1.), mix(dim, c, wake), glow);
-  vec3 wallLit = stone * (.8 + glow * wake * breath * 1.15) + vec3(.38, .17, .78) * spill * wake * breath * .95;
+  vec3 wallLit = stone * (.8 + glow * wake * breath * .86) + vec3(.38, .17, .78) * spill * wake * breath * .71;
   vec3 deep = vec3(.15, .06, .30), violet = vec3(.42, .22, .76);
   float veil = .8 * (wisp * .55 + mist * .12);                     // (smoke in front of the wall, which it hides a little)
   float cover = in_ * .9;
   vec3 light = mix(wallLit * cover, mix(deep, violet, wisp), veil);
   cover = mix(cover, 1., veil * .8);
-  light += front * (glow * vec3(.56, .38, .9) + spill * vec3(.44, .2, .94)); // (the flare)
   light += (hash(gl_FragCoord.xy) - .5) / 255.;            // (no bands in the soft parts)
   gl_FragColor = vec4(clamp(light, 0., 1.), clamp(cover, 0., 1.));
 }`;
 
-/** The moment shown when the mist doesn't move: a wave well across the wall. */
+/** The moment shown when the mist doesn't move. */
 const STILL = 43;
 
 /** Puts a fragment shader to work on the whole canvas, and gives back where its uniforms are; null if it can't. (The pack's fire uses it too.) */
