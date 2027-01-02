@@ -7,7 +7,7 @@ import { evaluate, isWipe } from './bot-eval';
  *
  *   Yami Yugi   the Heart of the Cards. Twice a duel the card he needs is on top of his Deck as he draws: once when he likes, once
  *               below 4000 Life Points. And twice a duel he draws one card more.
- *   Pegasus     the Millennium Eye: he sees the player's hand and Set cards (`sees`: bot-belief.ts and net/obs.ts ask it).
+ *   Pegasus     the Millennium Eye: he sees the player's hand and Set cards (`sees`: bot-belief.ts asks it, for the copies his look-ahead plays on in).
  *   Joey        luck: coins and dice lean his way (and his packs and prizes, api/src/game/rival.ts).
  *   Kaiba       money: he buys cards between matches (api/src/game/rival.ts). In a duel he plays fair.
  *

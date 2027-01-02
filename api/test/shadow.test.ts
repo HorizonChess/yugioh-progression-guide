@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { OcgMessageType as M, type OcgMessage } from 'ocgcore-wasm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { duelistById, duelistDeck } from '@ygo/shared';
+import { heuristicAnswer } from '@ygo/duel/bot';
 import { beliefOf, guessScript, rng } from '@ygo/duel/bot-belief';
 import type { Engine } from '@ygo/duel/engine';
+import { loadNetData, useNetData } from '@ygo/duel/net/data';
+import { netAnswers, newMemory, observe } from '@ygo/duel/net/obs';
 import { DUEL_RULES, DuelSession, type DuelSetup, type Team } from '@ygo/duel/session';
 import type { ShadowPower } from '@ygo/duel/shadow';
 import { engineDataAvailable, loadEngine } from '../src/duel/engine';
@@ -133,5 +138,27 @@ k:SetOperation(function() for i=1,40 do for p=0,1 do local a,b=Duel.TossCoin(p,2
             // The player is shown nothing of it: his side of the board is the same as in any duel.
             expect(duel.view(1).opp.hand.every((c) => !c?.code)).toBe(true);
         }
+    });
+
+    // It never learned to read a hand it sees, and plays worse for it (duel/README.md): only the copies he plays on in have the real cards.
+    it("Pegasus's net is shown what anyone's is", () => {
+        const bin = readFileSync(path.resolve(__dirname, '../../web/public/bot/rivals-00001.bin'));
+        const data = loadNetData(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer);
+        useNetData(data);
+        const seenBy = (power: 'eye' | null) => {
+            const out: string[] = [];
+            const duel = new DuelSession(engine, setup(4, power, ['kaiba', 'pegasus']), {
+                answerer: (m, d, t) => {
+                    if (t === 1 && netAnswers(m)) out.push(JSON.stringify(observe(d, t, m, null, newMemory(), data.table).obs));
+                    return heuristicAnswer(m, d, t);
+                }, pauseForBot: true,
+            });
+            duel.start();
+            for (let i = 0; i < 300 && duel.botToThink && duel.turn < 8; i++) duel.botThink();
+            return out;
+        };
+        const his = seenBy('eye');
+        expect(his.length).toBeGreaterThan(5);
+        expect(his).toEqual(seenBy(null));
     });
 });
