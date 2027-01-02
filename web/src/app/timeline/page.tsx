@@ -2,6 +2,8 @@
 
 import { tourOnRoad, useReplays } from "@/lib/guide/welcome";
 import { useTour } from "@/lib/guide/useTour";
+import { guide } from "@/lib/guide/store";
+import { shadowRoadLine } from "@/lib/guide/shadow";
 import { useProgression } from "@/context/ProgressionContext";
 import { fetchAllSets, CardSet } from "@/lib/api";
 import { useEffect, useState, useRef } from "react";
@@ -96,12 +98,14 @@ export default function Timeline() {
     const replays = useReplays();
     const fresh = !!series && matchHistory.length === 0 && Object.keys(collection).length === 0 && currentSetIndex === series.rules.startSetIndex;
     const setName = sets[currentSetIndex]?.set_name;
+    const shadowRival = series?.rival?.shadow ? series.rival.duelist : null, played = matchHistory.length;
     const roadReady = hasLoaded && !loading && !!series && sets.length > 0;
     useEffect(() => {
         if (!roadReady || !run) return;
-        const t = setTimeout(() => tourOnRoad(run, { ...who, set: setName }, fresh), 900);
+        // (Nothing of the tour to say: in a shadow match, perhaps a hunch about the rival.)
+        const t = setTimeout(() => void (tourOnRoad(run, { ...who, set: setName }, fresh) || (shadowRival && guide.say(shadowRoadLine(shadowRival, played, run)))), 900);
         return () => clearTimeout(t);
-    }, [roadReady, run, who, setName, fresh, replays]);
+    }, [roadReady, run, who, setName, fresh, replays, shadowRival, played]);
 
     if (!hasLoaded || loading) {
         return (

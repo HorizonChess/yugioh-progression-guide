@@ -15,7 +15,7 @@ import { competitiveLine, lentLine, meetLine, newlyLent, noDeckLine, practiceLin
 import { guide, seed } from "@/lib/guide/store";
 import { useWelcome } from "@/lib/guide/welcome";
 import Dropdown, { type DropdownOption } from "@/components/ui/Dropdown";
-import { faceStyle, sprite } from "./duelist-face";
+import { LEVEL_NAMES, faceStyle, sprite } from "./duelist-face";
 import { BotGlyph, HandGlyph } from "./DuelGlyphs";
 import Loader from "@/components/ui/Loader";
 import "./duel-launcher.css";
@@ -58,7 +58,6 @@ const themeStyle = (t: Theme) => ({
     "--ba-stage": `url('${asset(`/ui/bots-arena/${t}-stage.webp`)}')`,
 }) as CSSProperties;
 
-const LEVEL_NAMES: Record<BotLevel, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
 const GROUPS: { level: BotLevel; title: string }[] = [
     { level: "easy", title: "Beginner" },
     { level: "normal", title: "Intermediate" },
