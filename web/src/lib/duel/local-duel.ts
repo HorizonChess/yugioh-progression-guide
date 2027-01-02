@@ -1,4 +1,5 @@
 import type { DuelMatchView, DuelOnDevice, DuelServerMessage, DuelState } from "@ygo/shared";
+import { lesson } from "@ygo/duel/tutorial";
 import { recordDeviceAnswers, type DuelConnection } from "@/lib/duel-client";
 import type { FromWorker, ToWorker } from "./duel.worker";
 
@@ -34,6 +35,8 @@ export function connectLocalDuel(
     match: DuelMatchView | undefined,
     onMessage: (m: DuelServerMessage) => void,
     onError: (message: string) => void,
+    /** The tutorial's duel: each question with only the lesson's move in it, and nothing for the server to keep. */
+    taught = false,
 ): DuelConnection {
     const worker = duelWorker();
     const conn = ++opened;
@@ -82,9 +85,21 @@ export function connectLocalDuel(
         // (A message about the game before this one, or an earlier opening of this one, still on its way.)
         if (m.duelId !== duelId || m.conn !== conn) return;
         if (m.type === "state") {
-            last = m.state;
-            show(m.state, m.frames);
+            let state = m.state;
+            const p = state.prompt;
+            if (taught && p) {
+                const at = lesson(p, state.view);
+                if (at) state = { ...state, prompt: at.prompt };
+                else if (p.kind === "chain" && p.pass !== null) {
+                    // A moment the lesson has nothing to say about.
+                    send({ type: "answer", seq: state.seq, answer: { kind: "choice", id: p.pass } });
+                    state = { ...state, prompt: null };
+                }
+            }
+            last = state;
+            show(state, m.frames);
         } else if (m.type === "answers") {
+            if (taught) return;
             all = [...all.slice(0, m.from), ...m.answers];
             changedFrom = Math.min(changedFrom, m.from);
             if (m.end) end = m.end;

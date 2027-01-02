@@ -49,10 +49,11 @@ export function promptQuestion({ prompt, view, duel, name, sheet, listPick, pick
             // asked to be stopped at every chance, or in a Draw or Standby Phase when asked then): say which one it is, and that the rest can wait.
             const musts = [...new Set(prompt.options.filter((o) => o.must).map((o) => name(o.code)))];
             const lone = loneMust(prompt) !== null, extras = prompt.forced && prompt.options.some((o) => !o.must);
-            const forcedHint = lone ? "Tap it to go on, or use another glowing card first"
+            const taught = prompt.forced && !musts.length; // (the tutorial: one card of yours to answer with, and Yugi says which)
+            const forcedHint = taught ? "Tap the glowing card" : lone ? "Tap it to go on, or use another glowing card first"
                 : extras ? `${musts.join(" and ")} can't be skipped; the one you pick first resolves last. Your other glowing cards are optional`
                 : "None can be skipped; the one you pick first resolves last. Tap a glowing card";
-            const title = prompt.forced ? (lone ? `${musts[0]}'s effect happens now` : "These all happen: which goes on the chain first?") : !last ? (prompt.ask ?? "Activate a card?") : last.side === "me" ? "Chain another card?" : `Respond to ${name(last.code)}?`;
+            const title = prompt.forced && !taught ? (lone ? `${musts[0]}'s effect happens now` : "These all happen: which goes on the chain first?") : !last ? (prompt.ask ?? "Activate a card?") : last.side === "me" ? "Chain another card?" : `Respond to ${name(last.code)}?`;
             const aimed = last?.targets?.length ? targetsInWords(view, last.targets, name, view.opp.name) : "";
             const said = last ? `${last.side === "me" ? "You" : view.opp.name} activated it as chain link ${view.chain.length}${aimed ? `, targeting ${aimed}` : ""}.` : undefined;
             // One of your cards' optional triggers (Black Luster Soldier's second attack): asked as

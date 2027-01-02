@@ -102,6 +102,7 @@ export function FieldCard({ card, marks, onTap, onHover, side }: {
             onLayoutAnimationStart={() => lift(card.uid)}
             type="button"
             data-uid={card.uid}
+            data-code={card.code || undefined}
             className={cls}
             onClick={() => onTap(card)}
             onPointerEnter={(e) => e.pointerType === "mouse" && card.code > 0 && onHover?.(card.code)}
@@ -299,6 +300,7 @@ export function Hand({ cards, marks, onTap, onHover }: { cards: DuelCardView[]; 
                     onLayoutAnimationStart={() => lift(c.uid)}
                     type="button"
                     data-uid={c.uid}
+                    data-code={c.code || undefined}
                     className={`df-hand__card ${marks.glow.has(c.uid) ? "is-glow" : ""} ${marks.picked.has(c.uid) ? "is-picked" : ""} ${marks.raised === c.uid ? "is-raised" : ""}`}
                     // Each card stacks over the one before it. (Explicitly: the middle card has no tilt, so no
                     // transform, and would otherwise sink under both its tilted neighbours.)

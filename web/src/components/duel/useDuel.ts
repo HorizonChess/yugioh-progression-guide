@@ -175,6 +175,8 @@ function quake(strength: number) {
 export interface LocalGame {
     device: DuelOnDevice;
     match?: DuelMatchView;
+    /** The tutorial's duel (TutorialCoach). */
+    taught?: boolean;
 }
 
 export function useDuel(duelId: string | null, onEvent?: (e: DuelEvent, view: DuelView) => void, local?: LocalGame, holdOpening = false) {
@@ -477,7 +479,7 @@ export function useDuel(duelId: string | null, onEvent?: (e: DuelEvent, view: Du
             void play();
         };
         const game = localRef.current;
-        conn.current = game ? connectLocalDuel(duelId, game.device, game.match, onMessage, setFailure) : connectDuel(duelId, onMessage, setConnected, () => cursor.current);
+        conn.current = game ? connectLocalDuel(duelId, game.device, game.match, onMessage, setFailure, game.taught) : connectDuel(duelId, onMessage, setConnected, () => cursor.current);
         recv.current = onMessage;
         return () => {
             clearTimeout(watchdog.current);

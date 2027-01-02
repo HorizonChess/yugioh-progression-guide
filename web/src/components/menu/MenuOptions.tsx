@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useProgression } from "@/context/ProgressionContext";
 import { keysOn, musicOn, setKeysOn, setMusicOn, setSoundOn, soundOn } from "@/components/packs/stage/fx";
 import { mistMoves, setMistMoves } from "@/lib/shadow-mist";
@@ -39,6 +40,13 @@ export default function MenuOptions() {
             <Toggle label="Yugi's typewriter" note="Keys clacking as his words type out" on={sound && keys} disabled={!sound} onChange={(on) => { setKeysOn(on); setKeys(on); }} />
             <Toggle label="Yugi, the guide" note="Tips on sets and cards, and words on your pulls and duels" on={isGuideVisible} onChange={setGuideVisible} />
             <Toggle label="Moving mist" note="The shadow mist drifts on the campaign of a shadow match; off, it stays still" on={mist} onChange={(on) => { setMistMoves(on); setMist(on); }} />
+            <div className="menu-option menu-option--action">
+                <span>
+                    <b>Learn to play</b>
+                    <small>A first duel with Yugi&apos;s help, then building a deck</small>
+                </span>
+                <Link href="/tutorial" className="ps-btn">Start</Link>
+            </div>
             <div className={`menu-option menu-option--action ${!isGuideVisible ? "menu-option--disabled" : ""}`}>
                 <span>
                     <b>Yugi&apos;s welcome</b>

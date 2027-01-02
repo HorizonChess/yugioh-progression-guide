@@ -28,6 +28,7 @@ import { ON_BOARD, promptQuestion } from "./prompt-question";
 import { STEADY, SteadyQuestion, listPickMaker, option, sheetMaker } from "./sheets";
 import { useDuelCards } from "./useDuelCards";
 import { useRecorderNotes } from "./useRecorderNotes";
+import TutorialCoach from "@/components/tutorial/TutorialCoach";
 import "./duel-field.css";
 import "./duel-mats.css";
 
@@ -132,11 +133,11 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
     const promptKey = state ? `${state.seq}:${prompt?.kind ?? ""}` : "";
     const keepHeld = prompt?.kind === "place" || (prompt?.kind === "cards" && !!prompt.tribute);
     useEffect(() => {
-        /* eslint-disable react-hooks/set-state-in-effect -- reset per question */
+         
         setPicked([]);
         setChoosing(false);
         if (!keepHeld) setHeld(null);
-        /* eslint-enable react-hooks/set-state-in-effect */
+         
     }, [promptKey, keepHeld]);
 
     const answer = duel.answer;
@@ -374,7 +375,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
                     );
                 })}
             </div>
-            <button type="button" className="df-menu-btn" onClick={() => setDuelMenu("open")} aria-label="Duel menu">⋯</button>
+            <button type="button" className="df-menu-btn" onClick={() => (local?.taught ? onLeave(null) : setDuelMenu("open"))} aria-label={local?.taught ? "Leave the lesson" : "Duel menu"}>{local?.taught ? "✕" : "⋯"}</button>
         </div>
     );
 
@@ -484,7 +485,8 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
                     </>}
                 </div>
             )}
-            {result && <DuelResult result={result} match={state.match} rival={{ name: view.opp.name, bot: state.rival.bot && !counts, speaks }} board={{ id: duelId, lp: [view.me.lp, view.opp.lp], turn: view.turn }} prize={prize} onLeave={onLeave} onNext={onNext} />}
+            {local?.taught && <TutorialCoach prompt={duel.answered ? null : prompt} view={view} won={!!result} onDone={() => onLeave("win")} />}
+            {result && !local?.taught && <DuelResult result={result} match={state.match} rival={{ name: view.opp.name, bot: state.rival.bot && !counts, speaks }} board={{ id: duelId, lp: [view.me.lp, view.opp.lp], turn: view.turn }} prize={prize} onLeave={onLeave} onNext={onNext} />}
         </>
     );
 

@@ -10,6 +10,7 @@ import { guessCards } from "@ygo/duel/bot-belief";
 import { LookAhead } from "@ygo/duel/net/look-ahead";
 import type { OnnxPolicy } from "@ygo/duel/net/policy";
 import type { NetBot } from "@ygo/duel/net/netbot";
+import { joeyAnswers } from "@ygo/duel/tutorial";
 import { netBot, netPlays, lookAheadHere } from "./net-bot";
 
 /** On the device the bot thinks beside the game's sound and animation: each decision at most this long (ms)... */
@@ -142,6 +143,8 @@ function build(answers: readonly OcgResponse[]) {
 
 /** The trained bot's answer to the question the game stopped at, or null to let the hand-made bot answer it. */
 async function netAnswer(): Promise<OcgResponse | null> {
+    // (The tutorial's duel: Joey's moves are written down.)
+    if (setup.stacked) return (session?.botQuestion && joeyAnswers(session.botQuestion.m, session.turn)) ?? null;
     const q = net && session?.botQuestion;
     if (!q) return null;
     try {
@@ -236,7 +239,7 @@ async function handle(m: ToWorker) {
             booked = m.device.over;
             const e = await loadEngine(m.base, m.device.engine);
             const level = setup.botLevel ?? "normal";
-            net = !setup.solo && setup.bots.some(Boolean) && netPlays(level) ? await netBot(m.botDir, engineRows, level, () => inbox > 0) : null;
+            net = !setup.solo && !setup.stacked && setup.bots.some(Boolean) && netPlays(level) ? await netBot(m.botDir, engineRows, level, () => inbox > 0) : null;
             if (net instanceof LookAhead) void prepare(net, m.botDir);
             for (const [code, base] of Object.entries(m.device.learned)) e.learnAs(Number(code), base);
             const codes = [...setup.decks.flatMap((d) => [...d.main, ...d.extra]), ...Object.values(m.device.learned)];

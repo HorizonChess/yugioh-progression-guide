@@ -17,6 +17,8 @@ import MenuItem, { MenuItemData } from "@/components/menu/MenuItem";
 import MenuSignIn from "@/components/menu/MenuSignIn";
 import MenuOptions from "@/components/menu/MenuOptions";
 import NewRunSetup from "@/components/menu/NewRunSetup";
+import KnowTheRules from "@/components/menu/KnowTheRules";
+import { rulesAsked, setRulesAsked } from "@/lib/tutorial/asked";
 import { MenuBack } from "@/components/menu/MenuHead";
 
 type View = "menu" | "runs" | "new" | "signin" | "options";
@@ -78,6 +80,10 @@ export default function Menu() {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the runs are known
     }, [ready]);
 
+    // Before a player's very first run: do they know the game? (Asked once; the tutorial is in Options too.)
+    const [knows, setKnows] = useState(false);
+    const asking = view === "new" && nothingYet && !knows && !rulesAsked();
+
     // The run to carry on with: the one in play, else the one played last.
     const last = seriesList.find((s) => s.id === activeSeriesId) ?? [...seriesList].sort((a, b) => b.lastPlayed - a.lastPlayed)[0];
     const carryOn = async () => {
@@ -121,10 +127,10 @@ export default function Menu() {
 
     // Yugi's hello wherever the player starts, then a word on the screen in front of them.
     const who = { account: user ? "member" : "guest" } as const;
-    useWelcome("hello", ready && (view === "menu" || view === "new"), who);
+    useWelcome("hello", ready && (view === "menu" || view === "new") && !asking, who);
     useWelcome("menu", ready && view === "menu", who);
     useWelcome("campaign", view === "runs", who);
-    useWelcome("new-run", view === "new", who);
+    useWelcome("new-run", view === "new" && !asking, who);
 
     return (
         <MotionConfig reducedMotion="user">
@@ -148,6 +154,7 @@ export default function Menu() {
                         <div key={view} className="menu-form menu-enter">
                             <MenuBack.Provider value={{ label: before === "runs" ? "Back to load game" : "Back to the menu", go: goBack }}>
                             {view === "runs" ? <SaveSlotList onNew={() => { setFromRuns(true); open("new"); }} />
+                                : asking ? <KnowTheRules onKnow={() => { setRulesAsked(); setKnows(true); }} />
                                 : view === "new" ? <NewRunSetup onCancel={goBack} />
                                 : view === "options" ? <MenuOptions />
                                 : <MenuSignIn onDone={goBack} />}
