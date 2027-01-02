@@ -960,7 +960,7 @@ html::-webkit-scrollbar-corner,
 
 /* The tab bar: the top bar's lacquer and meander, turned upside down; the current tab glows gold with a diamond above it. */
 .phone-tabs {
-  display: flex; height: calc(62px + env(safe-area-inset-bottom)); margin-top: 7px; /* the meander's own room */ padding: 0 6px env(safe-area-inset-bottom); position: relative; z-index: 100;
+  display: flex; height: calc(62px + env(safe-area-inset-bottom)); margin-top: 7px; /* the meander's own room */ padding: 0 10px env(safe-area-inset-bottom); position: relative; z-index: 100;
   background: radial-gradient(120% 140% at 20% 100%, #2a1f3a, transparent 60%), linear-gradient(#1a1324, #0a070f);
   box-shadow: 0 -6px 14px rgba(0, 0, 0, 0.6);
 }
@@ -972,8 +972,8 @@ html::-webkit-scrollbar-corner,
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
 }
 .phone-tabs a, .phone-tabs span {
-  flex: 1 1 auto; /* by the length of its word, so a long one (Campaign) keeps off the screen's edge */ position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0;
-  color: #8f8470; text-decoration: none; font: 700 min(10px, 2.65vw)/1 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+  flex: 1 1 0; /* six equal columns; the words are sized so that the longest (Campaign) fits its own, off the screen's edge */ position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0;
+  color: #8f8470; text-decoration: none; font: 700 min(10px, 2.5vw)/1 var(--font-display); letter-spacing: 0; text-transform: uppercase; white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
 }
 .phone-tabs svg { width: 25px; height: 25px; transition: filter 0.2s; }
