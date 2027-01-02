@@ -14,6 +14,8 @@ export interface PushSubscriptionDoc {
     endpoint: string;
     keys: { p256dh: string; auth: string };
     userAgent?: string;
+    /** The address of the site it was switched on at. */
+    site?: string;
     createdAt: Date;
 }
 

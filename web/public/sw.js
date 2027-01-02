@@ -25,7 +25,8 @@ self.addEventListener("push", (event) => {
                 tag: message.tag,
                 renotify: true,
                 icon: new URL("icons/icon-192.png", self.registration.scope).href,
-                badge: new URL("icons/icon-192.png", self.registration.scope).href,
+                // (Android draws this one in white from its transparency alone: a picture with a background comes out as a white box.)
+                badge: new URL("icons/badge-96.png", self.registration.scope).href,
                 data: { url: new URL(message.url, self.registration.scope).href, id: message.id },
             });
         })(),

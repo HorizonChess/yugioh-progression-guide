@@ -23,16 +23,19 @@ export async function pushRoutes(app: FastifyInstance): Promise<void> {
     app.post('/subscriptions', { preHandler: requireAuth }, async (request, reply) => {
         const body = SubscriptionSchema.safeParse(request.body);
         if (!body.success) return reply.code(400).send({ error: 'Invalid subscription' });
-        const { endpoint, keys } = body.data;
+        const { endpoint, keys } = body.data, userAgent = String(request.headers['user-agent'] ?? '').slice(0, 300), site = request.headers.origin;
         // A device belongs to whoever subscribed it last (a shared phone, a new sign-in).
         await pushSubscriptions(app.db).updateOne(
             { endpoint },
             {
-                $set: { userId: request.user!._id, keys, userAgent: String(request.headers['user-agent'] ?? '').slice(0, 300) },
+                $set: { userId: request.user!._id, keys, userAgent, ...(site ? { site } : {}) },
                 $setOnInsert: { _id: new ObjectId(), endpoint, createdAt: new Date() },
             },
             { upsert: true },
         );
+        // The game installed twice, from its old address and its new one, is one device that would hear everything twice: the copy
+        // opened last keeps them. (Browsers alike on two devices: the other one is back on its next visit, from the same address.)
+        if (site && userAgent) await pushSubscriptions(app.db).deleteMany({ userId: request.user!._id, userAgent, endpoint: { $ne: endpoint }, site: { $ne: site } });
         // A player has only so many devices: the ones subscribed longest ago make way.
         const extra = await pushSubscriptions(app.db).find({ userId: request.user!._id }, { projection: { _id: 1 } }).sort({ createdAt: -1, _id: -1 }).skip(PUSH_DEVICES_PER_USER).toArray();
         if (extra.length) await pushSubscriptions(app.db).deleteMany({ _id: { $in: extra.map((d) => d._id) } });

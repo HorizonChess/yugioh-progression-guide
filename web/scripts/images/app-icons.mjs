@@ -51,3 +51,12 @@ await icon("icon-192.png", 192, 0.7);
 await icon("icon-512.png", 512, 0.7);
 await icon("maskable-512.png", 512, 0.52);
 await icon("apple-touch-icon.png", 180, 0.68);
+
+// The mark beside a notification on Android: a plain white shape on nothing, as the phone uses only its transparency.
+// The card, turned the other way from upright, with the eye of its swirl left open.
+await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+    <mask id="m"><rect width="96" height="96" fill="#fff"/><rect x="28" y="16" width="40" height="64" rx="2" fill="#000"/>
+        <ellipse cx="48" cy="48" rx="15" ry="25" fill="#fff"/><ellipse cx="48" cy="48" rx="7" ry="14" fill="#000"/></mask>
+    <rect x="20" y="8" width="56" height="80" rx="6" fill="#fff" mask="url(#m)" transform="rotate(-8 48 48)"/></svg>`))
+    .png({ compressionLevel: 9 })
+    .toFile(`${OUT}/badge-96.png`);

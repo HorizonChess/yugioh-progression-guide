@@ -156,6 +156,18 @@ describe('notifications', () => {
         expect(pushed.map((p) => p.endpoint).sort()).toEqual(['https://fcm.googleapis.com/fcm/send/kaiba', 'https://fcm.googleapis.com/fcm/send/phone']);
     });
 
+    it('reaches a device once, though the game is installed on it from two addresses', async () => {
+        const yami = await player('Yami'), at = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`;
+        const subscribe = (name: string, origin: string | undefined, agent: string) =>
+            pushSubscriptions(app.db).updateOne({ endpoint: at(name) }, { $set: { userId: yami.id, keys: { p256dh: 'BPk3', auth: 'a1' }, userAgent: agent, ...(origin ? { site: origin } : {}) } }, { upsert: true });
+        await subscribe('old-app', undefined, 'phone');
+        await subscribe('laptop', undefined, 'laptop');
+        await subscribe('twin-phone', 'https://ygo.test', 'phone');
+        const res = await app.inject({ method: 'POST', url: '/api/push/subscriptions', headers: { cookie: yami.cookie, host: 'ygo.test', origin: 'https://ygo.test', 'user-agent': 'phone' }, payload: { endpoint: at('new-app'), keys: { p256dh: 'BPk3', auth: 'a1' } } });
+        expect(res.statusCode).toBe(204);
+        expect((await pushSubscriptions(app.db).find({ userId: yami.id }).toArray()).map((d) => d.endpoint).sort()).toEqual([at('laptop'), at('new-app'), at('twin-phone')]);
+    });
+
     it('signs pushes as the site when it has a public https address, else as the game', () => {
         expect(pushSender('https://ygo.onrender.com/')).toBe('https://ygo.onrender.com');
         for (const local of ['http://localhost:4000', 'https://localhost', 'http://ygo.example', undefined]) expect(pushSender(local)).toMatch(/^https:\/\/github\.com\//);
