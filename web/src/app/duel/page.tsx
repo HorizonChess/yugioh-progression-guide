@@ -11,6 +11,7 @@ import { fetchAllSets } from "@/lib/api";
 import { acceptDuel, carryGuestToken, concedeDuel, countsForRun, declineDuel, duelPath, getDuel, getDuelRecord, guestDuelToken, pregameAct, type DuelSummary, type PregameStarted } from "@/lib/duel-client";
 import type { DuelPregameView, PregameAction } from "@ygo/shared";
 import type { LocalGame } from "@/components/duel/useDuel";
+import { duelSound } from "@/components/duel/sfx";
 import PreGame, { RpsResult } from "@/components/duel/PreGame";
 import { gameConfirm } from "@/components/ui/GameDialog";
 import { latestDeck, markDeckUsed } from "@/lib/deck-choice";
@@ -49,6 +50,12 @@ function DuelPageContent() {
     // the page renders as loading until the browser has looked (no mismatch, no "Sign in" flash).
     const hasToken = useSyncExternalStore(noSubscribe, () => !!id && !!guestDuelToken(id), () => null);
     const allowed = !!user || !!hasToken;
+
+    // Leaving the page ends the duel's sounds with it.
+    useEffect(() => {
+        duelSound(true);
+        return () => duelSound(false);
+    }, []);
 
     useEffect(() => {
         if (!id || !allowed) return;

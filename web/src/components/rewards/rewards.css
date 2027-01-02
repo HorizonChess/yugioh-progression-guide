@@ -101,6 +101,14 @@
 .rw-scroll .rw-sub { margin: 0 0 10px; text-align: center; font: italic 400 16px/1.3 var(--font-fell); color: #5a4220; }
 .rw-sec { display: flex; align-items: center; gap: 10px; margin: 18px 0 6px; font: 800 13px/1 var(--font-display); letter-spacing: 0.2em; text-transform: uppercase; color: #6b4a12; }
 .rw-sec::before, .rw-sec::after { content: ""; flex: 1; height: 1px; background: #8a6420; opacity: 0.5; }
+/* Reward packs closed before their cards were collected: the way back to them. */
+.rw-unfinished {
+    display: flex; flex-direction: column; gap: 3px; align-items: center; margin: 10px auto 0; padding: 9px 20px; border: 0; border-radius: 12px; cursor: pointer; text-align: center;
+    background: rgba(10, 7, 4, 0.75); box-shadow: 0 0 0 1px rgba(224, 181, 79, 0.6), 0 0 18px rgba(255, 214, 110, 0.25); transition: box-shadow 0.2s;
+}
+.rw-unfinished b { font: 800 14px/1.2 var(--font-display); letter-spacing: 0.05em; color: #ffe08a; }
+.rw-unfinished span { font: 600 12px/1.3 var(--font-main); color: #e8dcc0; }
+.rw-unfinished:hover, .rw-unfinished:focus-visible { box-shadow: 0 0 0 2px #ffe08a, 0 0 22px rgba(255, 214, 110, 0.45); outline: none; }
 .rw-none { margin: 6px 0; text-align: center; font: italic 400 15px/1.3 var(--font-fell); color: #6b5530; }
 .rw-entry { display: flex; align-items: center; gap: 14px; padding: 10px 2px; border-bottom: 1px dashed rgba(90, 61, 8, 0.35); }
 .rw-entry:last-child { border-bottom: 0; }

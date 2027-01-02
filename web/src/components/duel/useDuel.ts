@@ -440,6 +440,7 @@ export function useDuel(duelId: string | null, onEvent?: (e: DuelEvent, view: Du
     const passedPhase = useRef<string | null>(null);
     useEffect(() => {
         if (!duelId) return;
+        const frames = queue.current;
         const onMessage = (m: DuelServerMessage) => {
             clearTimeout(watchdog.current);
             // A state fetched without one (the watchdog's) jumps past frames: where the page is isn't known.
@@ -483,6 +484,10 @@ export function useDuel(duelId: string | null, onEvent?: (e: DuelEvent, view: Du
             recv.current = null;
             conn.current?.close();
             conn.current = null;
+            // What was still to be played isn't: the page has been left (or shows another duel).
+            frames.length = 0;
+            seen.current?.();
+            seen.current = null;
         };
     }, [duelId, play]);
 

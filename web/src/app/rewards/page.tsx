@@ -165,6 +165,16 @@ export default function RewardsPage() {
         };
     }, [cardIds, pickedCards]);
 
+    /** Reward packs opened but not collected, closed for now. */
+    const [unfinished, setUnfinished] = useState<Opening | null>(null);
+    /** What's left to collect, as it's stored (with the cards already turned). */
+    const findUnfinished = () => activeOpening("reward").then(setUnfinished).catch(() => undefined);
+    const closeReveal = () => {
+        setUnfinished(revealOpening);
+        setRevealOpening(null);
+        void findUnfinished();
+    };
+
     // A reload mid-reveal comes back to the same packs.
     useEffect(() => {
         if (!hasLoaded) return;
@@ -188,6 +198,8 @@ export default function RewardsPage() {
         try {
             await saveOpening(revealOpening.id);
             setRevealOpening(null);
+            // (Another reward's packs may have been left half-way before these.)
+            void findUnfinished();
         } catch (error) {
             alertRepoError(error);
         }
@@ -305,6 +317,13 @@ export default function RewardsPage() {
                         <button role="tab" aria-selected={tab === "chronicle"} onClick={() => setTab("chronicle")}>Chronicle · {lines.mine.length + lines.theirs.length}</button>
                     </div>
 
+                    {tab === "waiting" && unfinished && !revealOpening && (
+                        <button type="button" className="rw-unfinished" onClick={() => { setRevealOpening(unfinished); setUnfinished(null); }}>
+                            <b>Packs left half-opened</b>
+                            <span>{unfinished.setName} · finish opening</span>
+                        </button>
+                    )}
+
                     {tab === "waiting" ? (
                         current ? (
                             <>
@@ -404,7 +423,7 @@ export default function RewardsPage() {
                     opening={revealOpening}
                     onFlip={(flipped) => void flip(revealOpening.id, flipped).catch(() => undefined)}
                     onCollect={collectReveal}
-                    onClose={() => setRevealOpening(null)}
+                    onClose={closeReveal}
                 />
             )}
 

@@ -17,6 +17,11 @@ import { duelPrefs } from "./duel-prefs";
  */
 
 let ctx: AudioContext | null = null;
+/** Everything goes out through this one. */
+let master: GainNode | null = null;
+const LOUD = 0.5;
+/** Nobody is at the duel any more: what was still to play stays silent. */
+let left = false;
 /** Dry output, and a send into the room's reverb. */
 let dry: GainNode | null = null;
 let wet: GainNode | null = null;
@@ -38,14 +43,14 @@ async function loadClip(a: AudioContext, name: Clip, into: Partial<Record<Clip, 
 /** A phone (its speaker can't play deep bass, and its CPU is smaller). */
 const phone = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 function audio(): AudioContext | null {
-    if (typeof window === "undefined" || !duelPrefs().sound) return null;
+    if (typeof window === "undefined" || left || !duelPrefs().sound) return null;
     if (!ctx) {
         const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (!Ctx) return null;
         // "playback": a larger buffer, so a busy moment doesn't run it dry (heard as a pop).
         ctx = new Ctx({ latencyHint: "playback" });
-        const master = ctx.createGain();
-        master.gain.value = 0.5;
+        master = ctx.createGain();
+        master.gain.value = LOUD;
         const limit = ctx.createDynamicsCompressor();
         limit.threshold.value = -12;
         limit.ratio.value = 5;
@@ -77,6 +82,14 @@ function audio(): AudioContext | null {
     }
     if (ctx.state === "suspended") void ctx.resume();
     return ctx.state === "running" ? ctx : null;
+}
+
+/** The player comes to the duel page, or leaves it: then what's playing fades at once, and nothing more starts. */
+export function duelSound(on: boolean) {
+    left = !on;
+    if (!ctx || !master) return;
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setTargetAtTime(on ? LOUD : 0, ctx.currentTime, 0.03);
 }
 
 /** Wakes the audio on the first touch (browsers keep it asleep until then). */

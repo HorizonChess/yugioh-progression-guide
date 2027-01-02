@@ -115,7 +115,7 @@ const guideStore = (() => {
 const EMPTY: never[] = [];
 
 export function ProgressionProvider({ children }: { children: ReactNode }) {
-    const { user, loading: authLoading } = useAuth();
+    const { user, loading: authLoading, offline } = useAuth();
     const userId = user?.id ?? null;
     const repo = useMemo<GameRepository>(() => (userId ? new RemoteRepo(userId) : new LocalRepo()), [userId]);
 
@@ -130,7 +130,8 @@ export function ProgressionProvider({ children }: { children: ReactNode }) {
 
     // Load the list and the remembered series whenever the player (and so the repo) changes.
     useEffect(() => {
-        if (authLoading) return;
+        // (Unreachable, their runs can't be known: they're loaded once the server answers, not shown as none.)
+        if (authLoading || offline) return;
         let cancelled = false;
         (async () => {
             const list = await repo.listSeries().catch(() => []);
@@ -146,7 +147,7 @@ export function ProgressionProvider({ children }: { children: ReactNode }) {
         return () => {
             cancelled = true;
         };
-    }, [repo, authLoading]);
+    }, [repo, authLoading, offline]);
 
     // Yugi judges a card by where the run stands, wherever its close-up opens.
     const stageNow = active?.series.currentSetIndex ?? 0;

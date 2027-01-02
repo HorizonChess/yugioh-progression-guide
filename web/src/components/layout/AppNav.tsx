@@ -51,7 +51,7 @@ const TAB_LABELS: Record<string, string> = { "/collection": "Cards", "/deck-buil
 /** "Stage 3 · Solo", or "Stage 3 · vs Kaiba" in duo, under the duelist's name in both bars. */
 const stageLine = (series: { currentSetIndex: number; mode?: string; members: Member[]; rival?: { id: string; duelist: string; shadow?: boolean } } | null | undefined, userId?: string | null) => {
     if (!series) return "No run picked";
-    const rival = rivalOf(series, userId)?.name;
+    const rival = rivalOf(series, userId)?.short;
     return <>Stage {series.currentSetIndex + 1}<span className={`stage-rival ${series.rival?.shadow ? "stage-rival--shadow" : ""}`}> · {rival ? `vs ${rival}` : series.mode === "duo" ? "Duo" : "Solo"}</span></>;
 };
 

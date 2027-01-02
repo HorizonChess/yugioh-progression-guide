@@ -78,11 +78,29 @@ const parseUser = (body: unknown): PublicUser | null => {
 };
 const parseNothing = (): true => true;
 
-/** The signed-in user, or null when signed out. */
-export async function getMe(): Promise<PublicUser | null> {
-    // `false` marks a clean "signed out", which isn't a parse failure.
-    const result = await call("/me", "GET", undefined, (body) => (isRecord(body) && body.user === null ? false : parseUser(body)));
-    return result.ok && result.data ? result.data : null;
+/** The signed-in user, null when signed out, or "unreachable" when the server can't say (no connection, or it's down). */
+export async function getMe(): Promise<PublicUser | null | "unreachable"> {
+    const { status, body } = await request("/me", "GET");
+    if (status === 0 || status === 429 || status >= 500) return "unreachable";
+    return status === 200 ? parseUser(body) : null;
+}
+
+/** Who was signed in here last (never their email), for when the server can't be reached: they aren't a guest. */
+const LAST_USER_KEY = "ygo-last-user";
+export function rememberUser(user: PublicUser | null) {
+    try {
+        if (user) localStorage.setItem(LAST_USER_KEY, JSON.stringify({ ...user, email: "" }));
+        else localStorage.removeItem(LAST_USER_KEY);
+    } catch {
+        // Storage blocked: they'd show as a guest until the server answers.
+    }
+}
+export function lastUser(): PublicUser | null {
+    try {
+        return parseUser({ user: JSON.parse(localStorage.getItem(LAST_USER_KEY) ?? "null") as unknown });
+    } catch {
+        return null;
+    }
 }
 
 export const signUp = (input: { email: string; password: string; duelistName: string }) => call("/signup", "POST", input, parseUser);

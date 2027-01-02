@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useAuth } from "@/context/AuthContext";
 import { useProgression } from "@/context/ProgressionContext";
 import { fetchNotifications, listInvites, liveNotifications, markNotificationsRead, type AppNotification, type Invite } from "@/lib/duo-client";
+import { uiMoment } from "@/lib/ui-sound";
 
 interface NotificationsContextType {
     notifications: AppNotification[];
@@ -50,13 +51,20 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         if (!userId) return;
         let cancelled = false;
+        const known = new Set<string>();
         void Promise.all([fetchNotifications(), listInvites()])
             .then(([{ notifications, unread }, invites]) => {
+                for (const n of notifications) if (!n.read) known.add(n.id);
                 if (!cancelled) setInbox({ userId, notifications, unread, invites });
             })
             .catch(() => undefined);
         const stop = liveNotifications((n) => {
-            setInbox((prev) => prev && { ...prev, notifications: [n, ...prev.notifications].slice(0, KEEP), unread: prev.unread + 1 });
+            // (One that takes the place of another still unread comes under the same id, and isn't heard again.)
+            const again = known.has(n.id);
+            known.add(n.id);
+            setInbox((prev) => prev && { ...prev, notifications: [n, ...prev.notifications.filter((o) => o.id !== n.id)].slice(0, KEEP), unread: prev.unread + (again ? 0 : 1) });
+            // Here, not in the bell: the page has two of those, one for each of its top bars.
+            if (!again) uiMoment("notify");
             onEvent.current(n);
         });
         return () => {
