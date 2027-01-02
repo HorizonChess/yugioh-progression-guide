@@ -114,7 +114,7 @@
 .ob-legal { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 0 1rem calc(0.6rem + env(safe-area-inset-bottom)); text-align: center; font: 400 0.7rem/1.4 var(--font-fell), serif; letter-spacing: 0.02em; color: #cdbb8d; opacity: 0.8; text-shadow: 0 1px 4px #000; pointer-events: none; }
 .ob-legal--waiting { opacity: 0; }
 .ob-legal p { margin: 0; text-wrap: balance; }
-.ob-legal p:first-child { margin-bottom: 0.15rem; font-size: 0.82rem; color: #e9d9ad; }
+.ob-legal p:first-child { margin-bottom: clamp(0.5rem, 3.2vh, 1.6rem); font-size: 0.82rem; color: #e9d9ad; }
 .ob-legal a { padding: 0.3rem 0.15rem; color: inherit; text-decoration: underline; text-underline-offset: 2px; pointer-events: auto; }
 @media (max-height: 500px) { .ob-legal p:first-child { display: none; } }
 
