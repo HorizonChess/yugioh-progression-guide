@@ -9,6 +9,7 @@ import { listenForSwipes } from "@/lib/swipe-nav";
 import { useAuth } from "@/context/AuthContext";
 import { useProgression } from "@/context/ProgressionContext";
 import { asset } from '@/lib/utils';
+import BugButton from "@/components/bugs/BugButton";
 import NotificationBell from "@/components/layout/NotificationBell";
 import UserArea from "@/components/layout/UserArea";
 
@@ -101,7 +102,7 @@ export function PhoneTabBar() {
 }
 
 /** Phones: a lacquer bar with the duelist's medallion (their account), their name and stage, and on the timeline the painted scoreboard hanging from it. */
-function PhoneBar({ duelistName, signedIn }: { duelistName: string; signedIn: boolean }) {
+function PhoneBar({ duelistName, signedIn, introduce }: { duelistName: string; signedIn: boolean; introduce: boolean }) {
     const pathname = useNavPath();
     const { series, matchHistory } = useProgression();
     const userId = useAuth().user?.id;
@@ -127,7 +128,7 @@ function PhoneBar({ duelistName, signedIn }: { duelistName: string; signedIn: bo
                     </div>
                 </div>
             ) : (
-                <div className="ml-auto">{signedIn && <NotificationBell />}</div>
+                <div className="ml-auto nav-tools"><BugButton introduce={introduce} />{signedIn && <NotificationBell />}</div>
             )}
         </header>
     );
@@ -135,17 +136,19 @@ function PhoneBar({ duelistName, signedIn }: { duelistName: string; signedIn: bo
 
 export default function AppNav() {
     const pathname = useNavPath();
-    const { activeSeriesId, series } = useProgression();
+    const { activeSeriesId, series, collection } = useProgression();
     const user = useAuth().user;
     const userId = user?.id;
     const duelistName = user?.duelistName ?? "Guest";
 
     if (!NAV_ROUTES.has(pathname)) return null;
     const sub = stageLine(series, userId);
+    // (The scarab is introduced once there are cards, so after the first packs, and not while more are being opened.)
+    const introduce = pathname !== "/packs" && Object.keys(collection).length > 0;
 
     return (
         <>
-        <PhoneBar duelistName={duelistName} signedIn={!!user} />
+        <PhoneBar duelistName={duelistName} signedIn={!!user} introduce={introduce} />
         <header className="app-bar hidden md:flex">
             <UserArea />
             <Link href="/menu" className="app-bar__who">
@@ -164,7 +167,7 @@ export default function AppNav() {
                     </Fragment>
                 ))}
             </nav>
-            <div className="app-bar__end">{user && <NotificationBell />}</div>
+            <div className="app-bar__end nav-tools"><BugButton introduce={introduce} />{user && <NotificationBell />}</div>
         </header>
         </>
     );

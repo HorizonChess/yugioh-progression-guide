@@ -1,0 +1,47 @@
+/* ---------- reporting a bug: the scarab in the bars, its note, its form ---------- */
+.nav-tools { display: flex; align-items: center; gap: 8px; }
+.nav-bug--lit { color: #ffe08a; animation: bug-lit 1.3s ease-in-out infinite alternate; }
+@keyframes bug-lit { from { box-shadow: inset 0 0 0 1px #ffe08a, 0 0 7px rgba(255, 200, 61, 0.5); } to { box-shadow: inset 0 0 0 1px #ffe08a, 0 0 17px rgba(255, 200, 61, 0.85); } }
+.bug-note {
+  position: absolute; right: 0; top: 50px; z-index: 60; width: 196px; padding: 11px 14px 12px; border-radius: 10px; text-align: left; cursor: pointer;
+  background: linear-gradient(#2a2036, #15101d); box-shadow: 0 0 0 1px rgba(224, 181, 79, 0.65), 0 12px 26px rgba(0, 0, 0, 0.75);
+  font: 600 13px/1.4 var(--font-main); color: #e9dcba; animation: gd-in 0.3s ease-out both;
+}
+.bug-note b { display: block; margin-bottom: 3px; font: 800 14px/1.2 var(--font-display); color: #ffe08a; }
+.bug-note::before { content: ""; position: absolute; top: -6px; right: 14.5px; width: 11px; height: 11px; transform: rotate(45deg); background: #2a2036; box-shadow: -1px -1px 0 rgba(224, 181, 79, 0.65); }
+
+.bug-form .gd__message { white-space: normal; }
+.bug-form__body { max-height: min(56vh, 400px); padding: 2px; }
+.bug-form textarea { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: 3px; resize: none; font: 600 16px/1.4 var(--font-main); color: #f1e7cc; background: rgba(8, 6, 4, 0.85); box-shadow: inset 0 0 0 1px rgba(255, 224, 138, 0.35), inset 0 2px 6px #000; }
+.bug-form textarea::placeholder { color: #9a8f76; }
+.bug-form :is(textarea, summary, .bug-form__add, .bug-form__drop):focus-visible { outline: 2px solid var(--gd-edge); outline-offset: 1px; }
+.bug-form__pic { display: flex; align-items: center; margin-top: 12px; }
+.bug-form__add { flex: 1; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; font: 600 13px/1.35 var(--font-main); color: #d9ccaa; }
+.bug-form__add i { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border: 1.5px dashed rgba(224, 181, 79, 0.6); border-radius: 6px; background: center / cover no-repeat; color: #ffe08a; font: 400 26px/1 var(--font-main); }
+.bug-form__add b { display: block; }
+.bug-form__add:hover i { border-color: #ffe08a; }
+.bug-form__drop { flex: none; width: 44px; height: 44px; border: 0; background: none; color: #c7b99a; font-size: 15px; cursor: pointer; }
+.bug-form__with { margin-top: 12px; text-align: left; font: 600 12px/1.45 var(--font-main); color: #a99d80; }
+.bug-form__with summary { list-style: none; cursor: pointer; }
+.bug-form__with summary::-webkit-details-marker { display: none; }
+.bug-form__with u { color: #d9c58e; text-underline-offset: 2px; }
+.bug-form__with dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0 0; }
+.bug-form__with dt { color: #c7b99a; }
+.bug-form__with dd { margin: 0; overflow-wrap: anywhere; }
+
+/* the admins' page */
+.bug-list { height: 100%; overflow-y: auto; padding: 24px 16px 40px; font: 600 14px/1.45 var(--font-main); color: #e6d9b8; }
+.bug-list > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+.bug-list__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.bug-list h1 { font: 800 26px/1.1 var(--font-display); color: #ffe08a; }
+.bug-list a { color: #ffe08a; text-underline-offset: 3px; text-decoration: underline; }
+.bug-one { margin-bottom: 14px; padding: 16px; border-radius: 10px; background: rgba(12, 8, 5, 0.86); box-shadow: 0 0 0 1px rgba(224, 181, 79, 0.35); }
+.bug-one.is-done { opacity: 0.55; }
+.bug-one header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-bottom: 8px; font-size: 12px; color: #a99d80; }
+.bug-one header b { font-size: 14px; color: #ffe08a; }
+.bug-one__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; color: #fff; }
+.bug-one img { display: block; max-width: 100%; max-height: 420px; margin-top: 12px; border-radius: 6px; }
+.bug-one small { display: block; margin-top: 10px; overflow-wrap: anywhere; font: 600 12px/1.4 var(--font-main); color: #a99d80; }
+.bug-one footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 10px; }
+.bug-list button:not(.cartouche-btn) { min-height: 40px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: #ffe08a; text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .nav-bug--lit { animation: none; box-shadow: inset 0 0 0 1px #ffe08a, 0 0 14px rgba(255, 200, 61, 0.7); } .bug-note { animation: none; } }

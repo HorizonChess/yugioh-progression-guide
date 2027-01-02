@@ -2,6 +2,7 @@ import type { Db, MongoClient, ObjectId } from 'mongodb';
 import { usersCollection, type UserDoc } from '../auth/users';
 import { duelsCollection, type DuelDoc } from '../duel/hub';
 import { avatarsCollection } from '../routes/profile';
+import { bugReports, forgetReports } from './bug-reports';
 import { invitesCollection } from './invites';
 import { matchReports } from './matches';
 import { notificationsCollection } from './notifications';
@@ -47,7 +48,7 @@ const duelsOf = (userId: ObjectId) => ({ $or: [{ 'players.userId': userId }, { c
 export async function exportAccount(db: Db, user: UserDoc) {
     const userId = user._id;
     const me = (id: ObjectId | null | undefined) => Boolean(id?.equals(userId));
-    const [avatar, sessions, series, players, openings, reports, invites, notifications, devices, duels] = await Promise.all([
+    const [avatar, sessions, series, players, openings, reports, invites, notifications, devices, duels, bugs] = await Promise.all([
         avatarsCollection(db).findOne({ _id: userId }),
         db.collection(SESSIONS).find({ userId }, { projection: { _id: 0, createdAt: 1, lastSeenAt: 1, expiresAt: 1 } }).toArray(),
         seriesCollection(db).find({ memberIds: userId }).toArray(),
@@ -59,6 +60,7 @@ export async function exportAccount(db: Db, user: UserDoc) {
         pushSubscriptions(db).find({ userId }).toArray(),
         // A duel's full record (every move) can run to megabytes: the summary is what's about the player.
         duelsCollection(db).find(duelsOf(userId), { projection: { answers: 0, setup: 0, match: 0, pre: 0, challengerDeck: 0 } }).sort({ createdAt: -1 }).toArray(),
+        bugReports(db).find({ userId }, { projection: { duel: 0 } }).sort({ createdAt: -1 }).toArray(),
     ]);
     const playerOf = new Map(players.map((p) => [p.seriesId.toHexString(), p]));
 
@@ -121,6 +123,7 @@ export async function exportAccount(db: Db, user: UserDoc) {
         })),
         notifications: notifications.map((n) => ({ type: n.type, seriesId: n.seriesId.toHexString(), details: n.payload, read: n.readAt !== null, createdAt: iso(n.createdAt) })),
         pushDevices: devices.map((d) => ({ pushService: hostOf(d.endpoint), browser: d.userAgent ?? null, createdAt: iso(d.createdAt) })),
+        bugReports: bugs.map((b) => ({ text: b.text, sentWithIt: b.context, withPicture: b.hasPicture, createdAt: iso(b.createdAt) })),
         duels: duels.map((d) => {
             const mine = d.players.findIndex((p) => me(p.userId));
             const rival = d.players.find((_, i) => i !== mine);
@@ -236,6 +239,7 @@ export async function deleteAccount(mongo: MongoClient, db: Db, user: UserDoc): 
             await notificationsCollection(db).deleteMany({ $or: [{ userId }, { seriesId: { $in: sharedIds }, 'payload.from': user.duelistName }] }, opts);
             await pushSubscriptions(db).deleteMany({ userId }, opts);
             await avatarsCollection(db).deleteOne({ _id: userId }, opts);
+            await forgetReports(db, userId, opts);
             await db.collection(AUTH_TOKENS).deleteMany({ userId }, opts);
             await db.collection(SESSIONS).deleteMany({ userId }, opts);
             await usersCollection(db).deleteOne({ _id: userId }, opts);

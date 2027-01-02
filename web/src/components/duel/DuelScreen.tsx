@@ -23,6 +23,7 @@ import { useDuel, type LocalGame } from "./useDuel";
 import { noteEvent } from "./recorder";
 import { DuelBanner } from "./DuelBanner";
 import { DuelLogLine, duelMenuSheet, type LogLine } from "./duel-menu";
+import { openBugReport } from "@/lib/bug-report";
 import HeartVideo from "./HeartVideo";
 import { codesOf, describe } from "./duel-words";
 import { ON_BOARD, promptQuestion } from "./prompt-question";
@@ -430,7 +431,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
             <button key={c.uid} type="button" className="df-listcard" onClick={() => look(c.code)}><img src={cardImage(c.code)} alt="" /><span>{name(c.code)}</span></button>
         ))}</div>{option("Close", () => setBrowse(null), { quiet: true })}</>, { onSwipe: () => setBrowse(null) });
     } else if (duelMenu !== "closed") {
-        question = duelMenuSheet({ counts: !!counts, duelMenu, setDuelMenu, sheet, state, duel, prefs, music, isPhone, recording, log, logShut, name, onFated: playVideo });
+        question = duelMenuSheet({ counts: !!counts, duelMenu, setDuelMenu, sheet, state, duel, prefs, music, isPhone, recording, log, logShut, name, onFated: playVideo, onReport: () => openBugReport({ duelId }) });
     } else if (prompt) {
         const listPick = listPickMaker({ isPhone, eyed, setEyed, setDetail, promptKey, look, name, view });
         question = promptQuestion({ prompt, view, duel, name, sheet, listPick, picked, setPicked, choosing, setChoosing, dropHeld: () => setHeld(null), togglePick, boardPick, quietPlace, promptKey });

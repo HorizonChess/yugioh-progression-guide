@@ -160,6 +160,7 @@ export default function UserArea() {
                         <input type="checkbox" role="switch" checked={isGuideVisible} onChange={(e) => setGuideVisible(e.target.checked)} />
                         <i aria-hidden="true" />
                     </label>
+                    {user?.role === "admin" && <Link href="/reports" className="user-panel__row" onClick={() => setOpen(false)}>Bug reports</Link>}
                     {user && <button type="button" className="user-panel__row" onClick={() => { setOpen(false); void signOut().then(() => router.push("/menu")); }}>Sign out</button>}
                     <div className="user-panel__data">
                         {user ? (

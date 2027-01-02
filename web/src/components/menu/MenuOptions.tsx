@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useProgression } from "@/context/ProgressionContext";
 import { keysOn, musicOn, setKeysOn, setMusicOn, setSoundOn, soundOn } from "@/components/packs/stage/fx";
+import { openBugReport } from "@/lib/bug-report";
 import { mistMoves, setMistMoves } from "@/lib/shadow-mist";
 import { replayWelcome } from "@/lib/guide/welcome";
 import MenuHead from "@/components/menu/MenuHead";
@@ -55,6 +56,13 @@ export default function MenuOptions() {
                 <button type="button" className="ps-btn" disabled={!isGuideVisible || replayed} onClick={() => { replayWelcome(); setReplayed(true); }}>
                     {replayed ? "Done" : "Replay"}
                 </button>
+            </div>
+            <div className="menu-option menu-option--action">
+                <span>
+                    <b>Report a bug</b>
+                    <small>Anything broken or odd; a picture helps</small>
+                </span>
+                <button type="button" className="ps-btn" onClick={() => openBugReport()}>Report</button>
             </div>
         </div>
     );

@@ -20,7 +20,7 @@ export function DuelLogLine({ line, name, onFated }: { line: LogLine; name: (cod
 }
 
 /** The duel menu's sheets: the menu itself, "What happened" and the surrender question. */
-export function duelMenuSheet({ duelMenu, setDuelMenu, counts, sheet, state, duel, prefs, music, isPhone, recording, log, logShut, name, onFated }: {
+export function duelMenuSheet({ duelMenu, setDuelMenu, counts, sheet, state, duel, prefs, music, isPhone, recording, log, logShut, name, onFated, onReport }: {
     duelMenu: "open" | "surrender" | "log";
     setDuelMenu: (menu: "closed" | "open" | "surrender" | "log") => void;
     /** The result is booked on the run. */
@@ -35,6 +35,7 @@ export function duelMenuSheet({ duelMenu, setDuelMenu, counts, sheet, state, due
     log: LogLine[];
     logShut: boolean;
     onFated: () => void;
+    onReport: () => void;
     name: (code: number) => string;
 }) {
     if (duelMenu === "surrender") {
@@ -66,6 +67,7 @@ export function duelMenuSheet({ duelMenu, setDuelMenu, counts, sheet, state, due
             {!state.rival.bot && (state.callOff === "asked"
                 ? option("Take back your request", () => (setDuelMenu("closed"), duel.callOff(false)), { note: `You asked to call the duel off; ${state.rival.name} hasn't answered` })
                 : option("Call the duel off", () => (setDuelMenu("closed"), duel.callOff(true)), { note: `Nobody wins and nothing is recorded, if ${state.rival.name} agrees` }))}
+            {option("Report a bug", () => (setDuelMenu("closed"), onReport()), { note: "Sends this duel with it, so it can be replayed" })}
             {recording && option(`Copy the recorder log (${recorderLog().incidents.length})`, () => void navigator.clipboard?.writeText(recorderText()), { note: "Cards that moved, vanished or were drawn twice, for a bug report" })}
             {recording && recorderLog().incidents.length > 0 && option("Clear the recorder log", () => (clearRecorder(), setDuelMenu("closed")), { quiet: true })}
             {option("Surrender", () => setDuelMenu("surrender"))}

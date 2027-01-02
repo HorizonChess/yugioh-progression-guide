@@ -10,6 +10,7 @@ import SeriesGate from "@/components/layout/SeriesGate";
 import ImageReady from "@/components/layout/ImageReady";
 import CardEraSync from "@/components/layout/CardEraSync";
 import { GameDialogHost } from "@/components/ui/GameDialog";
+import ReportBug from "@/components/bugs/ReportBug";
 import LongPressDetails from "@/components/card/LongPressDetails";
 import UiSound from "@/components/layout/UiSound";
 import BackgroundMusic from "@/components/layout/BackgroundMusic";
@@ -97,6 +98,7 @@ export default function RootLayout({
           <PhoneTabBar />
           {/* The game's alert / confirm tablets, shown over everything. */}
           <GameDialogHost />
+          <ReportBug />
           {/* A long press on any card (touch screens) opens its details. */}
           <LongPressDetails />
           <UiSound />

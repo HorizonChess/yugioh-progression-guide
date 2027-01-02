@@ -15,6 +15,7 @@ export function useOpenNotification() {
     const router = useRouter();
     return async (n: AppNotification) => {
         if (n.type === "invite") return router.push(`/join/?invite=${n.payload.inviteId}`);
+        if (n.type === "bug-report") return router.push("/reports");
         try {
             await loadSeries(n.seriesId);
         } catch (error) {

@@ -19,7 +19,9 @@ export type NotificationType =
     | 'duel-declined'
     | 'duel-call-off'
     | 'duel-turn'
-    | 'duel-result';
+    | 'duel-result'
+    /** To the admins. */
+    | 'bug-report';
 
 /** Display-ready details: who did it, in which series, to which card. */
 export type NotificationPayload = Record<string, string | number | boolean>;
@@ -65,6 +67,8 @@ export function describeNotification({ type, payload: p }: Pick<AppNotification,
             return p.alone ? `${p.from} ended your duel on ${p.setName}: your move had been waiting for over a day. Nothing was recorded.` : p.done ? `Your duel with ${p.from} on ${p.setName} was called off. Nothing was recorded.` : `${p.from} asks to call off your duel on ${p.setName}. Open it to answer.`;
         case 'duel-turn':
             return `${p.from} made a move in your duel on ${p.setName}. It's your move.`;
+        case 'bug-report':
+            return `${p.from} reports a bug: “${p.text}”`;
         case 'duel-result':
             return `You ${p.youWon ? 'beat' : 'lost to'} ${p.from} on ${p.setName}. It's on the series.`;
     }
@@ -81,6 +85,8 @@ export function notificationTitle(type: NotificationType): string {
             return 'Snatch Steal';
         case 'banlist':
             return 'Banlist';
+        case 'bug-report':
+            return 'Bug report';
         case 'duel-challenge':
             return 'Duel challenge';
         case 'duel-turn':

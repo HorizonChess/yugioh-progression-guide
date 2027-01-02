@@ -15,12 +15,13 @@ export default function PrivacyPage() {
         <div className="privacy">
             <article className="privacy__sheet">
                 <h1>Privacy</h1>
-                <p className="privacy__lede">A fan-made game for playing through Yu-Gi-Oh! history with friends. It keeps only what it needs to run. Last updated 19 December 2026.</p>
+                <p className="privacy__lede">A fan-made game for playing through Yu-Gi-Oh! history with friends. It keeps only what it needs to run. Last updated 2 January 2027.</p>
 
                 <h2>What&apos;s kept</h2>
                 <ul>
                     <li><b>Your account:</b> your email address, your duelist name, your photo if you add one, and your password, stored only as an argon2 hash (it can&apos;t be read back). If you sign in with Google, your Google account&apos;s id is kept too. Google also tells us your email and name; the name is only used to suggest a duelist name and is kept for 15 minutes.</li>
                     <li><b>Your game:</b> your series, collection, decks, matches, duels and rewards.</li>
+                    <li><b>Bug reports</b>, only if you send one: what you wrote, your picture if you add one, the screen you were on and its size, your device and browser, the game&apos;s version, and your duelist name (or &ldquo;Guest&rdquo;). Sent from a duel, also both decks and every move, without the players&apos; names. Only the people who run the game read them.</li>
                     <li><b>Push notifications</b>, only if you turn them on: your browser&apos;s push address and keys, and the browser&apos;s user-agent string. They&apos;re kept until you turn notifications off or delete your account, and are delivered through your browser maker&apos;s push service (Google, Apple, Mozilla or Microsoft).</li>
                     <li><b>Server logs:</b> the host logs each request with its IP address, for security and troubleshooting. The IP address is also used to limit how fast one visitor can send requests.</li>
                 </ul>
@@ -50,6 +51,7 @@ export default function PrivacyPage() {
                 <ul>
                     <li>Sign-in sessions: 30 days after you last played.</li>
                     <li>Notifications: 60 days.</li>
+                    <li>Bug reports: 180 days, or until you delete your account.</li>
                     <li>Finished duels (the decks played and the moves made): kept, to train the computer opponents. A guest&apos;s duel carries no name or account, and the scrambled address it was started from is removed after a day.</li>
                     <li>Guest practice duels left unfinished: 24 hours.</li>
                     <li>Your account and game data: until you delete your account. Your finished duels stay after that, with your name and account removed from them: only the decks and the moves are kept.</li>

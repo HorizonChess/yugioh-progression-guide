@@ -23,8 +23,10 @@ const version = said.split(/\s+/).at(-1);
 if (!/^[0-9a-f]{12}$/.test(version)) throw new Error(`The card data wasn't written: ${said}`);
 console.log(`Card data ${version}: ${said.split("\n")[0]}`);
 
+// Which build this is, for bug reports.
+const build = execSync("git rev-parse --short HEAD", { cwd: WEB, encoding: "utf8" }).trim();
 // (Set here so .env.local's, which point at the local server, don't get built in.)
-execSync("npm run build", { cwd: WEB, stdio: "inherit", env: { ...process.env, NEXT_PUBLIC_API_URL: "", NEXT_PUBLIC_BASE_PATH: "", NEXT_PUBLIC_IMAGE_HOST: IMAGES, NEXT_PUBLIC_CARD_FILES: `/card-data/${version}` } });
+execSync("npm run build", { cwd: WEB, stdio: "inherit", env: { ...process.env, NEXT_PUBLIC_VERSION: build, NEXT_PUBLIC_API_URL: "", NEXT_PUBLIC_BASE_PATH: "", NEXT_PUBLIC_IMAGE_HOST: IMAGES, NEXT_PUBLIC_CARD_FILES: `/card-data/${version}` } });
 cpSync(cards, join(OUT, "card-data", version), { recursive: true });
 rmSync(cards, { recursive: true });
 

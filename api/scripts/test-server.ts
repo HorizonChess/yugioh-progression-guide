@@ -6,6 +6,7 @@
 //
 // Captured email is readable at GET /__test/mail (cleared by DELETE /__test/mail).
 // POST /__test/reward { seriesId, duelistName, prizeId } books a reward for a player.
+// POST /__test/admin { duelistName } makes them an admin.
 // GET /__test/duels/latest, PUT /__test/duels/:id/answers { answers, setup? }: the newest duel, and its answers (and setup) replaced.
 // Start the web dev server pointing at it:  NEXT_PUBLIC_API_URL=http://localhost:4100 npm run dev -w web
 //
@@ -56,6 +57,11 @@ if (process.env.MONGODB_URI) {
     }
     await source.close();
 }
+
+app.post('/__test/admin', async (request) => {
+    const { duelistName } = request.body as { duelistName: string };
+    return app.db.collection('users').updateOne({ duelistName }, { $set: { role: 'admin' } });
+});
 
 // Books a reward that only the wheel gives out at random, so drivers can claim it.
 app.post('/__test/reward', async (request, reply) => {

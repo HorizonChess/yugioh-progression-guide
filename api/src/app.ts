@@ -21,6 +21,7 @@ import { errorHandler } from './errors';
 import { logRequest } from './logging';
 import { createDuelHub, ensureDuelIndexes, type DuelHub } from './duel/hub';
 import { createRivalMinder, type RivalMinder } from './game/rival';
+import { ensureBugReportIndexes } from './game/bug-reports';
 import { ensureInviteIndexes } from './game/invites';
 import { ensureMatchIndexes } from './game/matches';
 import { createNotifier, ensureNotificationIndexes, type NotificationPayload, type NotificationType, type Notifier } from './game/notifications';
@@ -37,6 +38,7 @@ import { deckRoutes } from './routes/decks';
 import { duelRoutes } from './routes/duels';
 import { googleRoutes } from './routes/google';
 import { healthRoutes } from './routes/health';
+import { bugReportRoutes } from './routes/bug-reports';
 import { cardRoutes } from './routes/cards';
 import { inviteRoutes } from './routes/invites';
 import { profileRoutes } from './routes/profile';
@@ -146,6 +148,7 @@ export async function buildApp({ config, logger, googleFetch, mailer, pushDelive
     await ensureInviteIndexes(app.db);
     await ensureMatchIndexes(app.db);
     await ensureDuelIndexes(app.db);
+    await ensureBugReportIndexes(app.db);
     // One id per card (shared/src/card-ids.ts): move anything stored under another id onto it.
     const moved = await migrateCardIds(app.db);
     if (!moved.skipped) app.log.info({ moved }, 'card ids migrated');
@@ -188,6 +191,7 @@ export async function buildApp({ config, logger, googleFetch, mailer, pushDelive
         await api.register(pushRoutes, { prefix: '/push' });
         await api.register(inviteRoutes, { prefix: '/invites' });
         await api.register(profileRoutes);
+        await api.register(bugReportRoutes, { prefix: '/bug-reports' });
         await api.register(accountRoutes, { prefix: '/account', secureCookies });
         if (config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET) {
             await api.register(googleRoutes, {
