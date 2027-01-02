@@ -231,8 +231,9 @@ export function CardCloseUp({ card, onClose, action, mark = false, onPrev, onNex
     return createPortal(
         <div ref={rootEl} className="closeup" role="dialog" aria-label={card.card.name} onPointerDown={down} onPointerUp={up} onPointerCancel={() => (press.current = null)}>
             <span className="ps-close-hint">{position ? <b>{position}</b> : "Tap anywhere to close"}</span>
-            {onPrev && <NavArrow dir="prev" className="closeup__nav closeup__nav--prev" label="Previous card" onClick={(e) => (e.stopPropagation(), step(-1))} />}
-            {onNext && <NavArrow dir="next" className="closeup__nav closeup__nav--next" label="Next card" onClick={(e) => (e.stopPropagation(), step(1))} />}
+            {/* Both arrows while there's a list to step through, the one with nothing beyond it faint. */}
+            {(onPrev || onNext) && <NavArrow dir="prev" disabled={!onPrev} className="closeup__nav closeup__nav--prev" label="Previous card" onClick={(e) => (e.stopPropagation(), step(-1))} />}
+            {(onPrev || onNext) && <NavArrow dir="next" disabled={!onNext} className="closeup__nav closeup__nav--next" label="Next card" onClick={(e) => (e.stopPropagation(), step(1))} />}
             <div ref={bodyEl} key={`${card.card.id}-${card.code}`} className="closeup__body" data-dir={dir}>
                 <div className="closeup__card ps-card ps-card--flipped" data-tier={card.tier} onPointerMove={lean} onPointerLeave={settle} onClick={(e) => e.stopPropagation()}>
                     <div ref={tilt} className="ps-tilt">
