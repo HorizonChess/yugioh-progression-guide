@@ -85,6 +85,11 @@ export function openMatch(id: ObjectId, players: DuelPlayer[], decks: [MatchDeck
     return duel;
 }
 
+/** How long a rival may leave a request to call it off unanswered before the one who asked can end it without them. */
+export const AWAY_MS = 24 * 3_600_000;
+/** When that is, for a duel where nothing has happened since `since`. */
+export const endsAlone = (since: Date) => ({ at: new Date(since.getTime() + AWAY_MS).toISOString(), now: Date.now() - since.getTime() >= AWAY_MS });
+
 export function pregameView(duel: DuelDoc, seat: Seat): DuelPregameView {
     const pre = duel.pre!, m = duel.match!;
     const other = (1 - seat) as Seat, rival = duel.players[other]!;
@@ -99,6 +104,6 @@ export function pregameView(duel: DuelDoc, seat: Seat): DuelPregameView {
         }),
         // Side decking, from game 2 on: your deck as it stands, never the rival's.
         ...(m.game > 1 ? { siding: { deck: pre.decks[seat] ?? m.current[seat], done: !!pre.decks[seat], rivalDone: !!pre.decks[other] } } : {}),
-        ...(duel.callOffBy === seat ? { callOff: 'asked' as const } : duel.callOffBy === other ? { callOff: 'asking' as const } : {}),
+        ...(duel.callOffBy === seat ? { callOff: 'asked' as const, callOffAlone: endsAlone(duel.updatedAt) } : duel.callOffBy === other ? { callOff: 'asking' as const } : {}),
     };
 }

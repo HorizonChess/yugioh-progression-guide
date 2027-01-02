@@ -447,9 +447,10 @@ export class DuelSession {
 
     /**
      * Calling the duel off, which takes both players: `agree` asks (or accepts the rival's asking),
-     * otherwise the request is withdrawn or refused. A bot agrees at once. Returns what came of it.
+     * otherwise the request is withdrawn or refused. A bot agrees at once. `alone`: the one who asked
+     * ends it without an answer (the server allows it once the rival has been away long). Returns what came of it.
      */
-    callOff(team: Team, agree: boolean): 'asked' | 'cleared' | 'done' | null {
+    callOff(team: Team, agree: boolean, alone = false): 'asked' | 'cleared' | 'done' | null {
         if (this.result) return null;
         const rival = (1 - team) as Team;
         if (!agree) {
@@ -457,13 +458,14 @@ export class DuelSession {
             this.callOffBy = null;
             return 'cleared';
         }
-        if (this.callOffBy !== rival && !this.setup.bots[rival]) {
+        const left = alone && this.callOffBy === team;
+        if (this.callOffBy !== rival && !this.setup.bots[rival] && !left) {
             if (this.callOffBy === team) return null;
             this.callOffBy = team;
             return 'asked';
         }
         this.callOffBy = null;
-        this.result = { winner: null, reason: 'Both players agreed to call the duel off', calledOff: true };
+        this.result = { winner: null, reason: left ? `${this.setup.names[rival]} was away too long` : 'Both players agreed to call the duel off', calledOff: true };
         this.question = null;
         for (const t of [0, 1] as const) this.pushFrame([{ k: 'win', side: null, reason: this.result.reason }], t);
         this.destroy();

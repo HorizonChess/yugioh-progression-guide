@@ -109,7 +109,9 @@ A duel against the rival or the bot is a game of a match. Solo practice is a sin
 Against a rival, stopping without a winner takes both players. One asks from the duel menu; the
 other is asked on the board (and in the bell, if they aren't looking) and agrees or keeps dueling.
 The one who asked can take it back. Agreed: the duel ends with no winner, nothing is recorded on
-the series, and either can challenge again. The request is stored with the duel. Practice needs
+the series, and either can challenge again. The request is stored with the duel. A rival who
+leaves it unanswered for a day, with the next move theirs, can't hold the duel up: the one who
+asked can then end it without them (`AWAY_MS`, `callOffAlone`), again with nothing recorded. Practice needs
 no one's leave: Surrender ends it, and records nothing.
 
 ## Reconnecting (server, `framesSince`)

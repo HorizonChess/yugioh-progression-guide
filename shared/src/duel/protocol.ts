@@ -249,6 +249,8 @@ export interface DuelState {
      * answered, `asking` when your rival asks you.
      */
     callOff?: 'asked' | 'asking';
+    /** You've asked and your rival hasn't answered: when you can end it without them, and whether you can already. */
+    callOffAlone?: { at: string; now: boolean };
 }
 
 /** A match (best of 3, or against the bot a single game), as one of its players sees it. */
@@ -307,6 +309,8 @@ export interface DuelPregameView {
     siding?: { deck: MatchDeck; done: boolean; rivalDone: boolean };
     /** Calling the match off (a rival match only), as on the board: `asked` you've asked, `asking` your rival asks you. */
     callOff?: 'asked' | 'asking';
+    /** You've asked and your rival hasn't answered: when you can end it without them, and whether you can already. */
+    callOffAlone?: { at: string; now: boolean };
 }
 
 /**

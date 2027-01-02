@@ -16,7 +16,7 @@ import { SHADOW_POWER, SHADOW_VERSION } from '@ygo/duel/shadow';
 import { duelsCollection, type DuelDoc, type DuelPlayer, type MatchGames, type MatchInfo, type Seat } from './hub-doc';
 import { DUEL_MESSAGES, DUEL_MESSAGES_WAITING, DUEL_SOCKETS_PER_PLAYER, GUEST_DUEL_MS, GUEST_KEPT_BYTES, GUEST_OPEN_DUELS, GUEST_STORED_DUELS, OPEN, USER_DAILY_PRACTICE, USER_OPEN_PRACTICE, hashGuestToken } from './hub-limits';
 import type { Deck, DuelHub, DuelProblem, Opponent, PracticeDuelist } from './hub-types';
-import { matchView, openMatch, pregameView, seatOfTeam, seated, settle, sidedFrom } from './hub-rules';
+import { endsAlone, matchView, openMatch, pregameView, seatOfTeam, seated, settle, sidedFrom } from './hub-rules';
 
 /*
  * Duels: stored in Mongo as their setup and every answer (enough to rebuild one exactly),
@@ -53,7 +53,7 @@ const IDLE_MS = 30 * 60_000;
 
 export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where browsers fetch the engine data from (IMAGE_HOST). */ engineHost?: string } = {}): DuelHub {
     const duels = () => duelsCollection(app.db);
-    const live = new Map<string, { session: DuelSession; stored: number; touched: number; finished?: boolean }>();
+    const live = new Map<string, { session: DuelSession; stored: number; touched: number; /** When something last happened in it, as stored. */ moved: Date; finished?: boolean }>();
     const sockets = new Map<string, Set<{ socket: WebSocket; team: Team }>>();
     /** By duel: the team that gave it up (it knows how it ended), until the result is booked. */
     const quitters = new Map<string, Team>();
@@ -141,7 +141,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         // stored one (the passes before a new duel's first move, the bot's next move) are saved with
         // the next step: counting them as stored lost them, and the duel couldn't be rebuilt again.
         session.callOffBy = callOffBy;
-        const entry = { session, stored: duel.answers.length, touched: Date.now() };
+        const entry = { session, stored: duel.answers.length, touched: Date.now(), moved: latest?.updatedAt ?? duel.updatedAt };
         live.set(id, entry);
         return entry;
     }
@@ -192,6 +192,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         const fresh = session.answers.slice(entry.stored).map(encode);
         entry.stored = session.answers.length;
         const finished = session.result !== null;
+        entry.moved = new Date();
         const stored = await duels().updateOne(
             { _id: duel._id, status: 'active' },
             {
@@ -254,7 +255,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         rebuilt.start(answers);
         // A request to call the duel off still stands.
         rebuilt.callOffBy = session.callOffBy;
-        live.set(id, { session: rebuilt, stored: answers.length, touched: Date.now() });
+        live.set(id, { session: rebuilt, stored: answers.length, touched: Date.now(), moved: new Date() });
         session.destroy();
         await duels().updateOne({ _id: duel._id, status: 'active' }, { $set: { answers: answers.map(encode), updatedAt: new Date() } });
         for (const s of watchers) send(s.socket, { type: 'state', frames: [], state: stateOf(duel, rebuilt, s.team), cursor: rebuilt.cursor(s.team) });
@@ -306,7 +307,14 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
 
     const stateOf = (duel: DuelDoc, session: DuelSession, team: Team): DuelState => {
         const match = matchView(duel, team);
-        return { ...session.state(team, duel._id.toHexString()), ...(match ? { match } : {}) };
+        const state = session.state(team, duel._id.toHexString()), alone = state.callOff === 'asked' ? endAlone(duel, session, team) : null;
+        return { ...state, ...(match ? { match } : {}), ...(alone ? { callOffAlone: alone } : {}) };
+    };
+
+    /** When `team`, who asked to call the duel off, can end it without the rival: only while it's the rival's move that's missing. */
+    const endAlone = (duel: DuelDoc, session: DuelSession, team: Team) => {
+        const moved = live.get(duel._id.toHexString())?.moved;
+        return moved && session.waitingFor() === 1 - team ? endsAlone(moved) : null;
     };
 
     /** Duels whose surrender gives up the match too (by id), until the game is closed. */
@@ -314,15 +322,16 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
 
     /**
      * Calling a match off before one of its games starts (a rival who never throws a hand or hands
-     * in a deck), as on the board: one asks, the other agrees, and the match ends with no winner and
-     * nothing booked. Against the bot there's no one to ask: giving up ends a practice match.
+     * in a deck), as on the board: one asks, the other agrees (or leaves it a day unanswered), and the
+     * match ends with no winner and nothing booked. Against the bot there's no one to ask: giving up ends a practice match.
      */
     async function pregameCallOff(duel: DuelDoc, seat: Seat, agree: boolean): Promise<DuelDoc | DuelProblem> {
         if (duel.players.some((p) => p.bot)) return 'not-now';
         const asked = duel.callOffBy ?? null, other = (1 - seat) as Seat;
         const me = duel.players[seat]!, rival = duel.players[other]!;
+        const alone = agree && asked === seat && endsAlone(duel.updatedAt).now;
         const tell = (done: boolean) => {
-            if (rival.userId && duel.seriesId) app.notify(rival.userId, 'duel-call-off', duel.seriesId, { from: me.name, setName: duel.setName, duelId: duel._id.toHexString(), done });
+            if (rival.userId && duel.seriesId) app.notify(rival.userId, 'duel-call-off', duel.seriesId, { from: me.name, setName: duel.setName, duelId: duel._id.toHexString(), done, ...(alone ? { alone } : {}) });
         };
         if (!agree) {
             if (asked === null) return 'not-now';
@@ -330,10 +339,11 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             delete duel.callOffBy;
             return duel;
         }
-        if (asked !== other) {
+        if (asked !== other && !alone) {
             if (asked === seat) return 'not-now';
             await duels().updateOne({ _id: duel._id, status: 'pregame' }, { $set: { callOffBy: seat, updatedAt: new Date() } });
             duel.callOffBy = seat;
+            duel.updatedAt = new Date();
             tell(false);
             return duel;
         }
@@ -341,7 +351,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
         const match: MatchInfo = { ...duel.match!, over: true, winner: null };
         const done = await duels().findOneAndUpdate(
             { _id: duel._id, status: 'pregame' },
-            { $set: { status: 'cancelled', match, winner: null, reason: 'Both players agreed to call the match off', updatedAt: new Date() }, $unset: { openKey: '', pre: '', callOffBy: '' } },
+            { $set: { status: 'cancelled', match, winner: null, reason: alone ? `${rival.name} was away too long` : 'Both players agreed to call the match off', updatedAt: new Date() }, $unset: { openKey: '', pre: '', callOffBy: '' } },
             { returnDocument: 'after' },
         );
         if (!done) return 'not-now';
@@ -941,12 +951,13 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
                         return;
                     }
                     if (message.type === 'call-off') {
-                        const outcome = session.callOff(team, message.agree);
+                        const alone = message.agree && session.callOffBy === team && !!endAlone(duel, session, team)?.now;
+                        const outcome = session.callOff(team, message.agree, alone);
                         if (!outcome) return;
                         // The rival may not be looking: the bell tells them, and the one who asked when it's settled.
                         const other = duel.players[1 - team], me = duel.players[team]!;
                         if (other?.userId && duel.seriesId && outcome !== 'cleared') {
-                            app.notify(other.userId, 'duel-call-off', duel.seriesId, { from: me.name, setName: duel.setName, duelId: id, done: outcome === 'done' });
+                            app.notify(other.userId, 'duel-call-off', duel.seriesId, { from: me.name, setName: duel.setName, duelId: id, done: outcome === 'done', ...(alone ? { alone } : {}) });
                         }
                     } else if (message.type === 'concede') {
                         quitters.set(id, team);

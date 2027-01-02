@@ -899,8 +899,8 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         await ready(duel.id, [{ cookie: yami.cookie }, { cookie: kaiba.cookie }]);
 
         // Each player's socket, and the next state it's sent that fits.
-        const open = async (p: Player) => {
-            const socket = await app.injectWS(`/api/duels/${duel.id}/live`, { headers: { cookie: p.cookie }, socket: { remoteAddress: '127.0.0.1' } } as never);
+        const open = async (p: Player, which = duel.id) => {
+            const socket = await app.injectWS(`/api/duels/${which}/live`, { headers: { cookie: p.cookie }, socket: { remoteAddress: '127.0.0.1' } } as never);
             const seen: DuelServerMessage['state'][] = [];
             const waiting: { fits: (s: DuelServerMessage['state']) => boolean; done: (s: DuelServerMessage['state']) => void }[] = [];
             socket.on('message', (raw: Buffer) => {
@@ -932,6 +932,9 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         expect((await y.next((s) => s.callOff === undefined)).result).toBeNull();
         expect((await app.db.collection('duels').findOne<DuelDoc>({ _id: new ObjectId(duel.id) }))!.status).toBe('active');
 
+        // Asked again and taken back, over and over: one notice, not one for each.
+        const asks = async () => { await app.settleBackground(); return (await kaiba.call('GET', '/api/notifications')).json<NotificationsReply>().notifications.filter((n) => n.type === 'duel-call-off').length; };
+        expect(await asks()).toBe(1);
         // Asked again and agreed to: over, with no winner.
         y.forget(); k.forget();
         y.socket.send(JSON.stringify({ type: 'call-off', agree: true }));
@@ -950,7 +953,35 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         expect(series!.matchHistory).toEqual([]);
         expect(series!.currentSetName).toBe(TIMELINE[0]);
         // They can duel again.
-        expect((await kaiba.call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'rival' })).statusCode).toBe(201);
+        const again = (await kaiba.call('POST', `/api/series/${id}/duels`, { deckId: 'main', against: 'rival' })).json<DuelReply>().duel.id;
+        await yami.call('POST', `/api/duels/${again}/accept`, { deckId: 'main' });
+        await ready(again, [{ cookie: kaiba.cookie }, { cookie: yami.cookie }]);
+
+        // This time the one whose move it is never comes back. The other asks, and after a day without an answer ends it alone.
+        const [y2, k2] = [await open(yami, again), await open(kaiba, again)];
+        const mine = (await y2.next(() => true)).prompt !== null;
+        await k2.next(() => true);
+        const [away, stays] = mine ? [y2, k2] : [k2, y2];
+        // (The one whose move it is can't do that: they'd be holding it up themselves.)
+        away.socket.send(JSON.stringify({ type: 'call-off', agree: true }));
+        expect((await away.next((s) => s.callOff === 'asked')).callOffAlone).toBeUndefined();
+        away.socket.send(JSON.stringify({ type: 'call-off', agree: false }));
+        await stays.next((s) => s.callOff === 'asking');
+        stays.forget();
+        await new Promise((r) => setTimeout(r, 100));
+        stays.socket.send(JSON.stringify({ type: 'call-off', agree: true }));
+        expect((await stays.next((s) => s.callOff === 'asked')).callOffAlone).toMatchObject({ now: false });
+        away.socket.terminate();
+        vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 25 * 3_600_000 });
+        try {
+            stays.socket.send(JSON.stringify({ type: 'call-off', agree: true }));
+            expect((await stays.next((s) => !!s.result)).result).toMatchObject({ winner: null, calledOff: true, reason: `${mine ? 'Yami' : 'Kaiba'} was away too long` });
+        } finally {
+            vi.useRealTimers();
+        }
+        stays.socket.terminate();
+        await app.settleBackground();
+        expect((await seriesCollection(app.db).findOne({ _id: new ObjectId(id) }))!.matchHistory).toEqual([]);
     });
 
     it('calls a rival match off before a game starts, when the rival never throws a hand: only when both agree', async () => {
@@ -985,6 +1016,7 @@ describe.skipIf(!engineDataAvailable())('duels', () => {
         await pregame(duel.id, y, { callOff: false });
         expect((await lookAt(duel.id, k)).pregame!.callOff).toBeUndefined();
         await pregame(duel.id, y, { callOff: true });
+        expect((await lookAt(duel.id, y)).pregame!.callOffAlone).toMatchObject({ now: false });
         expect((await pregame(duel.id, k, { callOff: true })).json<PregameReply>().duel.status).toBe('cancelled');
         await app.settleBackground();
         expect((await yami.call('GET', '/api/notifications')).json<NotificationsReply>().notifications[0]).toMatchObject({ type: 'duel-call-off', payload: { from: 'Kaiba', duelId: duel.id, done: true } });

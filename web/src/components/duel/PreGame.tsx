@@ -147,7 +147,7 @@ export default function PreGame({ duelId, view, busy, onAct, onGiveUp }: {
                     ? <div className="dl-card"><p>Your deck is in.{siding.rivalDone ? "" : ` Waiting for ${rival}'s…`}</p></div>
                     : <SideDecking key={view.game} deck={siding.deck} rival={rival} rivalDone={siding.rivalDone} busy={busy} onDone={(deck) => onAct({ deck })} />)}
 
-                {!view.rival.bot && <CallOff ask={view.callOff} rival={rival} busy={busy} onAct={onAct} />}
+                {!view.rival.bot && <CallOff ask={view.callOff} alone={view.callOffAlone} rival={rival} busy={busy} onAct={onAct} />}
 
                 <button type="button" className="rm-back" onClick={onGiveUp}>Give the match up</button>
             </div>
@@ -159,7 +159,7 @@ export default function PreGame({ duelId, view, busy, onAct, onGiveUp }: {
  * Calling the match off before a game starts, with the rival's leave (as on the board): for a rival
  * who never throws a hand or hands in a deck. Nobody wins and nothing is recorded.
  */
-function CallOff({ ask, rival, busy, onAct }: { ask: DuelPregameView["callOff"]; rival: string; busy: boolean; onAct: (action: PregameAction) => void }) {
+function CallOff({ ask, alone, rival, busy, onAct }: { ask: DuelPregameView["callOff"]; alone: DuelPregameView["callOffAlone"]; rival: string; busy: boolean; onAct: (action: PregameAction) => void }) {
     if (ask === "asking") return (
         <div className="dl-card pg-calloff" role="alert">
             <p><b>{rival}</b> asks to call the match off. Nobody wins and nothing is recorded.</p>
@@ -171,8 +171,9 @@ function CallOff({ ask, rival, busy, onAct }: { ask: DuelPregameView["callOff"];
     );
     if (ask === "asked") return (
         <div className="dl-card pg-calloff">
-            <p>You asked to call the match off. Waiting for {rival}…</p>
-            <div className="dl-row"><button type="button" className="dl-btn dl-btn--quiet" disabled={busy} onClick={() => onAct({ callOff: false })}>Take it back</button></div>
+            <p>{alone?.now ? `${rival} hasn't answered for a day. You can end the match without them; nothing is recorded.` : `You asked to call the match off. Waiting for ${rival}…`}</p>
+            {alone && !alone.now && <p>No answer by {new Date(alone.at).toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" })}? Then you can end it alone.</p>}
+            <div className="dl-row">{alone?.now && <button type="button" className="dl-btn dl-btn--main" disabled={busy} onClick={() => onAct({ callOff: true })}>End the match</button>}<button type="button" className="dl-btn dl-btn--quiet" disabled={busy} onClick={() => onAct({ callOff: false })}>Take it back</button></div>
         </div>
     );
     return (

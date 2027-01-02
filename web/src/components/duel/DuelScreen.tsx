@@ -346,7 +346,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
     }, [rpsOpen, duelId]);
 
     if (!state || !view) {
-        return <div className="df-arena"><div className="df-loading">Shuffling the decks…</div></div>;
+        return <div className="df-arena"><div className="df-loading">{duel.failure ? "The duel couldn't be loaded. Check your connection and open it again." : "Shuffling the decks…"}</div></div>;
     }
 
     // ---- the phase bar --------------------------------------------------------------------
@@ -478,8 +478,9 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
                             <button type="button" className="df-opt df-opt--quiet" onClick={() => duel.callOff(false)}>Keep dueling</button>
                         </div>
                     </> : <>
-                        <p>You asked to call the duel off. Waiting for {state.rival.name}…</p>
-                        <div className="df-calloff__row"><button type="button" className="df-opt df-opt--quiet" onClick={() => duel.callOff(false)}>Take it back</button></div>
+                        <p>{state.callOffAlone?.now ? `${state.rival.name} hasn't answered for a day. You can end the duel without them; nothing is recorded.` : `You asked to call the duel off. Waiting for ${state.rival.name}…`}</p>
+                        {state.callOffAlone && !state.callOffAlone.now && <p className="df-calloff__when">No answer by {new Date(state.callOffAlone.at).toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" })}? Then you can end it alone.</p>}
+                        <div className="df-calloff__row">{state.callOffAlone?.now && <button type="button" className="df-opt" onClick={() => duel.callOff(true)}>End the duel</button>}<button type="button" className="df-opt df-opt--quiet" onClick={() => duel.callOff(false)}>Take it back</button></div>
                     </>}
                 </div>
             )}
