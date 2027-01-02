@@ -38,6 +38,8 @@ export default function Timeline() {
     const [loading, setLoading] = useState(true);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const isPhone = useIsPhone();
+    // A solo run without a rival has nobody to duel here: its matches are only recorded.
+    const playLabel = series?.mode === "duo" || series?.rival ? "Play" : "Record";
 
     const wins = matchHistory.filter((m) => m.winner === "player").length;
     const losses = matchHistory.filter((m) => m.winner === "opponent").length;
@@ -123,7 +125,7 @@ export default function Timeline() {
                 <TimelineRoad sets={sets} currentSetIndex={currentSetIndex} matchFor={matchFor} shadow={!!series?.rival?.shadow} />
                 <nav className="road-dock" aria-label="Stage actions">
                     <CartoucheButton href={`/packs?set=${currentSetIndex}`} onClick={() => launchFlight(currentSetIndex)}>Open Packs</CartoucheButton>
-                    <CartoucheButton href="/record-match">Play / Record</CartoucheButton>
+                    <CartoucheButton href="/record-match">{playLabel}</CartoucheButton>
                     <div className="road-dock__small">
                         <Link href="/deck-builder">Prepare deck</Link>
                     </div>
@@ -190,7 +192,7 @@ export default function Timeline() {
                         Open Packs
                     </CartoucheButton>
                     <CartoucheButton href="/record-match" className="w-[clamp(11rem,min(16vw,24vh),15rem)]">
-                        Play / Record
+                        {playLabel}
                     </CartoucheButton>
                 </div>
 

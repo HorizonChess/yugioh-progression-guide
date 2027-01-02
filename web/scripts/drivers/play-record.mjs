@@ -30,7 +30,7 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await seedStorage(page, { [STORE_KEY]: JSON.stringify({ saves: [save], activeSaveId: save.id }), "ygo-guide": "off" });
     await page.goto(`${BASE}/timeline/`, { waitUntil: "networkidle" });
-    check((await page.getByRole("link", { name: "Play / Record" }).count()) > 0, "the campaign button reads Play / Record");
+    check((await page.getByRole("link", { name: "Record", exact: true }).count()) > 0, "solo: the campaign button reads Record");
     await page.goto(`${BASE}/record-match/`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Record a victory" }).waitFor({ timeout: 15000 });
     check((await page.getByText("Record the duel").count()) > 0, "solo: the board opens on the result tablets");

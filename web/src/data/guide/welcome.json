@@ -58,7 +58,7 @@
         "mood": "happy",
         "target": "a.cartouche-btn[href^='/record-match']",
         "go": {
-          "label": "Play / Record",
+          "label": "{play}",
           "href": "/record-match"
         },
         "solo": "That deck is ready for a test! Play your duel, then come and record how it went.",

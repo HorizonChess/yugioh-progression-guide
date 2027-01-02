@@ -28,7 +28,7 @@ const DONE_KEY = "ygo-welcome-done";
 const TOUR_KEY = "ygo-tour";
 
 const fill = (text: string, c: WelcomeContext) =>
-    text.replace(/\{(\w+)\}/g, (_, k: string) => String({ set: c.set ?? "the first set", stage: c.stage ?? 0, packs: c.packs ?? 24, rival: c.rival ?? "your rival" }[k] ?? ""));
+    text.replace(/\{(\w+)\}/g, (_, k: string) => String({ set: c.set ?? "the first set", stage: c.stage ?? 0, packs: c.packs ?? 24, rival: c.rival ?? "your rival", play: c.mode === "duo" || c.rival ? "Play" : "Record" }[k] ?? ""));
 
 /** One scripted line for this player: its wording picked, placeholders filled. Null when it isn't for them. */
 function toLine(section: string, l: WelcomeLine, c: WelcomeContext): Line | null {
@@ -42,7 +42,7 @@ function toLine(section: string, l: WelcomeLine, c: WelcomeContext): Line | null
         mood: l.mood,
         priority: PRIORITY.pull,
         target: l.target,
-        ...(l.go ? { go: { label: l.go.label, href: fill(l.go.href, c) } } : {}),
+        ...(l.go ? { go: { label: fill(l.go.label, c), href: fill(l.go.href, c) } } : {}),
     };
 }
 

@@ -42,7 +42,7 @@ for (const [width, height, fits] of SIZES) {
     // Every gold button, scrolled to the way a person scrolls (the wheel; scrollIntoView would also move
     // a box the user can't scroll): nothing drawn over it, and a tap there lands on it.
     const inView = (b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; };
-    for (const name of ["Prepare Your Deck", "Open Packs", "Play / Record"]) {
+    for (const name of ["Prepare Your Deck", "Open Packs", "Record"]) {
         const btn = page.locator(".cartouche-btn", { hasText: name });
         await page.mouse.move(width / 2, height - 20);
         await page.mouse.wheel(0, -3000);

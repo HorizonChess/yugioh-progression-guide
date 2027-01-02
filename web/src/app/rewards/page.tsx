@@ -393,7 +393,7 @@ export default function RewardsPage() {
                                     <h2>The altar stands empty</h2>
                                     <p>Win or lose, every match leaves something here: spoils for the winner, pity packs for the loser.</p>
                                     <div className="rw-act">
-                                        <CartoucheButton href="/record-match">Record a match</CartoucheButton>
+                                        <CartoucheButton href="/record-match">{duo ? "Play a match" : "Record a match"}</CartoucheButton>
                                     </div>
                                 </div>
                             </>
