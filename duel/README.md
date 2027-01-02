@@ -46,7 +46,8 @@ his deck and his cheats):
 
 | What he did | Why | Now |
 |---|---|---|
-| Ran 1550 ATK into the same face-up 1800 DEF wall turn after turn | The net rates attacking at 98%, "don't" near 0%, and the look-ahead only tries what the net gives 3% | Ruled out (`src/net/sense.ts`) |
+| Ran 1550 ATK into the same face-up 1800 DEF wall turn after turn | The net rates attacking at 98%, "don't" near 0%, and the look-ahead only tries what the net gives 3% | Rated just under the best other move (`src/net/sense.ts`), so never by habit; the look-ahead still tries it, and makes it where it proves better. Monsters whose text speaks of battle, destruction or leaving the field are left to the net |
+| Chained Earthshaker with two Earth monsters of its own against one Dark one: the player picked Earth | The net doesn't reckon with the rival choosing | Worth what the rival's better pick leaves (`shakerPair`): kept when that's a loss, and the best pair is named |
 | Tributed the monster carrying Legendary Sword, not the weaker one beside it | The net isn't told which monster an Equip Spell is on | Ruled out between monsters without effects; the net itself still doesn't know |
 | Forgot what a monster was once it was face-down again | The guesses drew a new card for every face-down one | Remembered while it stays on the field |
 | Opened with 800 ATK monsters and field Spells that helped nobody | The builder undervalued attack in the first sets | The builder's `early` weights |
