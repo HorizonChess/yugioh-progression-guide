@@ -350,7 +350,7 @@ export interface DuelServerMessage {
  * browser (a Web Worker), so the server does no work while it's played. The page is handed what
  * it takes to play it (or pick it up again, from the answers so far) and sends the answers back
  * to keep as it goes (to pick the game up again after a reload, and for a bug report). The
- * result is the device's word: practice is never booked on the series.
+ * result is the device's word: it counts at most in the player's own solo run, never between two players.
  */
 export interface DuelOnDevice {
     /** The duel's setup as the server keeps it (DuelSetup in @ygo/duel): both decks and the seed. */

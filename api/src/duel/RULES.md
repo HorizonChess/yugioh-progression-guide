@@ -135,7 +135,8 @@ bot run in a Web Worker (`duel.worker.ts`), with the same card scripts the serve
 R2 (`engine/<data id>/`, see `web/scripts/engine/upload-engine.mjs`). The server sets the game up
 (the decks as played at the set's date, the seed), then only keeps what the page sends: the answers
 as they're given, so a reload or a bug report has the whole game, and at the end how it ended, which
-it books as told (practice is never booked on the series, so it's taken on trust). Rival duels, and
+it books as told. That's on trust, and only ever touches the player's own run: practice isn't booked on
+a series at all, and a match against the bot rival of a solo run counts in that run alone. Duels between two players, and
 practice games begun before this, are played on the server. So are practice games while the engine
 data of the server's version isn't on R2 (its `done.json`, checked with a HEAD request; once found
 it's kept, else asked again a minute later): a deploy before the upload slows practice down rather

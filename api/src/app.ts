@@ -28,6 +28,7 @@ import { ensurePackIndexes } from './game/packs';
 import { ensureSeriesIndexes } from './game/series';
 import { migrateCardIds } from './cards/card-ids-migration';
 import { createMailer, type Mailer } from './mail/mailer';
+import { watchTraffic } from './traffic';
 import { cors } from './middleware/cors';
 import { originCheck } from './middleware/originCheck';
 import { accountRoutes } from './routes/account';
@@ -160,7 +161,9 @@ export async function buildApp({ config, logger, googleFetch, mailer, pushDelive
     app.decorate('rivals', createRivalMinder(app));
 
     const publicUrl = config.PUBLIC_URL ?? `http://localhost:${config.PORT}`;
-    const emailFlows = createEmailFlows(app, mailer ?? createMailer(config, app.log), config.WEB_URL ?? publicUrl, { cooldownMs: config.MAIL_COOLDOWN_SECONDS * 1000, perDay: config.MAIL_DAILY_MAX });
+    const post = mailer ?? createMailer(config, app.log);
+    if (config.NODE_ENV === 'production' && config.TRAFFIC_LIMIT_GB) await watchTraffic(app, post, config.TRAFFIC_LIMIT_GB);
+    const emailFlows = createEmailFlows(app, post, config.WEB_URL ?? publicUrl, { cooldownMs: config.MAIL_COOLDOWN_SECONDS * 1000, perDay: config.MAIL_DAILY_MAX });
 
     // Rate limits cover the API only: a single page load fetches dozens of static chunks.
     await app.register(async (api) => {

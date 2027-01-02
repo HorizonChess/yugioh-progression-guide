@@ -98,6 +98,8 @@ const EnvSchema = z.object({
      */
     MAIL_COOLDOWN_SECONDS: z.coerce.number().int().min(0).default(120),
     MAIL_DAILY_MAX: z.coerce.number().int().positive().default(8),
+    /** What the host lets the server send in a month, in GB (Render's free plan: 5). The admins are told at 50% and 80%. 0: not counted. */
+    TRAFFIC_LIMIT_GB: z.coerce.number().min(0).default(5),
 });
 
 export type Config = z.infer<typeof EnvSchema>;
