@@ -257,6 +257,8 @@ html::-webkit-scrollbar-corner,
     pt-[clamp(1rem,3vh,2.5rem)] pb-[clamp(4.5rem,12vh,8rem)];
   user-select: none; -webkit-user-select: none;
 }
+/* A 720-high screen: the captions reach into the gap below, so the whole page fits without scrolling. */
+@media (max-height: 760px) { .timeline-carousel { padding-bottom: 5.5rem; margin-bottom: -1rem; } }
 @media (hover: hover) and (pointer: fine) { .timeline-carousel { cursor: grab; } .timeline-carousel:active { cursor: grabbing; } }
 
 /* A carousel entry: the chain connector + the pack tile, laid out in a row.
@@ -341,13 +343,16 @@ html::-webkit-scrollbar-corner,
    room below the art (see .timeline-carousel) so this never clips — even for
    the enlarged current pack. Scales with the node, as intended. */
 .timeline-node__caption {
-  @apply absolute left-1/2 -translate-x-1/2 text-center w-max max-w-[min(16rem,40vw)];
+  @apply absolute left-1/2 -translate-x-1/2 text-center w-max;
+  /* (No wider than from one pack to the next, or neighbouring names run into each other.) */
+  max-width: calc(var(--art-h) * 2 / 3 + 3.25rem);
   top: calc(var(--art-h) + var(--art-h) * 0.04);
 }
 
 .timeline-node__name {
   margin: 0 0 6px; font: 700 15px/1.2 var(--font-display); letter-spacing: 0.02em; color: #e8dcc0; text-shadow: 0 2px 6px #000, 0 0 3px #000; text-wrap: balance;
 }
+@media (max-height: 800px) { .timeline-node__name { margin-bottom: 3px; font-size: 13px; } }
 
 .timeline-node__name--current {
   font-size: clamp(1rem, 2.2vh, 1.25rem); color: #fff;
