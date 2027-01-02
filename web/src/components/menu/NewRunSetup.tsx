@@ -3,8 +3,8 @@
 import MenuHead from "@/components/menu/MenuHead";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { PACKS_PER_SET_OPTIONS, RIVAL_IDS, SHADOW_RATING, duelistById, type Duelist } from "@ygo/shared";
-import { LEVEL_NAMES, faceStyle } from "@/components/duel/duelist-face";
+import { PACKS_PER_SET_OPTIONS, RIVAL_IDS, duelistById } from "@ygo/shared";
+import { faceStyle } from "@/components/duel/duelist-face";
 import Dropdown from "@/components/ui/Dropdown";
 import { alertRepoError, useProgression } from "@/context/ProgressionContext";
 import { fetchAllSets, type CardSet } from "@/lib/api";
@@ -66,8 +66,6 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
         void fetchAllSets().then(setSets);
     }, []);
 
-    /** In a shadow match the four are as strong as they were measured to be; in a fair one, only the bot's level tells them apart. */
-    const strength = (d: Duelist) => (shadow ? SHADOW_RATING[d.id] : LEVEL_NAMES[d.level]);
     /** Yugi has noticed something about each of them in a shadow match, though not what. */
     const hunch = (who: string) => {
         const line = shadowPickLine(who);
@@ -137,10 +135,9 @@ export default function NewRunSetup({ onCancel }: { onCancel: () => void }) {
                             <span className="slots__label" id="setup-rival">Your rival</span>
                             <div className="setup__rivals" role="group" aria-labelledby="setup-rival">
                                 {RIVAL_IDS.flatMap((id) => duelistById(id) ?? []).map((d) => (
-                                    <button key={d.id} type="button" className="setup__rival" aria-pressed={duelist === d.id} aria-label={`${d.name}, ${strength(d)}`} title={d.name} onClick={() => { setDuelist(d.id); if (shadow) hunch(d.id); }}>
+                                    <button key={d.id} type="button" className="setup__rival" aria-pressed={duelist === d.id} aria-label={d.name} title={d.name} onClick={() => { setDuelist(d.id); if (shadow) hunch(d.id); }}>
                                         <span style={faceStyle(d)} />
                                         <b>{d.name}</b>
-                                        <small>{strength(d)}</small>
                                     </button>
                                 ))}
                             </div>

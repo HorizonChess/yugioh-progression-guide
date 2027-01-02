@@ -35,10 +35,8 @@ for (const [w, h] of [[360, 740], [1440, 900]]) {
     await button(/new game/i).first().click();
     await button(/^Bot rival$/).click();
     await page.waitForTimeout(1500);
-    const strengths = () => page.locator(".setup__rival small").allTextContents();
-    check((await strengths()).join() === "Hard,Normal,Hard,Hard", `${w}: a fair match says each one's level: ${await strengths()}`);
+    check(!/\d{3}/.test(await page.locator(".setup__rivals").innerText()), `${w}: the rivals show no ratings`);
     await button(/^Shadow match$/).click();
-    check((await strengths()).every((t) => /^\d{4}$/.test(t)), `${w}: a shadow match, their ratings: ${await strengths()}`);
     await page.waitForTimeout(4200);
     await page.screenshot({ path: outPath(`new-run-hunch-${w}.png`) });
     check(await page.locator(".guide--on", { hasText: /Joey in a shadow match/ }).first().isVisible(), `${w}: Yugi has a hunch about Joey`);

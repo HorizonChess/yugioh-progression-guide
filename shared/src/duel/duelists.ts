@@ -201,12 +201,6 @@ const DECKS = decks as Record<string, DuelistDeck>;
 /** Who can be the bot rival of a run, in the order they're offered; the other duelists are only for practice duels. */
 export const RIVAL_IDS: readonly string[] = ['kaiba', 'joey', 'pegasus', 'yami_yugi'];
 
-/**
- * How strong each rival is in a shadow match, as measured: bots against bots, the five of them (a fair one too) with decks from packs of
- * their own (duel/README.md, "What the cheats are worth"). A fair Hard bot is 1200. In a fair match they differ by their level alone.
- */
-export const SHADOW_RATING: Readonly<Record<string, number>> = { kaiba: 1330, joey: 1280, pegasus: 1210, yami_yugi: 1290 };
-
 export function duelistById(id: string): Duelist | undefined {
     return DUELISTS.find((d) => d.id === id);
 }
