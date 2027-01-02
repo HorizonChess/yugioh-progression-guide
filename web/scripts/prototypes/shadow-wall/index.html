@@ -1,0 +1,120 @@
+<!doctype html><meta charset="utf-8"><title>Shadow wall: three ways to be alive</title>
+<!-- ?look=0..2 picks one; film.mjs draws it frame by frame. Opened by hand over http from web/, it plays. -->
+<style>
+body { margin: 0; background: #0b0810; color: #e9d9ad; font: 600 20px Georgia, serif; }
+#row { display: flex; gap: 24px; padding: 14px 24px 24px; }
+.ph { width: 540px; text-align: center; } .ph p { margin: 0 0 10px; }
+.sc { position: relative; width: 540px; height: 1062px; overflow: hidden; border-radius: 22px; }
+.sc > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wall { background: url(/public/ui/walls/bg-wall-phone.webp) center/cover; filter: brightness(1.15) contrast(1.15) saturate(1.05); }
+.dim { background: radial-gradient(ellipse 70% 60% at 50% 40%, rgba(0,0,0,.25), rgba(0,0,0,.72) 100%); }
+</style>
+<div id="row"></div>
+<script>
+const COMMON = `precision highp float;
+uniform vec2 size; uniform vec2 wall; uniform float t; uniform sampler2D lit;
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*f*(f*(f*6.-15.)+10.);
+  return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
+float smoke(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 5; i++) { v += a*noise(p); p = mat2(1.6,1.2,-1.2,1.6)*p + 7.3; a *= .5; } return v; }
+float carved(vec3 c) { return smoothstep(.1, .5, c.b - .55*(c.r + c.g)); }
+`;
+// Each: where the magic is now (0..1), and \`front\`, where it is just arriving. a: the screen, 0..1 wide and as tall as it is.
+const PLACES = [
+["1 · Wandering spirits", `
+float place(vec2 a, float H, vec2 bend, out float front) {
+  float none = 1.; front = 0.;
+  for (int i = 0; i < 3; i++) { float k = float(i);
+    vec2 c = vec2(.5 + .52*sin(t*(.17 + .035*k) + k*2.3), H*(.5 + .46*sin(t*(.125 + .03*k) + k*2.1 + 1.)));
+    float life = smoothstep(-.75, .35, sin(t*(.21 + .04*k) + k*2.6));
+    float d = length((a - c) * vec2(1., .82) + bend*.62);
+    float m = life * (1. - smoothstep(.06, .52, d));
+    none *= 1. - m; front = max(front, .6*life*(1. - smoothstep(0., .2, d)));
+  }
+  return 1. - none;
+}`, 1.],
+["2 · Shadow tide", `
+float place(vec2 a, float H, vec2 bend, out float front) {
+  float none = 1.; front = 0.;
+  for (int i = 0; i < 2; i++) {
+    float at = t/15. + .3 + .5*float(i), n = floor(at), u = fract(at);
+    float ang = 6.283*hash(vec2(n*3.7 + 1., float(i)*9.1 + 4.));
+    vec2 dir = vec2(cos(ang), sin(ang)); float far = .5*abs(dir.x) + .5*H*abs(dir.y);
+    float s = dot(a - vec2(.5, .5*H), dir) + bend.x*.75, head = mix(-far - .35, far + 1.15, u);
+    float m = smoothstep(head + .05, head - .3, s) * smoothstep(head - 1.05, head - .45, s);
+    none *= 1. - m*.95; front = max(front, exp(-pow((s - head + .12)*6.5, 2.)));
+  }
+  return 1. - none;
+}`, .8],
+["3 · Waking carvings", `
+float place(vec2 a, float H, vec2 bend, out float front) {
+  float none = 1.; front = 0.; vec2 g = a/.62, c0 = floor(g);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 cell = c0 + vec2(x, y); float h = hash(cell + 3.3), per = 9. + 6.*h, at = t/per + hash(cell + 8.1), n = floor(at), u = fract(at);
+    if (hash(cell + n*1.7) < .42) continue;
+    vec2 seed = cell + .25 + .5*vec2(hash(cell + n), hash(cell - n + 5.));
+    float d = length(g - seed + bend*.9), R = 1.05*pow(smoothstep(0., .5, u), .7), life = smoothstep(0., .06, u)*(1. - smoothstep(.5, .97, u));
+    none *= 1. - life*(1. - smoothstep(R - .5, R + .02, d))*.95;
+    front = max(front, life*(1. - smoothstep(.35, .6, u))*exp(-pow((d - R + .2)*6., 2.)));
+  }
+  return 1. - none;
+}`, .35]];
+const MAIN = (fog) => `
+void main() {
+  vec2 uv = gl_FragCoord.xy/size; float H = size.y/size.x;
+  vec2 p = gl_FragCoord.xy/min(size.x, size.y)*1.7;
+  vec2 q = vec2(smoke(p + vec2(t*.045, -t*.03)), smoke(p + vec2(5.2, 1.3 - t*.05)));
+  vec2 r = vec2(smoke(p + 2.2*q + vec2(1.7, 9.2 - t*.06)), smoke(p + 2.2*q + vec2(8.3 + t*.04, 2.8)));
+  float f = smoke(p + 2.*r - vec2(0., t*.05)), front;
+  vec2 big = p*.9 + vec2(t*.02, -t*.03);
+  vec2 bend = vec2(noise(big + 3.1), noise(big + 17.4)) - .5 + .7*(r - .5);
+  float gather = place(vec2(uv.x, uv.y*H), H, bend, front);
+  float mist = smoothstep(.2, .95, gather*(.1 + 1.6*f));
+  float wisp = pow(smoothstep(.34, .72, f + .35*(r.x - .5)), 1.5)*mist;
+  float k = max(size.x/wall.x, size.y/wall.y);
+  vec2 w = (gl_FragCoord.xy - .5*size)/(wall*k) + .5; w.y = 1. - w.y;
+  vec3 c = texture2D(lit, w).rgb;
+  float in_ = smoothstep(.02, .8, gather*(.35 + 1.1*r.x)), wake = smoothstep(.15, .9, in_);
+  front *= smoothstep(0., .25, gather);
+  float glow = carved(c), spill = 0.;
+  for (int i = 0; i < 12; i++) { float an = float(i)*2.4, far = 3. + float(i)*1.5; spill += carved(texture2D(lit, w + vec2(cos(an), sin(an))*far/wall).rgb); }
+  spill /= 12.;
+  float breath = .7 + .75*r.y;
+  vec3 dim = vec3(.085)*vec3(.72, .5, 1.1);
+  vec3 stone = mix(vec3(dot(c, vec3(.33)))*vec3(.62, .46, 1.), mix(dim, c, wake), glow);
+  vec3 wallLit = stone*(.8 + glow*wake*breath*1.15) + vec3(.38, .17, .78)*spill*wake*breath*.95;
+  vec3 deep = vec3(.15, .06, .30), violet = vec3(.42, .22, .76);
+  float veil = (wisp*.55 + mist*.12)*${fog.toFixed(2)}, cover = in_*.9;
+  vec3 light = mix(wallLit*cover, mix(deep, violet, wisp), veil);
+  cover = mix(cover, 1., veil*.8);
+  light += front*(glow*vec3(.62, .42, 1.)*.9 + spill*vec3(.4, .18, .85)*1.1); // the carvings flare as it reaches them
+  light += (hash(gl_FragCoord.xy) - .5)/255.;
+  gl_FragColor = vec4(clamp(light, 0., 1.), clamp(cover, 0., 1.));
+}`;
+const img = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const only = new URLSearchParams(location.search).get("look");
+window.ready = (async () => {
+  const pic = await img("/public/ui/walls/bg-wall-phone-lit.webp"), draws = [];
+  for (const [n, [name, place, fog]] of PLACES.entries()) {
+    if (only !== null && +only !== n) continue;
+    const ph = document.createElement("div"); ph.className = "ph";
+    ph.innerHTML = `<p>${name}</p><div class="sc"><div class="wall"></div><div class="dim"></div><canvas width="540" height="1062"></canvas><img src="/scripts/drivers/out/shadow-wall-overlay.png"></div>`;
+    row.append(ph);
+    const gl = ph.querySelector("canvas").getContext("webgl", { premultipliedAlpha: true, preserveDrawingBuffer: true }), pr = gl.createProgram();
+    for (const [ty, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; void main(){gl_Position=vec4(p,0.,1.);}"], [gl.FRAGMENT_SHADER, COMMON + place + MAIN(fog)]]) {
+      const s = gl.createShader(ty); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(name + gl.getShaderInfoLog(s)); gl.attachShader(pr, s); }
+    gl.linkProgram(pr); gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(gl.getAttribLocation(pr, "p"), 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, pic);
+    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    const u = (x) => gl.getUniformLocation(pr, x); gl.uniform2f(u("size"), 540, 1062); gl.uniform2f(u("wall"), pic.naturalWidth, pic.naturalHeight);
+    const time = u("t"); draws.push((t) => { gl.uniform1f(time, t); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish(); });
+  }
+  await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+  window.draw = (t) => draws.forEach((d) => d(t));
+  if (!navigator.webdriver) { const go = (n) => { draw(n/1000); requestAnimationFrame(go); }; requestAnimationFrame(go); }
+  return draws.length;
+})();
+</script>

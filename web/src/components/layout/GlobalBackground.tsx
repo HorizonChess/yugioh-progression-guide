@@ -59,15 +59,18 @@ function ArenaWall({ arena }: { arena: boolean }) {
     return <canvas ref={canvas} aria-hidden className={`arena-3d ${shown ? "is-shown" : ""}`} />;
 }
 
+/** The screens of a run: a shadow match's mist is on the wall of each. (Not the menu's or the Bots Arena's, which aren't the run's.) */
+const OF_THE_RUN = new Set(['/timeline', '/collection', '/deck-builder', '/packs', '/record-match', '/rewards']);
+
 export default function GlobalBackground() {
     // trailingSlash (for static hosting) makes this "/menu/"; strip it so the check matches
     const pathname = usePathname().replace(/(.)\/$/, "$1");
 
     // The Bots Arena: the camera moves along the wall, round its corner, to the torch that lights it.
     const arena = pathname === '/bots-arena';
-    // A shadow match: violet mist on the campaign's wall.
+    // A shadow match: violet mist on the wall, wherever the run goes.
     const { series } = useProgression();
-    const mist = pathname === '/timeline' && !!series?.rival?.shadow;
+    const mist = OF_THE_RUN.has(pathname) && !!series?.rival?.shadow;
 
     // The title screen draws its own background.
     if (pathname === '/') {

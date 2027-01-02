@@ -845,7 +845,7 @@ html::-webkit-scrollbar-corner,
 .arena-3d { position: fixed; inset: 0; z-index: -1; width: 100vw; height: 100vh; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s 0.2s; }
 .arena-3d.is-shown { opacity: 1; visibility: visible; transition: opacity 0.2s; }
 @media (max-width: 767px) { .arena-3d { display: none; } }
-/* A shadow match's mist on the campaign's wall (lib/shadow-mist.ts). */
+/* A shadow match's mist on the wall, on every screen of its run (lib/shadow-mist.ts). */
 .shadow-mist { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; }
 .shadow-mist.is-shown { opacity: 1; }
 .shadow-mist__canvas { display: block; width: 100%; height: 100%; }
@@ -870,9 +870,9 @@ html::-webkit-scrollbar-corner,
 }
 
 /* ---------- phone: the Road, packs climbing a vertical path ---------- */
-.road { position: relative; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 44px 0 44px; scrollbar-width: none;
+.road { position: relative; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 44px 0 32px; scrollbar-width: none;
   /* (it sinks into the dock below, rather than being cut off in a line) */
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent); mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
 .road::-webkit-scrollbar { display: none; }
 .road-stop {
   user-select: none; -webkit-user-select: none; position: relative; display: flex; align-items: center; gap: 14px; padding: 0 22px; text-decoration: none; color: inherit; }
