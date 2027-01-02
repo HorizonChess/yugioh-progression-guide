@@ -12,7 +12,8 @@ import { rpsSeenKey } from "./PreGame";
 import RpsShowdown from "./RpsShowdown";
 
 import { DesktopBoard, PhoneBoard } from "./Boards";
-import FieldScene, { fieldCode } from "./FieldScene";
+import FieldScene, { fieldCode, sceneImage } from "./FieldScene";
+import { useScenes } from "./useScenes";
 import { cardImage, type CardMarks, type Pose } from "./parts";
 import { useDuelPrefs } from "./duel-prefs";
 import { asset } from "@/lib/utils";
@@ -303,6 +304,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
 
     // A phase tapped a moment early: taken once the reply offers it (and dropped if it doesn't).
     const [queuedPhase, setQueuedPhase] = useState<Phase | null>(null);
+    const scenes = useScenes(fieldCode(view?.me.field), fieldCode(view?.opp.field), view?.mode === "MR1" || view?.mode === "MR2", sceneImage);
     useEffect(() => {
         if (!queuedPhase || duel.answered || duel.playing) return;
         setQueuedPhase(null);
@@ -504,7 +506,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
         <div
             className={`df-arena ${duel.answered ? "is-sent" : ""}`}
             data-mat={prefs.mat}
-            data-scene={fieldCode(view.me.field) || fieldCode(view.opp.field) ? "on" : undefined}
+            data-scene={scenes.mine || scenes.theirs ? "on" : undefined}
             style={MAT_ART}
             // A tap anywhere else puts a picked-up card back down.
             onClick={(e) => {
@@ -516,7 +518,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
                 }
             }}
         >
-            <FieldScene mine={fieldCode(view.me.field)} theirs={fieldCode(view.opp.field)} />
+            <FieldScene {...scenes} />
             <LayoutGroup>
                 {isPhone ? <PhoneBoard {...props} /> : <DesktopBoard {...props} detail={detailPanel} log={logPanel} />}
             </LayoutGroup>

@@ -11,10 +11,13 @@ export const fieldCode = (card: DuelCardView | null | undefined) => (card?.faceU
 /** (An `onUpdate` keeps framer from handing the fade to the browser, which blinks at its end: see DuelScreen.) */
 const STEADY = { onUpdate: () => {} };
 
+/** The scan a scene is cut from. */
+export const sceneImage = (code: number) => `${IMG}/cards/${code}.jpg`;
+
 /** The picture on a card's face, cut out of the scan of the whole card (813 x 1185) and filling its box. */
 const Picture = ({ code }: { code: number }) => (
     <svg viewBox="101 219 611 611" preserveAspectRatio="xMidYMid slice">
-        <image href={`${IMG}/cards/${code}.jpg`} width="813" height="1185" />
+        <image href={sceneImage(code)} width="813" height="1185" />
     </svg>
 );
 

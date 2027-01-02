@@ -48,6 +48,20 @@ try {
     await page.getByRole("button", { name: "Go first", exact: true }).click({ timeout: 20000 });
     await page.locator(".df-phases").waitFor({ timeout: 30000 });
     check((await page.locator(".fs-scene").count()) === 0, "no scene before a Field Spell");
+    // Every frame: a scene that changes size on the way (from half the table to all of it), and a card of the hand that leaves the screen.
+    await page.evaluate(() => {
+        window.__jumps = []; window.__low = -Infinity; const halves = new Map();
+        const tick = () => {
+            for (const e of document.querySelectorAll(".fs-scene")) {
+                const half = e.classList.contains("is-half");
+                if (halves.has(e) && halves.get(e) !== half) window.__jumps.push(`${e.dataset.code} ${half ? "to half" : "to whole"}`);
+                halves.set(e, half);
+            }
+            for (const e of document.querySelectorAll(".df-hand__card")) if (!e.style.transform.includes("translate3d")) window.__low = Math.max(window.__low, e.getBoundingClientRect().bottom - innerHeight);
+            requestAnimationFrame(tick);
+        };
+        tick();
+    });
     const seen = [];
     const until = Date.now() + 45000;
     while (seen.length < wanted && Date.now() < until) {
@@ -97,6 +111,9 @@ try {
         check(against === "new" ? both.me.card && both.me.half && both.opp.half : !both.me.card && !both.opp.half, against === "new" ? "each has their own half" : "theirs replaced yours, and fills the table");
         await page.screenshot({ path: outPath(`field-rival-${against}-${tag}.png`) });
     } else check(seen.length >= 2, `each Field Spell sets its scene, one at a time (${seen.join(", ")})`);
+    const { jumps, low } = await page.evaluate(() => ({ jumps: window.__jumps, low: Math.round(window.__low) }));
+    if (against !== "new") check(!jumps.length, `no scene changes size on the way ${jumps.join(", ")}`);
+    check(low <= 0, `the hand stays on the screen (its lowest corner is ${-low}px above the edge)`);
     const songs = await page.evaluate(() => window.__songs.map((s) => s.split("/sounds/")[1]));
     console.log("      songs:", songs.join(" > "));
     check(songs.length > 0 && new Set(songs).size === 1, "the music plays on, whatever the field");

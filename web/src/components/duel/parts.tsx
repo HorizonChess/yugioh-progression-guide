@@ -288,8 +288,10 @@ export function Hand({ cards, marks, onTap, onHover }: { cards: DuelCardView[]; 
     // enough screen a big hand still spreads out, and every card is easy to hit.
     const n = cards.length;
     const spacing = `calc(max(var(--hw) * -0.4, min(3px, (100cqw - ${n} * var(--hw) - 16px) / ${2 * n})))`;
+    // The outer cards tilt and sink: the whole hand stands that much higher, so their corners stay on the screen.
+    const turn = tight ? 3 : 4, dip = `calc(${(mid * 4 + 3).toFixed(1)}px + var(--hw) * ${(Math.sin((mid * turn * Math.PI) / 180) / 2).toFixed(3)})`;
     return (
-        <div className="df-hand">
+        <div className="df-hand" style={{ "--dip": dip } as CSSProperties}>
             {cards.map((c, i) => (
                 <motion.button
                     key={c.uid}
@@ -300,7 +302,7 @@ export function Hand({ cards, marks, onTap, onHover }: { cards: DuelCardView[]; 
                     className={`df-hand__card ${marks.glow.has(c.uid) ? "is-glow" : ""} ${marks.picked.has(c.uid) ? "is-picked" : ""} ${marks.raised === c.uid ? "is-raised" : ""}`}
                     // Each card stacks over the one before it. (Explicitly: the middle card has no tilt, so no
                     // transform, and would otherwise sink under both its tilted neighbours.)
-                    style={{ rotate: (i - mid) * (tight ? 3 : 4), y: Math.abs(i - mid) * 4, marginInline: spacing, zIndex: i + 1 }}
+                    style={{ rotate: (i - mid) * turn, y: Math.abs(i - mid) * 4, marginInline: spacing, zIndex: i + 1 }}
                     onClick={() => onTap(c)}
                     onPointerEnter={(e) => e.pointerType === "mouse" && onHover?.(c.code)}
                     aria-label={`Card in hand ${c.code}`}

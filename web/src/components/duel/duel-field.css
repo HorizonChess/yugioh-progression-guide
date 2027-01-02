@@ -384,7 +384,7 @@
     background: #0b0805; border: 1px solid rgba(212, 175, 55, 0.7); font: 10px/1.35 var(--font-techno); color: #d4af37;
 }
 
-.df-hand { display: flex; justify-content: center; align-items: flex-end; container-type: inline-size; }
+.df-hand { padding-bottom: var(--dip, 0px); display: flex; justify-content: center; align-items: flex-end; container-type: inline-size; }
 .df-hand__card { position: relative; flex: none; width: var(--hw); aspect-ratio: 59 / 86; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 50%; }
 /* (The tilt turns on the card's middle, as framer-motion sets it on every card it has moved: with another
    point here, a card just drawn stood apart from the rest until the hand next changed.) */
