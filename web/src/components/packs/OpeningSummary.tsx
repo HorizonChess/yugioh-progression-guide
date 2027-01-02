@@ -8,6 +8,8 @@ import CardGallery, { byTier, type GalleryItem } from "@/components/card/CardGal
 import { TIER_LABEL, toStageCard } from "@/components/packs/stage/plate";
 import { useEffect } from "react";
 import { cardTip, haulLines } from "@/lib/guide/lines";
+import { copiesAllowed } from "@ygo/shared";
+import { useCopyLimits } from "@/hooks/useCopyLimits";
 import { guide, seed } from "@/lib/guide/store";
 
 /**
@@ -48,12 +50,13 @@ export default function OpeningSummary({
     /** These are a set's own packs, which this player opens only once. */
     opensOnce?: boolean;
 }) {
+    const limits = useCopyLimits();
     // The haul is in: Yugi on the best of it, or a word of comfort.
     useEffect(() => {
         if (stage === undefined || !cards.length) return;
         const pulled = new Map<number, number>();
         for (const c of cards) pulled.set(c.id, (pulled.get(c.id) ?? 0) + 1);
-        const haul = cards.map((c) => ({ id: c.id, name: c.name, rarity: c.pulled_rarity, isNew: ownedCount(c.id) === 0, copies: ownedCount(c.id) + (pulled.get(c.id) ?? 0) }));
+        const haul = cards.map((c) => ({ id: c.id, name: c.name, rarity: c.pulled_rarity, isNew: ownedCount(c.id) === 0, copies: ownedCount(c.id) + (pulled.get(c.id) ?? 0), allowed: copiesAllowed(limits, c.id) }));
         const t = setTimeout(() => {
             welcome("haul", { account: opensOnce ? "member" : undefined });
             guide.sayAll(haulLines(haul, stage, seed(), alreadySaid));

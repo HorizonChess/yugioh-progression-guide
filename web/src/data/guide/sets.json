@@ -1,21 +1,21 @@
 {
-  "_about": "Yugi's notes on each set. intro: said when you open a set's card list before you own any of it. cards: lines per card (names joined by ' | ' share lines), said when you look at the card or pull it. Only cards that mattered in real decks of the era, or that Yugi remembers from his, Kaiba's or Joey's duels. A card's worth depends on where the series is: a note with 'until' (a set code) is only said up to that set, since Fissure is great at the start and not twenty sets later. Memories never expire. _multiples: cards a deck wants more than one of, with why (and 'until'); Yugi speaks up on a 2nd or later copy, up to want. Every name is checked by scripts/guide/build.mjs. Keep lines under 140 characters, in Yugi's voice.",
+  "_about": "Yugi's notes on each set. intro: said when you open a set's card list before you own any of it. cards: lines per card (names joined by ' | ' share lines), said when you look at the card or pull it. Only cards that mattered in real decks of the era, or that Yugi remembers from his, Kaiba's or Joey's duels. A card's worth depends on where the series is: a note with 'until' (a set code) is only said up to that set, since Fissure is great at the start and not twenty sets later. Memories never expire. _multiples: cards a deck wants more than one of, with why (and 'until'); Yugi speaks up on a 2nd or later copy, up to want and never past what the banlist of the run's set allows (so a why must not say a deck can hold more than that). Every name is checked by scripts/guide/build.mjs. Keep lines under 140 characters, in Yugi's voice.",
   "_multiples": {
     "Pot of Greed": {
       "want": 3,
-      "why": "Tournaments only allowed one, but here every copy is two free cards!"
+      "why": "Every copy is two free cards! Enjoy it for as long as the banlist allows."
     },
     "Raigeki": {
       "want": 3,
-      "why": "Tournaments only allowed one. Here, every copy can wipe their whole field!"
+      "why": "Every copy can wipe their whole field! The banlist won't allow that forever."
     },
     "Monster Reborn": {
       "want": 3,
-      "why": "Tournaments only allowed one. Here you can bring back their best monster again and again!"
+      "why": "Bring back their best monster again and again, while the banlist still lets us!"
     },
     "Change of Heart": {
       "want": 3,
-      "why": "Tournaments only allowed one, but nothing stops us running more here!"
+      "why": "Each one borrows their best monster for a turn. Run them while the banlist allows it!"
     },
     "Dark Hole": {
       "want": 2,
@@ -149,7 +149,7 @@
     },
     "Dark Armed Dragon": {
       "want": 3,
-      "why": "Tournaments soon allowed only one. Here, each one destroys up to three cards!"
+      "why": "Each one destroys up to three cards! Run them before the banlist catches up."
     },
     "Six Samurai United": {
       "want": 3,

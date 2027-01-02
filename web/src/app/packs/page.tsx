@@ -9,6 +9,8 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import GuideSprite from "@/components/layout/GuideSprite";
 import { errataLine, pullLine, ruleLines } from "@/lib/guide/lines";
+import { copiesAllowed } from "@ygo/shared";
+import { useCopyLimits } from "@/hooks/useCopyLimits";
 import { errataBetween, ruleChangeAt } from "@ygo/shared";
 import { guide, seed } from "@/lib/guide/store";
 import { useTour } from "@/lib/guide/useTour";
@@ -35,6 +37,7 @@ import Loader from "@/components/ui/Loader";
  */
 function PacksPageContent() {
     const { currentSetIndex, series, rewards, repo, hasLoaded, openPacks, activeOpening, flip, saveOpening, reroll, collection } = useProgression();
+    const limits = useCopyLimits();
     const { user } = useAuth();
     const tour = useTour();
     const router = useRouter();
@@ -247,7 +250,7 @@ function PacksPageContent() {
                         const card = current[index];
                         if (!card) return;
                         const before = ownedBefore(index);
-                        const line = pullLine({ id: card.id, name: card.name, rarity: card.pulled_rarity, isNew: before === 0, copies: before + 1 }, currentSetIndex, seed());
+                        const line = pullLine({ id: card.id, name: card.name, rarity: card.pulled_rarity, isNew: before === 0, copies: before + 1, allowed: copiesAllowed(limits, card.id) }, currentSetIndex, seed());
                         if (!line) return;
                         saidOnFlip.current.add(card.id);
                         guide.soon(() => guide.say(line), 700, { card: true });

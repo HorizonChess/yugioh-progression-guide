@@ -160,14 +160,15 @@ export function setDetails(setCode: string, setName: string, cards: GuideCard[],
     return { key: `details:${setCode}:${anyOwned ? "owned" : "new"}`, text: said.text, mood: "neutral", priority: PRIORITY.details, here: true, ...(about ? { card: about.id } : {}), ...linked(said) };
 }
 
-export type HaulCard = GuideCard & { isNew: boolean; copies: number };
+/** `allowed`: how many the banlist of the run's set lets a deck hold (three when it isn't on it). */
+export type HaulCard = GuideCard & { isNew: boolean; copies: number; allowed?: number };
 
 const ORDINAL = ["", "", "second", "third"];
 
-/** A second or third copy of a card a good deck runs more than one of (MULTIPLES), with why it matters. */
+/** A second or third copy of a card a good deck runs more than one of (MULTIPLES), with why it matters; nothing on one the banlist keeps out of the deck. */
 export function copyLine(card: HaulCard, stage: number, seed = 0): Line | null {
     const m = MULTIPLES[card.name];
-    if (!m || card.copies < 2 || card.copies > m.want || stage > lastStage(m.until)) return null;
+    if (!m || card.copies < 2 || card.copies > Math.min(m.want, card.allowed ?? 3) || stage > lastStage(m.until)) return null;
     const head = card.copies === m.want && m.want > 2 ? pick(["That's {n} {name}, a full set!", "Your {nth} {name}!"], seed) : pick(["A {nth} {name}!", "Another {name}!"], seed);
     const text = `${fill(head, { name: card.name, n: card.copies, nth: ORDINAL[card.copies] ?? "" })} ${m.why}`;
     return { key: `copy:${card.id}:${card.copies}`, text, mood: "happy", priority: PRIORITY.pull, card: card.id };
