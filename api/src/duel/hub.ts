@@ -12,7 +12,7 @@ import { DUEL_RULES, DuelSession, type DuelSetup, type Team } from '@ygo/duel/se
 import { WS_TRY_AGAIN_LATER, hangUp, messageBudget } from '../ws-limits';
 import { decodeAnswer as decode, encodeAnswer as encode } from '@ygo/duel/answers';
 import { sideDeck } from '@ygo/duel/side';
-import { SHADOW_POWER } from '@ygo/duel/shadow';
+import { SHADOW_POWER, SHADOW_VERSION } from '@ygo/duel/shadow';
 import { duelsCollection, type DuelDoc, type DuelPlayer, type MatchGames, type MatchInfo, type Seat } from './hub-doc';
 import { DUEL_MESSAGES, DUEL_MESSAGES_WAITING, DUEL_SOCKETS_PER_PLAYER, GUEST_DUEL_MS, GUEST_KEPT_BYTES, GUEST_OPEN_DUELS, GUEST_STORED_DUELS, OPEN, USER_DAILY_PRACTICE, USER_OPEN_PRACTICE, hashGuestToken } from './hub-limits';
 import type { Deck, DuelHub, DuelProblem, Opponent, PracticeDuelist } from './hub-types';
@@ -365,7 +365,7 @@ export function createDuelHub(app: FastifyInstance, { engineHost }: { /** Where 
             seed: newSeed(), mode: duel.mode, decks, names: [players[0]!.name, players[1]!.name], bots: [players[0]!.bot, players[1]!.bot], shown, rules: DUEL_RULES,
             ...(botLevel ? { botLevel } : {}),
             ...(onDevice ? { onDevice } : {}),
-            ...(power ? { shadow: { team: players.findIndex((p) => p.shadow) as Team, power, v: 1 as const } } : {}),
+            ...(power ? { shadow: { team: players.findIndex((p) => p.shadow) as Team, power, v: SHADOW_VERSION } } : {}),
         };
         const match: MatchInfo = { ...m, current: [pre.decks[0]!, pre.decks[1]!] };
         // Rock-paper-scissors, kept by team (the seats are now in turn order) for the showdown.

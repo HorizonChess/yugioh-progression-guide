@@ -108,7 +108,7 @@ cheats in a way of their own. The player is never told when: nothing is said, lo
 
 | Rival | Cheat | Where |
 |---|---|---|
-| Yami Yugi | The card he needs is on top of his Deck as he draws, twice a duel: once when he likes, once below 4000 Life Points. Twice a duel he also draws one card more. At most one of these a turn, none on his first. | [src/shadow.ts](src/shadow.ts) `heartOfTheCards` |
+| Yami Yugi | Only in a tough spot (below 4000 Life Points and behind on them, or facing a board that outclasses his by 2000 ATK or half his Life Points): twice a duel the card he needs is on top of his Deck as he draws, and twice a duel he draws one card more. At most one of these a turn, none on his first. | [src/shadow.ts](src/shadow.ts) `heartOfTheCards` |
 | Pegasus | He sees the player's hand and Set cards: his look-ahead, and his search for a win, leave them as they are instead of guessing. The net isn't told: it never met such cards in training, and played worse for it. | `sees`, used in [src/bot-belief.ts](src/bot-belief.ts) |
 | Joey | His coins fall well 75 times in 100 (the player's 40), his dice are the better of two, he wins rock-paper-scissors more often, opens the better of two boxes, takes the better of two spins, and his builder values cards that gamble. | `shadowSetup` and `bendTosses`; `api/src/duel/hub-rules.ts`; `api/src/game/rival.ts` |
 | Kaiba | He buys three cards after every match, any printed by then, the ones his decks gain most from. In a duel he plays fair. | `api/src/game/rival.ts` `shop` |

@@ -9,7 +9,7 @@ import type { Engine } from '@ygo/duel/engine';
 import { loadNetData, useNetData } from '@ygo/duel/net/data';
 import { netAnswers, newMemory, observe } from '@ygo/duel/net/obs';
 import { DUEL_RULES, DuelSession, type DuelSetup, type Team } from '@ygo/duel/session';
-import type { ShadowPower } from '@ygo/duel/shadow';
+import { inTrouble, type ShadowPower } from '@ygo/duel/shadow';
 import { engineDataAvailable, loadEngine } from '../src/duel/engine';
 
 /* A shadow match's cheats (@ygo/duel/shadow): they happen, within their limits, and a duel rebuilt from its answers has the very same ones. */
@@ -19,9 +19,9 @@ describe.skipIf(!engineDataAvailable())('a shadow match', () => {
     let engine: Engine;
     beforeAll(async () => void (engine = await loadEngine()));
 
-    const setup = (seed: number, power: ShadowPower | null, decks: [string, string], team: Team = 1): DuelSetup => ({
+    const setup = (seed: number, power: ShadowPower | null, decks: [string, string], team: Team = 1, v: 1 | 2 = 2): DuelSetup => ({
         seed: [`${seed}`, '7', '8', '9'], mode: 'MR1', decks: [deckOf(decks[0]), deckOf(decks[1])], names: ['You', 'Rival'], bots: [true, true], rules: DUEL_RULES, botLevel: 'easy',
-        ...(power ? { shadow: { team, power, v: 1 } } : {}),
+        ...(power ? { shadow: { team, power, v } } : {}),
     });
     /** A duel between two bots to its end, and what the engine said on the way. */
     function play(s: DuelSetup, answers?: DuelSession['answers']) {
@@ -40,10 +40,11 @@ describe.skipIf(!engineDataAvailable())('a shadow match', () => {
     // (Less the notes on cards: the engine goes through its cards in no set order for those, in any duel.)
     const words = (said: OcgMessage[]) => JSON.stringify(said.filter((m) => m.type !== M.CARD_HINT), (_k, v: unknown) => (typeof v === 'bigint' ? `${v}` : v));
 
-    it('Yugi calls on the Heart of the Cards: twice a card, twice a draw, at most, and the same again when rebuilt', () => {
+    // (Version 1 is for the duels begun before he only did it in a tough spot.)
+    it.each([1, 2] as const)('Yugi calls on the Heart of the Cards: twice a card, twice a draw, at most, and the same again when rebuilt (v%i)', (v) => {
         let cards = 0, draws = 0;
         for (let seed = 1; seed <= 8; seed++) {
-            const s = setup(seed, 'heart', ['kaiba', 'yami_yugi']), one = play(s);
+            const s = setup(seed, 'heart', ['kaiba', 'yami_yugi'], 1, v), one = play(s);
             const count = (k: string) => one.heart.filter((x) => x === k).length;
             expect(count('card')).toBeLessThanOrEqual(2);
             expect(count('draw')).toBeLessThanOrEqual(2);
@@ -62,8 +63,17 @@ describe.skipIf(!engineDataAvailable())('a shadow match', () => {
             expect(words(again.said)).toBe(words(one.said));
         }
         expect(cards).toBeGreaterThan(3);
-        expect(draws).toBeGreaterThan(2);
+        // (In a tough spot he mostly needs a card, so the extra draw has become rare.)
+        expect(draws).toBeGreaterThan(v === 1 ? 2 : 0);
     }, 120_000);
+
+    it('he only calls on it in a tough spot: behind and below half his Life Points, or a board about to run him over', () => {
+        const mon = (atk: number) => ({ uid: `${atk}`, code: 1, faceUp: true, defense: false, atk, def: 0 });
+        const spot = (mine: number[], theirs: number[], lp = 8000, rival = 8000) => inTrouble({ me: { lp, monsters: mine.map(mon) }, opp: { lp: rival, monsters: theirs.map(mon) } } as never);
+        // A fair fight, a slightly smaller monster, one small attacker on an empty board: he plays on.
+        for (const calm of [spot([], []), spot([1550], [1800]), spot([], [1400]), spot([2500], [1400, 1400, 1400, 1400]), spot([1800], [], 3000, 1000)]) expect(calm).toBe(false);
+        for (const tough of [spot([], [2500]), spot([1400], [1800, 1700]), spot([], [1550], 2900, 2900), spot([1800], [], 3000, 5000)]) expect(tough).toBe(true);
+    });
 
     it("the card he calls for is the one he draws, and his Deck keeps the same cards", () => {
         const s = setup(3, 'heart', ['kaiba', 'yami_yugi']);
@@ -133,7 +143,7 @@ k:SetOperation(function() for i=1,40 do for p=0,1 do local a,b=Duel.TossCoin(p,2
             duel.start();
             const lua = guessScript(duel, 1, beliefOf(duel, 1), rng(1));
             expect(lua.includes('Duel.GetFieldGroup(0,LOCATION_HAND,0)')).toBe(power === null);
-            expect(lua.includes('Duel.GetMatchingGroup(Card.IsFacedown,0,LOCATION_SZONE')).toBe(power === null);
+            expect(/,0,LOCATION_SZONE,0,nil\)/.test(lua)).toBe(power === null);
             expect(duel.runScript(lua)).toBe(true);
             // The player is shown nothing of it: his side of the board is the same as in any duel.
             expect(duel.view(1).opp.hand.every((c) => !c?.code)).toBe(true);
