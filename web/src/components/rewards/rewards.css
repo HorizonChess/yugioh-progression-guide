@@ -132,7 +132,7 @@
 @media (max-width: 520px) {
   /* the arrows sit on the altar's edges, so they never push the page wider than the screen */
   .rw-stage { gap: 0; }
-  .rw-arrow { position: absolute; top: 28%; z-index: 2; width: 36px; height: 44px; }
+  .rw-arrow { position: absolute; top: 28%; z-index: 2; width: 44px; height: 60px; }
   .rw-arrow--prev { left: 2px; } .rw-arrow--next { right: 2px; }
   .rw-entry { gap: 10px; }
   .rw-text b { font-size: 18px; }

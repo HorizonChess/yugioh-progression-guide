@@ -10,8 +10,8 @@ export default function TimelineControls({
 }) {
     return (
         <>
-            <NavArrow dir="prev" label="Scroll timeline left" onClick={() => onScroll("left")} className="nav-arrow--lg absolute top-1/2 -translate-y-1/2 z-20 left-4 sm:left-8" />
-            <NavArrow dir="next" label="Scroll timeline right" onClick={() => onScroll("right")} className="nav-arrow--lg absolute top-1/2 -translate-y-1/2 z-20 right-4 sm:right-8" />
+            <NavArrow dir="prev" label="Scroll timeline left" onClick={() => onScroll("left")} className="nav-arrow--lg absolute top-1/2 -translate-y-1/2 z-20 left-0" />
+            <NavArrow dir="next" label="Scroll timeline right" onClick={() => onScroll("right")} className="nav-arrow--lg absolute top-1/2 -translate-y-1/2 z-20 right-0" />
         </>
     );
 }
