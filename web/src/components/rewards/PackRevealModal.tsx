@@ -12,6 +12,8 @@ import OpeningSummary from "@/components/packs/OpeningSummary";
 import RewardRite, { RiteNote } from "@/components/rewards/RewardRite";
 import GuideSprite from "@/components/layout/GuideSprite";
 import { pullLine } from "@/lib/guide/lines";
+import { copiesAllowed } from "@ygo/shared";
+import { useCopyLimits } from "@/hooks/useCopyLimits";
 import { guide, seed } from "@/lib/guide/store";
 
 interface PackRevealModalProps {
@@ -32,6 +34,7 @@ interface PackRevealModalProps {
  */
 export default function PackRevealModal({ opening, onFlip, onCollect, onClose }: PackRevealModalProps) {
     const { collection, currentSetIndex } = useProgression();
+    const limits = useCopyLimits();
     /** Cards Yugi already talked about as they flipped, so the haul doesn't repeat him. */
     const saidOnFlip = useRef<Set<number>>(new Set());
     const [set, setSet] = useState<CardSet | null>(null);
@@ -121,7 +124,7 @@ export default function PackRevealModal({ opening, onFlip, onCollect, onClose }:
                     const card = current[index];
                     if (!card) return;
                     const before = ownedBefore(index);
-                    const line = pullLine({ id: card.id, name: card.name, rarity: card.pulled_rarity, isNew: before === 0, copies: before + 1 }, currentSetIndex, seed());
+                    const line = pullLine({ id: card.id, name: card.name, rarity: card.pulled_rarity, isNew: before === 0, copies: before + 1, allowed: copiesAllowed(limits, card.id) }, currentSetIndex, seed());
                     if (!line) return;
                     saidOnFlip.current.add(card.id);
                     guide.soon(() => guide.say(line), 700, { card: true });

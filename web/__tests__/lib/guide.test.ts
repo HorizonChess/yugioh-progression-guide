@@ -1,4 +1,5 @@
 import { cardTip, haulLines, pullLine, resultLine, setDetails, waitingLine, PRIORITY } from "@/lib/guide/lines";
+import notes from "@/data/guide/sets.json";
 import { guide } from "@/lib/guide/store";
 
 // Stages: 0 = Legend of Blue Eyes, 1 = Metal Raiders, 2 = Spell Ruler, ... (data/guide/timeline.json).
@@ -70,10 +71,13 @@ describe("Yugi's lines", () => {
         // Any monster's repeat: nothing, however good it is.
         expect(pullLine({ ...URABY, isNew: false, copies: 2 }, 0)).toBeNull();
         expect(pullLine({ ...URABY, isNew: false, copies: 3 }, 0)).toBeNull();
-        // Pot of Greed: one per deck in real tournaments, but every copy counts here.
+        // Pot of Greed, before the first banlist: every copy counts.
         const pot = { id: 55144522, name: "Pot of Greed", isNew: false };
-        expect(pullLine({ ...pot, copies: 2 }, 0)?.text).toMatch(/Pot of Greed.*Tournaments only allowed one/);
+        expect(pullLine({ ...pot, copies: 2 }, 0)?.text).toMatch(/Pot of Greed.*two free cards/);
         expect(pullLine({ ...pot, copies: 3 }, 0)?.text).toMatch(/3 Pot of Greed|third Pot of Greed/);
+        // Once the banlist holds it to one, a second is no good to the deck, and he says nothing of it.
+        expect(pullLine({ ...pot, copies: 2, allowed: 1 }, 1)).toBeNull();
+        expect(pullLine({ ...pot, copies: 3, allowed: 2 }, 1)).toBeNull();
         // Past what a deck can use, he's quiet again; a Dark Hole wants two at most.
         expect(pullLine({ ...pot, copies: 4 }, 0)).toBeNull();
         expect(pullLine({ id: 53129443, name: "Dark Hole", isNew: false, copies: 3 }, 0)).toBeNull();
@@ -83,6 +87,10 @@ describe("Yugi's lines", () => {
         expect(pullLine(elf, 40)).toBeNull();
     });
 
+
+    it("never says the banlist doesn't count here", () => {
+        expect(JSON.stringify(notes)).not.toMatch(/only allowed one|allowed only one|nothing stops us/i);
+    });
 
     it("speaks differently in duo, naming the rival", () => {
         expect(resultLine(true, { mode: "duo", rival: "Kaiba", streak: 1 }).text).toContain("Kaiba");
