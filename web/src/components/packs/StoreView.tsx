@@ -58,7 +58,6 @@ export default function StoreView({
             <button onClick={onBack} className="store__back">‹ Back to the campaign</button>
 
             <header className="store__title">
-                <p className="store__stage">Stage {setIndex + 1}{isLocked ? " · Locked" : ""}</p>
                 <h1>{set.set_name}</h1>
                 <p className="store__meta">{set.tcg_date} · {cardCount} cards</p>
             </header>

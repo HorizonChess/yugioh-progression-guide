@@ -1029,9 +1029,9 @@ html::-webkit-scrollbar-corner,
   animation: store-in 0.5s 0.35s ease-out both;
 }
 .store__title { animation: store-in 0.5s 0.25s ease-out both; }
-.store__title h1 { margin: 2px 0 0; font: 800 clamp(22px, 2.4vw + 10px, 44px)/1.1 var(--font-display); color: #fff; letter-spacing: 0.02em; text-shadow: 0 3px 10px #000; }
+.store__title h1 { margin: 6px 0 0; font: 800 clamp(22px, 2.4vw + 10px, 44px)/1.1 var(--font-display); color: #fff; letter-spacing: 0.02em; text-shadow: 0 3px 10px #000; }
 .store__stage { margin: 0; font: 800 12px/1 var(--font-main); letter-spacing: 0.26em; text-transform: uppercase; color: #ffe08a; text-shadow: 0 1px 4px #000; }
-.store__meta { margin: 6px 0 0; font: 600 13px/1 var(--font-main); letter-spacing: 0.12em; color: #c7b99a; text-shadow: 0 1px 4px #000; }
+.store__meta { margin: 8px 0 0; font: 600 13px/1 var(--font-main); letter-spacing: 0.12em; color: #c7b99a; text-shadow: 0 1px 4px #000; }
 /* The pack hangs in a pool of light, breathing gently. */
 .store__stagecenter { position: relative; min-height: 0; height: 100%; width: 100%; display: flex; align-items: center; justify-content: center; padding: 14px 0; }
 .store__light {
@@ -1056,7 +1056,7 @@ html::-webkit-scrollbar-corner,
 }
 .store__pack:hover .store__peek, .store__pack:focus-visible .store__peek { opacity: 1; }
 .store__noart { display: grid; place-items: center; height: 100%; color: #8a7d60; font: 600 13px var(--font-main); }
-.store__actions { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; animation: store-in 0.5s 0.45s ease-out both; }
+.store__actions { display: flex; flex-direction: column; align-items: center; gap: 13px; width: 100%; animation: store-in 0.5s 0.45s ease-out both; }
 .store__row { display: flex; justify-content: center; gap: 14px; width: 100%; }
 .store__btn { width: clamp(140px, 13vw + 40px, 220px); }
 .store__locked { margin: 0; max-width: 30rem; font: 600 14px/1.4 var(--font-main); color: #f1c8c0; text-shadow: 0 1px 4px #000; }

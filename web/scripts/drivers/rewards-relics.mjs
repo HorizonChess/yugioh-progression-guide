@@ -48,6 +48,8 @@ const shoot = async (viewport, name) => {
     await page.goto(page.url(), { waitUntil: "networkidle" });
     await page.waitForSelector(".rw-holder");
     await page.waitForTimeout(800);
+    // (Packs still being opened are open again after a reload.)
+    if (await page.locator(".rite").count()) { await page.keyboard.press("Escape"); await page.locator(".rite").waitFor({ state: "detached" }); }
     await page.screenshot({ path: outPath(`relics-${label}-${name}-altar.png`) });
     await page.getByRole("tab", { name: /Chronicle/ }).click();
     await page.waitForTimeout(900);
