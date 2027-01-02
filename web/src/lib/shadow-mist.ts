@@ -51,10 +51,14 @@ void main() {
   vec2 q = vec2(smoke(p + vec2(t * .045, -t * .03)), smoke(p + vec2(5.2, 1.3 - t * .05)));
   vec2 r = vec2(smoke(p + 2.2 * q + vec2(1.7, 9.2 - t * .06)), smoke(p + 2.2 * q + vec2(8.3 + t * .04, 2.8)));
   float f = smoke(p + 2. * r - vec2(0., t * .05));
-  // where it gathers, with an edge the smoke itself draws
-  float side = abs(uv.x - .5) * 2.;
-  float foot = 1. - smoothstep(0., mix(.56, .52, tall), uv.y - .2 * side * side);
-  float gather = max(foot, smoothstep(.55, 1.15, side) * (1. - .75 * uv.y) * mix(.8, .55, tall));
+  // where it gathers: the foot and the sides, flowing into each other. The places are bent by slow,
+  // broad billows first, so that no outline of a shape is left to see, least of all on a narrow screen.
+  vec2 big = p * .75 + vec2(t * .012, -t * .02);
+  vec2 bend = vec2(noise(big + 3.1), noise(big + 17.4)) - .5 + .7 * (r - .5);
+  float side = abs(uv.x - .5 + .36 * bend.x) * 2.;
+  float foot = 1. - smoothstep(-.12, mix(.7, .78, tall), uv.y + .36 * bend.y);
+  float sides = smoothstep(.35, 1.35, side) * (1. - .7 * uv.y) * mix(.85, .6, tall);
+  float gather = 1. - (1. - foot * foot * (1.6 - .6 * foot)) * (1. - sides);
   float mist = smoothstep(.2, .95, gather * (.1 + 1.6 * f));
   float wisp = pow(smoothstep(.34, .72, f + .35 * (r.x - .5)), 1.5) * mist;
   // the wall lies as "cover", centred
@@ -62,7 +66,9 @@ void main() {
   vec2 w = (gl_FragCoord.xy - .5 * size) / (wall * k) + .5;
   vec3 c = texture2D(lit, vec2(w.x, 1. - w.y)).rgb;
   // how far the magic has come into the stone here: broad and soft, a little ahead of the smoke
-  float in_ = smoothstep(.12, .6, gather * (.35 + 1.1 * r.x));
+  float in_ = smoothstep(.02, .8, gather * (.35 + 1.1 * r.x));
+  // (the carvings wake after the stone has dimmed: a row of them lit at once would draw a straight line across the wall)
+  float wake = smoothstep(.2, 1., in_);
   float glow = carved(c), spill = 0.;
   for (int i = 0; i < 12; i++) {                           // their light on the stone around them
     float a = float(i) * 2.4, far = 3. + float(i) * 1.5;
@@ -70,8 +76,9 @@ void main() {
   }
   spill /= 12.;
   float breath = .7 + .75 * r.y;
-  vec3 stone = mix(vec3(dot(c, vec3(.33))) * vec3(.62, .46, 1.), c, glow);
-  vec3 wallLit = stone * (.8 + glow * breath * 1.15) + vec3(.38, .17, .78) * spill * breath * .95;
+  vec3 dim = vec3(.085) * vec3(.72, .5, 1.1);             // (what the stone under a carving would be, were it not lit)
+  vec3 stone = mix(vec3(dot(c, vec3(.33))) * vec3(.62, .46, 1.), mix(dim, c, wake), glow);
+  vec3 wallLit = stone * (.8 + glow * wake * breath * 1.15) + vec3(.38, .17, .78) * spill * wake * breath * .95;
   vec3 deep = vec3(.15, .06, .30), violet = vec3(.42, .22, .76);
   float veil = wisp * .55 + mist * .12;                     // (smoke in front of the wall, which it hides a little)
   float cover = in_ * .9;
