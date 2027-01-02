@@ -4,7 +4,7 @@ A web app for playing a Yu-Gi-Oh! "progression series": you start in 2002 with t
 first booster set, open packs, build a deck from what you pulled, and unlock each
 new set in release order by winning duels.
 
-**Live app:** https://ygo.progression-road.workers.dev (the files from Cloudflare, `web/wrangler.jsonc`, with the card pictures and the duel engine's data from an R2 bucket through `/store`; accounts, saves and live duels from a server on Render, `render.yaml`). To publish the site: `npm run build:cloudflare -w web`, then `npm run deploy:cloudflare -w web`; a push to `main` updates the server
+**Live app:** https://ygo.progression-road.workers.dev (the files from Cloudflare, `web/wrangler.jsonc`, with the card pictures and the duel engine's data from an R2 bucket through `/store`, and the card data as files of the build: after a `sync-cards`, publish the site again; accounts, saves and live duels from a server on Render, `render.yaml`). To publish the site: `npm run build:cloudflare -w web`, then `npm run deploy:cloudflare -w web`; a push to `main` updates the server
 
 ## Features
 

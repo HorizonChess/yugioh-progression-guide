@@ -47,3 +47,13 @@ export interface PulledCard extends Card {
     pulled_rarity: string;
     pulled_set_code: string;
 }
+
+/**
+ * What's in the card data's files (api/src/cards/card-files.ts writes them, web/src/lib/api.ts reads them).
+ */
+export interface CardFilesIndex {
+    /** The ids in cards-0.json, cards-1.json, … (oldest cards first). */
+    chunks: number[][];
+    /** Set name → n, for set-n.json: every card of that set. */
+    sets: Record<string, number>;
+}

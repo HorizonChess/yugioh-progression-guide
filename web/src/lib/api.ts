@@ -8,6 +8,7 @@ import {
     timelineSets,
     tournamentSets,
     type Card,
+    type CardFilesIndex,
     type CardSet,
 } from '@ygo/shared';
 import { API_BASE } from '@/lib/auth-client';
@@ -57,6 +58,38 @@ async function readJson(response: Response): Promise<unknown> {
  */
 const OWN_CARDS_URL = `${API_BASE}/api/cards`;
 
+/**
+ * The site on Cloudflare carries the card data itself, as files kept by the browser for good
+ * (scripts/cloudflare-build.mjs), so the server isn't asked for it. Unset elsewhere. Where a file can't
+ * be had (a page opened before an update asks for the old version's), the server answers as before.
+ */
+const CARD_FILES = process.env.NEXT_PUBLIC_CARD_FILES || '';
+const files = new Map<string, Promise<unknown>>();
+
+/** One of the card data's files, read once per visit; null when it can't be had. */
+async function cardFile<T>(name: string): Promise<T | null> {
+    if (!CARD_FILES) return null;
+    let loading = files.get(name);
+    if (!loading) {
+        loading = fetch(`${CARD_FILES}/${name}`).then((res) => {
+            if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) throw new Error(`${name} answered ${res.status}`);
+            return readJson(res);
+        });
+        files.set(name, loading);
+        loading.catch(() => files.delete(name));
+    }
+    return loading.then((body) => body as T, () => null);
+}
+
+/** The cards with these ids that the site's own files have. */
+async function cardsFromFiles(ids: number[]): Promise<Card[]> {
+    const index = ids.length ? await cardFile<CardFilesIndex>('index.json') : null;
+    if (!index) return [];
+    const wanted = new Set(ids);
+    const lists = await Promise.all(index.chunks.map((chunk, n) => (chunk.some((id) => wanted.has(id)) ? cardFile<Card[]>(`cards-${n}.json`) : null)));
+    return lists.flatMap((list) => (list ?? []).filter((card) => wanted.has(card.id))).map(transformCardImages);
+}
+
 /** GETs JSON from our server, then from YGOPRODeck if ours can't answer. Throws if neither can. */
 async function getCardJson(own: string, ygoprodeck: string): Promise<unknown> {
     try {
@@ -84,7 +117,7 @@ async function fetchCardInfo(query: string): Promise<Card[]> {
 export async function fetchRawSets(): Promise<CardSet[]> {
     if (!rawSetsPromise) {
         rawSetsPromise = (async () => {
-            const body = await getCardJson(`${OWN_CARDS_URL}/sets`, `${BASE_URL}/cardsets.php`);
+            const body = (await cardFile('sets.json')) ?? (await getCardJson(`${OWN_CARDS_URL}/sets`, `${BASE_URL}/cardsets.php`));
             if (!Array.isArray(body)) throw new Error('Unexpected card sets response');
             return body as CardSet[];
         })().catch((error) => {
@@ -149,6 +182,9 @@ export function transformCardImages<C extends Card>(card: C): C {
 
 export async function fetchCardsInSet(setName: string): Promise<Card[]> {
     try {
+        const n = (await cardFile<CardFilesIndex>('index.json'))?.sets[setName];
+        const cards = n === undefined ? null : await cardFile<Card[]>(`set-${n}.json`);
+        if (cards) return cards.map(transformCardImages);
         return await fetchCardInfo(`set=${encodeURIComponent(setName)}`);
     } catch (error) {
         console.error(`Error fetching cards for ${setName}:`, error);
@@ -202,7 +238,8 @@ export async function fetchCardsByIds(ids: number[], { strict = false } = {}): P
     // Deduplicate IDs
     const uniqueIds = Array.from(new Set(canonicalCardIds(ids)));
 
-    // Identify missing IDs
+    // Identify missing IDs: from the site's own files, and what those don't have from the server
+    (await cardsFromFiles(uniqueIds.filter(id => !cardCache.has(id)))).forEach(card => cardCache.set(card.id, card));
     const missingIds = uniqueIds.filter(id => !cardCache.has(id));
 
     // Fetch missing IDs, comma-separated, in batches: one long list made a URL YGOPRODeck

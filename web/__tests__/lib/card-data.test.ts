@@ -37,3 +37,41 @@ describe("card data", () => {
         expect(cards.map((c) => c.id)).toEqual(ids.slice(200));
     });
 });
+
+describe("card data in the site's own files", () => {
+    const files: Record<string, unknown> = {
+        "index.json": { chunks: [[11, 12], [13]], sets: { "Metal Raiders": 0 } },
+        "cards-0.json": [card(11), card(12)], "cards-1.json": [card(13)], "set-0.json": [card(12), card(13)],
+    };
+    const site = async (missing: string[] = []) => {
+        process.env.NEXT_PUBLIC_CARD_FILES = "/card-data/v1";
+        jest.resetModules();
+        const urls: string[] = [];
+        jest.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+            const url = String(input), name = url.split("/").pop()!;
+            urls.push(url);
+            if (url.startsWith("/card-data/")) return missing.includes(name) ? new Response("<html>", { status: 404, headers: { "content-type": "text/html" } }) : json(files[name]);
+            return json({ data: url.includes("set=") ? [card(99)] : idsIn(url).map(card) });
+        });
+        return { api: await import("@/lib/api"), urls };
+    };
+    afterEach(() => { delete process.env.NEXT_PUBLIC_CARD_FILES; });
+
+    it("reads only the files it needs, once, and leaves the server alone", async () => {
+        const { api, urls } = await site();
+        expect((await api.fetchCardsByIds([12, 11])).map((c) => c.id)).toEqual([12, 11]);
+        expect((await api.fetchCardsInSet("Metal Raiders")).map((c) => c.id)).toEqual([12, 13]);
+        await api.fetchCardsByIds([11]);
+        expect(urls).toEqual(["/card-data/v1/index.json", "/card-data/v1/cards-0.json", "/card-data/v1/set-0.json"]);
+    });
+
+    it("asks the server for what the files don't have, or when they're gone", async () => {
+        const one = await site();
+        expect((await one.api.fetchCardsByIds([13, 77])).map((c) => c.id)).toEqual([13, 77]);
+        expect(one.urls.at(-1)).toBe("/api/cards?id=77");
+        jest.restoreAllMocks();
+        const gone = await site(["index.json"]);
+        expect((await gone.api.fetchCardsByIds([11])).map((c) => c.id)).toEqual([11]);
+        expect((await gone.api.fetchCardsInSet("Metal Raiders")).map((c) => c.id)).toEqual([99]);
+    });
+});

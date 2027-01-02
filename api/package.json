@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "sync-cards": "tsx --env-file-if-exists=.env scripts/sync-cards.ts",
+    "export-cards": "tsx --env-file-if-exists=.env scripts/export-cards.ts",
     "test-server": "tsx --env-file-if-exists=.env scripts/test-server.ts",
     "promote-admin": "tsx --env-file-if-exists=.env scripts/promote-admin.ts",
     "fetch-engine": "tsx scripts/fetch-engine.ts",

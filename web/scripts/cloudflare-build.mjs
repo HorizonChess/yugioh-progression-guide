@@ -3,7 +3,8 @@
 //
 //   npm run build:cloudflare -w web
 import { execSync } from "node:child_process";
-import { copyFileSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { securityHeaders } from "./cloudflare-headers.mjs";
@@ -14,8 +15,18 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), ".."), OUT = join(WEB,
 const IMAGES = "/store", OLD_IMAGES = "https://pub-9397530dccf24d04a56c8eafb6e3edd0.r2.dev";
 const MAX_FILES = 20_000, MAX_BYTES = 25 * 1024 * 1024; // the free plan's
 
+// The card data, as files of the site: free and unlimited, where the server's traffic is neither. (From the database in
+// api/.env: after a sync-cards, build and deploy the site again.) Under its version's name, so browsers keep it for good.
+const cards = mkdtempSync(join(tmpdir(), "ygo-cards-"));
+const said = execSync(`npm run --silent export-cards -w @ygo/api -- "${cards}"`, { cwd: join(WEB, ".."), encoding: "utf8" }).trim();
+const version = said.split(/\s+/).at(-1);
+if (!/^[0-9a-f]{12}$/.test(version)) throw new Error(`The card data wasn't written: ${said}`);
+console.log(`Card data ${version}: ${said.split("\n")[0]}`);
+
 // (Set here so .env.local's, which point at the local server, don't get built in.)
-execSync("npm run build", { cwd: WEB, stdio: "inherit", env: { ...process.env, NEXT_PUBLIC_API_URL: "", NEXT_PUBLIC_BASE_PATH: "", NEXT_PUBLIC_IMAGE_HOST: IMAGES } });
+execSync("npm run build", { cwd: WEB, stdio: "inherit", env: { ...process.env, NEXT_PUBLIC_API_URL: "", NEXT_PUBLIC_BASE_PATH: "", NEXT_PUBLIC_IMAGE_HOST: IMAGES, NEXT_PUBLIC_CARD_FILES: `/card-data/${version}` } });
+cpSync(cards, join(OUT, "card-data", version), { recursive: true });
+rmSync(cards, { recursive: true });
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 const url = (file) => relative(OUT, file).split(sep).join("/");
@@ -33,7 +44,7 @@ const kinds = [...new Set(walk(join(WEB, "public")).map((f) => relative(join(WEB
 // (Pages keep Cloudflare's own rule, to always check for a new version.)
 writeFileSync(join(OUT, "_headers"), [
     "/*", ...lines(securityHeaders(OLD_IMAGES)),
-    "/_next/static/*", "  cache-control: public, max-age=31536000, immutable",
+    ...["/_next/static/*", "/card-data/*"].flatMap((k) => [k, "  cache-control: public, max-age=31536000, immutable"]),
     ...kinds.flatMap((k) => [k, "  cache-control: public, max-age=604800"]), "",
 ].join("\n"));
 
