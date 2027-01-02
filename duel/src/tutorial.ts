@@ -64,7 +64,7 @@ export interface LessonStep {
     do: string;
 }
 
-const LP_OPP = '.df-lp--opp', LP_ME = '.df-lp--me', HAND = '.df-hand';
+const LP_OPP = '.df-lp--opp', HAND = '.df-hand';
 const card = (code: number) => `.df-arena [data-code="${code}"]`;
 
 /**
