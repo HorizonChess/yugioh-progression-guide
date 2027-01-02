@@ -107,8 +107,8 @@ cheats in a way of their own. The player is never told when: nothing is said, lo
 | Kaiba | He buys three cards after every match, any printed by then, the ones his decks gain most from. In a duel he plays fair. | `api/src/game/rival.ts` `shop` |
 
 What the cheats are worth, bots against a fair Hard bot, each with decks from packs of their own (ygo-selfplay `scripts/rivals-robin.ts`, no look-ahead,
-8,640 duels in all): Kaiba won 70%, Yugi 61%, Joey 57%. Pegasus, measured with look-ahead and the same deck on both sides: 55.0% ± 2.6
-(380 duels; 47.9% ± 2.5 when the net was told as well). That is about 100 points of Elo between them, so the game shows no ratings for them.
+8,640 duels in all): Kaiba won 70%, Yugi 61%, Joey 57%. Pegasus, measured with look-ahead and the same deck on both sides: 55.0% ± 2.5
+(409 duels; 49.0% ± 2.5 over 414 when the net was told as well). That is about 100 points of Elo between them, so the game shows no ratings for them.
 
 A duel is rebuilt from its answers (a reload, Back, the server checking it), so a cheat may depend on nothing but the duel: no clock, no
 random numbers but the engine's. Changing what `shadow.ts` decides would break shadow matches under way: raise `Shadow.v` and keep the
