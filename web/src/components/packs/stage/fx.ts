@@ -1,5 +1,8 @@
 /** Sound and particles for the pack stage. Every sound here is synthesised. */
 
+import { musicUnder } from "@/lib/music";
+import { ceiling } from "@/lib/sound-ceiling";
+
 export type Tier = "Common" | "Rare" | "Super" | "Ultra" | "Secret";
 
 const SOUND_KEY = "ygo-pack-sound";
@@ -81,7 +84,9 @@ function init() {
         ctx = new AudioContext();
         master = ctx.createGain();
         master.gain.value = 0.55;
-        master.connect(ctx.destination);
+        const top = ceiling(ctx);
+        master.connect(top.input);
+        top.output.connect(ctx.destination);
         noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const d = noise.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -147,6 +152,7 @@ export const Sfx = {
         nz(c, t + 0.06, 0.05, "lowpass", 420, 120, 1, 0.3);
     }),
     thump: () => play((c, t) => {
+        musicUnder(0.3);
         tone(c, t, 90, 0.35, "sine", 0.6);
         nz(c, t, 0.12, "lowpass", 500, 80, 1, 0.4);
     }),
@@ -157,6 +163,7 @@ export const Sfx = {
         nz(c, t, d, "bandpass", 400, 3200, 4, 0.14);
     }),
     reveal: (r: Tier) => play((c, t) => {
+        if (CHORDS[r]) musicUnder(1.1);
         (CHORDS[r] ?? []).forEach((f, i) => {
             tone(c, t + i * 0.07, f, 1.3, "triangle", 0.17);
             tone(c, t + i * 0.07, f * 2, 0.6, "sine", 0.05);

@@ -1,6 +1,7 @@
 "use client";
 
 import { soundOn } from "@/components/packs/stage/fx";
+import { musicUnder } from "@/lib/music";
 
 /*
  * The sounds of the app outside the duel and the pack stage (which have their own): a soft tap for
@@ -115,6 +116,9 @@ function chime(c: AudioContext, at: number, freq: number, dur: number, vol: numb
 /** A low body under a moment: a drum skin, a stone settling. */
 const thud = (c: AudioContext, at: number, freq: number, dur: number, vol: number) => note(c, at, freq, dur, vol, "sine", freq * 0.55);
 
+/** The moments the music makes way for, and for how long, in seconds. */
+const OVER_MUSIC: Partial<Record<UiMomentName, number>> = { victory: 1.5, defeat: 1.7, prize: 0.8, relic: 0.9 };
+
 export type UiMomentName = "victory" | "defeat" | "prize" | "relic" | "start" | "seal" | "letter" | "chips" | "deal" | "notify" | "unlock";
 
 const MOMENTS: Record<UiMomentName, (c: AudioContext, t: number) => void> = {
@@ -173,7 +177,9 @@ const MOMENTS: Record<UiMomentName, (c: AudioContext, t: number) => void> = {
 /** Plays one of the app's once-only moments (never thinned out, as taps are). */
 export function uiMoment(name: UiMomentName) {
     const c = audio();
-    if (c) MOMENTS[name](c, c.currentTime + 0.01);
+    if (!c) return;
+    if (OVER_MUSIC[name]) musicUnder(OVER_MUSIC[name]);
+    MOMENTS[name](c, c.currentTime + 0.01);
 }
 
 /** The eased progress (0 to 1) of a CSS cubic-bezier(x1, y1, x2, y2) at time fraction `x`. */

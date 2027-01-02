@@ -1,5 +1,7 @@
 "use client";
 
+import { musicUnder } from "@/lib/music";
+import { ceiling } from "@/lib/sound-ceiling";
 import { asset } from "@/lib/utils";
 import { duelPrefs } from "./duel-prefs";
 
@@ -58,7 +60,10 @@ function audio(): AudioContext | null {
         const low = ctx.createBiquadFilter();
         low.type = "highpass";
         low.frequency.value = phone() ? 110 : 30;
-        master.connect(low).connect(limit).connect(ctx.destination);
+        // (The compressor is slower than a blow: several at once still got through it too loud.)
+        const top = ceiling(ctx);
+        master.connect(low).connect(limit).connect(top.input);
+        top.output.connect(ctx.destination);
         dry = ctx.createGain();
         dry.connect(master);
         // The room: a short stereo tail, made from decaying noise.
@@ -235,6 +240,9 @@ function glitch(count: number, span: number, { delay = 0, gain = 0.025 } = {}) {
     }
 }
 
+/** The music makes way for a big sound. */
+const over = (seconds: number) => void (audio() && musicUnder(seconds));
+
 /** A card's own sound: the snap of card stock. */
 const snap = (delay = 0, gain = 0.22) => noise(0.03, { filter: "highpass", freq: 3200, gain, delay, room: 0.05 });
 
@@ -275,6 +283,7 @@ export const sfx = {
     },
     /** A monster is projected onto the field: the sweep opens, it crackles into being, lands, and shimmers. */
     summon: () => {
+        over(0.8);
         projector(180, 3200, 0.5);
         noise(0.45, { filter: "highpass", freq: 2500, to: 7000, gain: 0.05, attack: 0.3, room: 0.3 });
         glitch(7, 0.28, { delay: 0.05 });
@@ -301,6 +310,7 @@ export const sfx = {
     },
     /** A card or effect activates: the card flips up and its power rings out. */
     activate: () => {
+        over(0.6);
         noise(0.12, { freq: 700, to: 3200, q: 1, gain: 0.12 });
         snap(0.1, 0.15);
         bell(880, 1.1, { ratio: 1.41, index: 3, gain: 0.07, delay: 0.1 });
@@ -341,6 +351,7 @@ export const sfx = {
     whoosh: () => noise(0.17, { freq: 500, to: 3600, q: 1.4, gain: 0.32, attack: 0.05, room: 0.15 }),
     /** The blow lands. `heavy`: a direct attack. */
     impact: (heavy = false) => {
+        over(heavy ? 0.7 : 0.45);
         osc(heavy ? 62 : 85, heavy ? 0.8 : 0.5, { to: 28, gain: 0.9, room: 0.25 });
         osc(heavy ? 124 : 170, 0.12, { type: "square", to: 60, gain: 0.12, room: 0.1 });
         noise(heavy ? 0.6 : 0.35, { filter: "lowpass", freq: 3000, to: 150, gain: heavy ? 0.6 : 0.45, room: 0.4 });
@@ -348,6 +359,7 @@ export const sfx = {
     },
     /** A card shatters: glass, and the hologram breaking up. */
     shatter: () => {
+        over(0.5);
         noise(0.35, { filter: "highpass", freq: 3000, gain: 0.28, room: 0.3 });
         for (let i = 0; i < 8; i++) bell(2400 + Math.random() * 2600, 0.25, { ratio: 2.76 + Math.random(), index: 1.2, gain: 0.025, delay: 0.015 + i * 0.03, room: 0.35 });
         projector(2600, 200, 0.4, { gain: 0.035, delay: 0.05, q: 4 });
@@ -370,6 +382,7 @@ export const sfx = {
     },
     /** A new turn: a deep gong (brighter for yours). */
     turn: (mine: boolean) => {
+        over(0.9);
         bell(mine ? 110 : 98, 2.2, { ratio: 1.4, index: 3.5, gain: 0.16, room: 0.6 });
         bell(mine ? 220 : 147, 1.6, { ratio: 2.76, index: 1, gain: 0.04, room: 0.6 });
     },
@@ -386,12 +399,14 @@ export const sfx = {
         bell(1760, 0.5, { ratio: 1.0, index: 0.6, gain: 0.04, delay: 0.09 });
     },
     win: () => {
+        over(2.6);
         [523.3, 659.3, 784, 1046.5].forEach((f, i) => bell(f, i === 3 ? 2 : 0.5, { ratio: 1.0, index: 1.2, gain: 0.08, delay: i * 0.14, room: 0.5 }));
         // ...and the chord they were climbing to, held under the result as it unfolds.
         [261.6, 523.3, 784, 1318.5].forEach((f) => bell(f, 2.4, { ratio: 1.0, index: 0.8, gain: 0.05, delay: 0.62, room: 0.6 }));
         projector(200, 4000, 1.2, { gain: 0.04, delay: 0.42 });
     },
     lose: () => {
+        over(2.6);
         [392, 349.2, 311.1, 261.6].forEach((f, i) => bell(f, i === 3 ? 1.8 : 0.5, { ratio: 1.41, index: 1.5, gain: 0.07, delay: i * 0.24, room: 0.5 }));
         // ...and a low toll under the last of them.
         bell(130.8, 2.6, { ratio: 1.41, index: 1.2, gain: 0.07, delay: 0.72, room: 0.6 });

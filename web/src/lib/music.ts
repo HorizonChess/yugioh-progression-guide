@@ -69,7 +69,9 @@ export const isDecider = (wins: number, losses: number) => wins + losses > 0 && 
 export const placeOf = (path: string): "menu" | "arena" | "duel" => (/^\/duel(\/|$)/.test(path) ? "duel" : /^\/bots-arena(\/|$)/.test(path) ? "arena" : "menu");
 
 /** Under the sounds, which are the ones that tell you something. */
-const VOLUME = 0.22;
+const VOLUME = 0.17;
+/** How much of it is left under a big sound (a blow, a summon, a rare card turning up), so the two don't pile up. */
+const UNDER = 0.5;
 /** How long the music takes to fade away, in seconds. */
 const FADE = 0.45;
 
@@ -87,7 +89,7 @@ const heard = new Map<string, number>();
  * One player, kept for good and streamed from (a song decoded whole would take up to 100 MB). A phone
  * lets a player go on to another song by itself only once a touch has started it.
  */
-let player: { ctx: AudioContext; el: HTMLAudioElement; bus: GainNode } | null = null;
+let player: { ctx: AudioContext; el: HTMLAudioElement; bus: GainNode; dip: GainNode } | null = null;
 let playing: Place | null = null;
 let asked: { place: Place; answer: Promise<boolean> } | null = null;
 let resting: ReturnType<typeof setTimeout> | undefined;
@@ -97,9 +99,9 @@ function getPlayer() {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return null;
     // "playback": a larger buffer, so a busy page doesn't make it crackle.
-    const ctx = new Ctx({ latencyHint: "playback" }), el = new Audio(), bus = ctx.createGain();
+    const ctx = new Ctx({ latencyHint: "playback" }), el = new Audio(), bus = ctx.createGain(), dip = ctx.createGain();
     // (Through the audio graph, since an iPhone ignores a player's own volume.)
-    ctx.createMediaElementSource(el).connect(bus).connect(ctx.destination);
+    ctx.createMediaElementSource(el).connect(bus).connect(dip).connect(ctx.destination);
     bus.gain.value = 0;
     el.addEventListener("ended", () => {
         if (!playing) return;
@@ -108,7 +110,7 @@ function getPlayer() {
         put(el, playing);
         el.play().catch(() => (playing = null));
     });
-    return (player = { ctx, el, bus });
+    return (player = { ctx, el, bus, dip });
 }
 
 /** Puts the place's song on, where it was left. */
@@ -179,6 +181,18 @@ export function duckMusic(on: boolean) {
     bus.gain.cancelScheduledValues(now);
     bus.gain.setValueAtTime(level, now);
     bus.gain.linearRampToValueAtTime(on ? 0 : VOLUME, now + FADE);
+}
+
+/** When the last of the big sounds is over, on the player's clock. */
+let under = 0;
+/** A big sound starts, and lasts about this long: the music dips beneath it and comes back gently after. */
+export function musicUnder(seconds: number) {
+    if (!player || !playing) return;
+    const { ctx, dip } = player, now = ctx.currentTime;
+    under = Math.max(under, now + seconds);
+    dip.gain.cancelScheduledValues(now);
+    dip.gain.setTargetAtTime(UNDER, now, 0.04);
+    dip.gain.setTargetAtTime(1, under, 0.35);
 }
 
 /** Fades the music out; the player rests once it has. */
