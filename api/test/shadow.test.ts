@@ -26,16 +26,22 @@ describe.skipIf(!engineDataAvailable())('a shadow match', () => {
     /** A duel between two bots to its end, and what the engine said on the way. */
     function play(s: DuelSetup, answers?: DuelSession['answers']) {
         const duel = new DuelSession(engine, s), said: OcgMessage[] = [], heart: string[] = [];
+        const marked = { team: 0, other: 0 };
         const inner = duel as unknown as { apply: (m: OcgMessage[]) => unknown; runScript: (lua: string) => boolean };
         const apply = inner.apply.bind(duel), run = inner.runScript.bind(duel);
-        inner.apply = (m) => (said.push(...m), apply(m));
+        inner.apply = (m) => {
+            said.push(...m);
+            const events = apply(m);
+            for (const e of events as { k: string; team?: number; fated?: true }[]) if (e.fated) marked[e.k === 'draw' && e.team === s.shadow?.team ? 'team' : 'other']++;
+            return events;
+        };
         inner.runScript = (lua) => {
             heart.push(lua.startsWith('SHADOW_DRAW') ? 'draw' : 'card');
             expect(run(lua)).toBe(true);
             return true;
         };
         duel.start(answers);
-        return { duel, said, heart };
+        return { duel, said, heart, marked };
     }
     // (Less the notes on cards: the engine goes through its cards in no set order for those, in any duel.)
     const words = (said: OcgMessage[]) => JSON.stringify(said.filter((m) => m.type !== M.CARD_HINT), (_k, v: unknown) => (typeof v === 'bigint' ? `${v}` : v));
@@ -58,6 +64,8 @@ describe.skipIf(!engineDataAvailable())('a shadow match', () => {
                 if (m.type === M.DRAW && turn && his && m.player === 1 && m.drawn.length === 2) two++;
             }
             expect(two).toBe(count('draw'));
+            // Each time shows as one marked draw in the log, his, and no other draw is marked.
+            expect(one.marked).toEqual({ team: one.heart.length, other: 0 });
             const again = play(s, one.duel.answers);
             expect(again.heart).toEqual(one.heart);
             expect(words(again.said)).toBe(words(one.said));

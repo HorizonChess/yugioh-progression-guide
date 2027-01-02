@@ -172,6 +172,15 @@ function leave() {
     bus.gain.linearRampToValueAtTime(0, now + FADE);
 }
 
+/** Hushes the music while something else is heard, then brings it back. */
+export function duckMusic(on: boolean) {
+    if (!player || !playing) return;
+    const { ctx, bus } = player, now = ctx.currentTime, level = bus.gain.value;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setValueAtTime(level, now);
+    bus.gain.linearRampToValueAtTime(on ? 0 : VOLUME, now + FADE);
+}
+
 /** Fades the music out; the player rests once it has. */
 export function stopMusic() {
     asked = null;

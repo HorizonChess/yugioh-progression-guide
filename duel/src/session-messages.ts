@@ -84,7 +84,8 @@ export function apply(s: DuelSession, messages: OcgMessage[]): TeamEvent[] {
                 s.deckTop[m.player as Team] = m.drawn.length === 1 ? s.deckNext[m.player as Team] : null;
                 s.deckNext[m.player as Team] = null;
                 s.tracker.draw(m.player, m.drawn.length);
-                out.push({ k: 'draw', team: m.player as Team, count: m.drawn.length });
+                out.push({ k: 'draw', team: m.player as Team, count: m.drawn.length, ...(s.fate && m.player === s.setup.shadow?.team ? { fated: true } : {}) });
+                if (m.player === s.setup.shadow?.team) s.fate = false;
                 break;
             case M.SUMMONING:
             case M.SPSUMMONING:
@@ -258,7 +259,7 @@ export function eventsFor(s: DuelSession, events: TeamEvent[], team: Team): Duel
     return events.map((e): DuelEvent => {
         switch (e.k) {
             case 'turn': return { k: 'turn', side: side(e.team), turn: e.turn };
-            case 'draw': return { k: 'draw', side: side(e.team), count: e.count };
+            case 'draw': return { k: 'draw', side: side(e.team), count: e.count, ...(e.fated ? { fated: true } : {}) };
             case 'shuffle': return { k: 'shuffle', side: side(e.team) };
             case 'hand-shuffle': return { k: 'hand-shuffle', side: side(e.team) };
             case 'coin': return { k: 'coin', side: side(e.team), results: e.results.map((h) => (h ? 'heads' : 'tails')), ...(e.call ? { call: { side: side(e.call.team), heads: e.call.heads } } : {}) };

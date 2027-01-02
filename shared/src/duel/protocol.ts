@@ -86,7 +86,8 @@ export interface DuelView {
 export type DuelEvent =
     | { k: 'turn'; side: Side; turn: number }
     | { k: 'phase'; phase: Phase }
-    | { k: 'draw'; side: Side; count: number }
+    /** `fated`: in a shadow match, one of Yugi's draws that wasn't luck (the log's small "i"). */
+    | { k: 'draw'; side: Side; count: number; fated?: true }
     /** A deck shuffled (after a search, say). */
     | { k: 'shuffle'; side: Side }
     /** A hand shuffled (after a card whose place in it was known came back, or was shown). */

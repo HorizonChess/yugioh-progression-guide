@@ -22,7 +22,8 @@ import { musicPlays, onSoundChange } from "@/components/packs/stage/fx";
 import { useDuel, type LocalGame } from "./useDuel";
 import { noteEvent } from "./recorder";
 import { DuelBanner } from "./DuelBanner";
-import { duelMenuSheet, type LogLine } from "./duel-menu";
+import { DuelLogLine, duelMenuSheet, type LogLine } from "./duel-menu";
+import HeartVideo from "./HeartVideo";
 import { codesOf, describe } from "./duel-words";
 import { ON_BOARD, promptQuestion } from "./prompt-question";
 import { STEADY, SteadyQuestion, listPickMaker, option, sheetMaker } from "./sheets";
@@ -65,6 +66,8 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
     // A log line is worded when it's drawn, so a card whose name arrives later (one an effect
     // shows from a hidden hand) gets named once it's known.
     const [log, setLog] = useState<LogLine[]>([]);
+    const [video, setVideo] = useState(false);
+    const playVideo = useCallback(() => setVideo(true), []), shutVideo = useCallback(() => setVideo(false), []);
     // Cards the view doesn't hold that events show (revealed from a hand or the Deck): their names are fetched too.
     const [shown, setShown] = useState<number[]>([]);
     const namesRef = useRef<(code: number) => string>(() => "a card");
@@ -74,7 +77,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
         if (e.k === "declare" && e.code) setShown((s) => [...new Set([...s, e.code!])]);
         if (!describe(e, view, namesRef.current)) return;
         const say = (name: (code: number) => string) => describe(e, view, name) ?? "";
-        setLog((l) => [...l.slice(-199), { key: Math.random(), say, side: "side" in e ? (e.side ?? undefined) : undefined }]);
+        setLog((l) => [...l.slice(-199), { key: Math.random(), say, side: "side" in e ? (e.side ?? undefined) : undefined, fated: e.k === "draw" && e.fated }]);
     }, []);
     // Game 1's showdown may open the board (below): until it's known, the duel holds after the opening deal.
     const [holdOpening] = useState(() => typeof window !== "undefined" && !!duelId && !sessionStorage.getItem(rpsSeenKey(duelId)));
@@ -427,7 +430,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
             <button key={c.uid} type="button" className="df-listcard" onClick={() => look(c.code)}><img src={cardImage(c.code)} alt="" /><span>{name(c.code)}</span></button>
         ))}</div>{option("Close", () => setBrowse(null), { quiet: true })}</>, { onSwipe: () => setBrowse(null) });
     } else if (duelMenu !== "closed") {
-        question = duelMenuSheet({ counts: !!counts, duelMenu, setDuelMenu, sheet, state, duel, prefs, music, isPhone, recording, log, logShut, name });
+        question = duelMenuSheet({ counts: !!counts, duelMenu, setDuelMenu, sheet, state, duel, prefs, music, isPhone, recording, log, logShut, name, onFated: playVideo });
     } else if (prompt) {
         const listPick = listPickMaker({ isPhone, eyed, setEyed, setDetail, promptKey, look, name, view });
         question = promptQuestion({ prompt, view, duel, name, sheet, listPick, picked, setPicked, choosing, setChoosing, dropHeld: () => setHeld(null), togglePick, boardPick, quietPlace, promptKey });
@@ -485,6 +488,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
                     </>}
                 </div>
             )}
+            {video && <HeartVideo onClose={shutVideo} />}
             {local?.taught && <TutorialCoach prompt={duel.answered ? null : prompt} view={view} won={!!result} onDone={() => onLeave("win")} />}
             {result && !local?.taught && <DuelResult result={result} match={state.match} rival={{ name: view.opp.name, bot: state.rival.bot && !counts, speaks }} board={{ id: duelId, lp: [view.me.lp, view.opp.lp], turn: view.turn }} prize={prize} onLeave={onLeave} onNext={onNext} />}
         </>
@@ -500,7 +504,7 @@ export default function DuelScreen({ duelId, counts, speaks, local, prize, onLea
     ) : <p className="df-detail__empty">Point at a card to read it.</p>;
     const logPanel = logShut ? <p className="df-detail__empty">Closed while Question is being resolved.</p> : (
         <ol className="df-log__list">
-            {log.map((l) => <li key={l.key} className={l.side ? `is-${l.side}` : ""}>{l.say(name)}</li>)}
+            {log.map((l) => <DuelLogLine key={l.key} line={l} name={name} onFated={playVideo} />)}
         </ol>
     );
 

@@ -120,7 +120,8 @@ builder against an older copy of it on the sets you name, `first.ts` writes out 
 ## Shadow matches
 
 New Game offers a bot rival as a *fair* or a *shadow* match (`series.rival.shadow`). In a shadow match all four play on Hard, and each
-cheats in a way of their own. The player is never told when: nothing is said, logged or sent.
+cheats in a way of their own. The player is never told when, but for one joke: in the duel's log, a draw Yugi
+bent (`fated`) has a small "i", and pressing it plays a video about Pot of Greed (`web/src/components/duel/HeartVideo.tsx`).
 
 | Rival | Cheat | Where |
 |---|---|---|

@@ -5,6 +5,7 @@ import { evaluate, isWipe } from './bot-eval';
 
 /*
  * A shadow match: the bot rival cheats, each in their own way, and the player is never told (their rivals in the anime weren't either).
+ * (But for a joke: in the duel's log, a draw Yugi bent has a small "i" that plays a video about Pot of Greed. It explains nothing.)
  *
  *   Yami Yugi   the Heart of the Cards, only in a tough spot (`inTrouble`): twice a duel the card he needs is on top of his Deck as he
  *               draws, and twice a duel he draws one card more. (v 1: as soon as he's behind at all.)

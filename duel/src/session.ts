@@ -538,6 +538,7 @@ export class DuelSession {
             // (The engine stops as a turn starts, before its draw.)
             if (this.setup.shadow?.power === 'heart' && messages.some((m) => m.type === M.NEW_TURN)) {
                 const lua = heartOfTheCards(this, this.heart);
+                this.fate = !!lua;
                 if (lua) this.runScript(lua);
             }
             if (events.length) this.backPoint = null;
@@ -600,6 +601,8 @@ export class DuelSession {
 
     /** A shadow match's own state: what Yugi has called on so far, and Joey's tosses not shown yet. */
     heart = unusedHeart();
+    /** He has called on it this turn, and hasn't drawn yet. */
+    fate = false;
     private told = new Map<string, bigint>();
 
     /** Cards of the rival's shown to a player (by uid) until the chain is over: they may see them in a question. */
@@ -858,7 +861,7 @@ export class DuelSession {
 export type TeamEvent =
     | { k: 'turn'; team: Team; turn: number }
     | { k: 'phase'; phase: Phase }
-    | { k: 'draw'; team: Team; count: number }
+    | { k: 'draw'; team: Team; count: number; fated?: true }
     | { k: 'shuffle'; team: Team }
     | { k: 'hand-shuffle'; team: Team }
     | { k: 'coin'; team: Team; results: boolean[]; call: { team: Team; heads: boolean } | null }
