@@ -5,7 +5,7 @@ import type { FeatureTable } from './data';
 import { EventLog } from './events';
 import { applyChoice, netAnswers, newMemory, observe, type Pending, type PlayerMemory } from './obs';
 import { skipCancelled } from './cancelled';
-import { commonSense } from './sense';
+import { commonSense, shakerPair } from './sense';
 import { overlook } from './overlook';
 import { sample, type Policy } from './policy';
 import type { WinSearch } from './win-search';
@@ -33,6 +33,13 @@ export function guessKind(m: OcgMessage, duel: DuelSession): OcgResponse | null 
     }
     const all = odds.map((o, i) => o + unknown * HELD[i]!);
     return { type: R.SELECT_OPTION, index: all.indexOf(Math.max(...all)) };
+}
+
+/** The two Attributes for an Earthshaker of its own: the pair that's best after the rival's pick. */
+function nameTwo(m: OcgMessage, duel: DuelSession): OcgResponse | null {
+    if (m.type !== M.ANNOUNCE_ATTRIB || m.count !== 2 || duel.chain.at(-1)?.code !== 60866277) return null;
+    const best = shakerPair(duel, m.player as Team, Number(m.available));
+    return best && { type: R.ANNOUNCE_ATTRIB, attributes: best.pair as never };
 }
 
 /*
@@ -82,7 +89,7 @@ export class NetBot {
 
     async answer(m: OcgMessage, duel: DuelSession, team: Team, key?: string): Promise<OcgResponse> {
         if (!netAnswers(m)) return heuristicAnswer(m, duel, team);
-        const guess = guessKind(m, duel);
+        const guess = guessKind(m, duel) ?? nameTwo(m, duel);
         if (guess) return guess;
         const win = await this.winNow(m, duel, team, key);
         if (win) return win;
