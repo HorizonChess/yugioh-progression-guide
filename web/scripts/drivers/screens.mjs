@@ -23,7 +23,7 @@ const save = makeSave({
     currentSetIndex: 2,
     collection: { "89631139_LOB_Ultra Rare": 3, "46986414_LOB_Ultra Rare": 2, "15025844_LOB_Common": 3, "91152256_LOB_Common": 3 },
     rewards: [
-        reward({ prizeId: "wheel-spin" }),
+        reward({ prizeId: "redoer-ticket" }),
         reward({ prizeId: "tournament-packs" }),
         reward({ prizeId: "wildcard-rare" }),
         reward({ prizeId: "ban" }),

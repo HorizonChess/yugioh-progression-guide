@@ -215,8 +215,8 @@ function DuelPageContent() {
                 }}
                 onLeave={async (outcome) => {
                     if (duel.seriesId) await refresh(duel.seriesId);
-                    // A duel called off has no reward to go to.
-                    router.push(!countsForRun(duel) || outcome === null ? home : "/rewards");
+                    // A win goes to its wheel, on Play / Record; a loss to its pity packs. A duel called off has no reward.
+                    router.push(countsForRun(duel) && outcome === "loss" ? "/rewards" : home);
                 }}
             />
             {series && <GuideSprite />}

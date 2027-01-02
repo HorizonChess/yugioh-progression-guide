@@ -260,7 +260,7 @@ export default function MyPage() {
 -   **`/privacy`** and **`/terms`**: What's kept about a player and why, and the rules of the house (with the fan-project notice and the open-source credits). Plain text pages on one sheet (`app/privacy/privacy.css`), open to anyone, signed in or not; linked from the menu's footer (Privacy · Terms · Source), the sign-up letter and the user area. The privacy page states what the code does: change one with the other. The notice's wording, the source link and the contact address are in `src/lib/about.ts`.
 -   **`/timeline`**: Timeline visualization of unlocked sets.
 -   **`/record-match`**: Match recording interface.
--   **`/rewards`**: Reward ledger (claim wheel prizes and pity packs).
+-   **`/rewards`**: Reward ledger (claim wheel prizes and pity packs). A win's wheel itself isn't kept here: an unspun one sends the player to `/record-match`, where it is spun.
 -   **`/packs`**: Pack opening simulator with 3D flip animations.
     -   **No-Scroll Design**: Optimized layout to fit all cards within the viewport on various screen sizes.
     -   **Summary View**: Displays a "Finished Opening" summary where cards are grouped by rarity (Common -> Secret Rare) and sorted alphabetically, matching the Set Details view.

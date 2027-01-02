@@ -41,6 +41,8 @@
      --primary so the face re-themes too. */
   --wheel-wedge-light: color-mix(in srgb, var(--primary) 82%, white);
   --wheel-wedge-dark: color-mix(in srgb, var(--primary) 22%, #0d0803);
+  /* The third fill, for the one wedge a wheel of an odd number can't alternate. */
+  --wheel-wedge-odd: color-mix(in srgb, var(--primary) 16%, #6b1712);
 
   /* Brand — Secondary / Accent */
   --secondary: #4a148c;

@@ -49,7 +49,8 @@ import "@/components/rewards/rewards.css";
  *                  cards released up to the won pack (included), granted at Starlight Rare.
  *  - snatch      → the `SnatchModal`: copy a card from the rival's binder, who
  *                  keeps theirs (duo series only; solo wheels leave it off).
- *  - spin        → the wheel on the record-match screen.
+ *  - spin        → never here: a win's wheel is spun on the record-match screen, and this
+ *                  page sends the player there while one is unspun.
  *  - redoer      → not claimed here: spent from the pack summary.
  */
 
@@ -67,7 +68,8 @@ export default function RewardsPage() {
     /** The pity or tournament packs being opened, if any. */
     const [revealOpening, setRevealOpening] = useState<Opening | null>(null);
     // (Not over packs being opened: it waits until the altar is back.)
-    const atAltar = hasLoaded && !revealOpening;
+    const unspun = rewards.some((r) => r.status === "available" && resolvePrizeKind(r.prizeId) === "spin");
+    const atAltar = hasLoaded && !revealOpening && !unspun;
     useWelcome("rewards", atAltar);
     // The tour's last stop: after the welcome here, he sends the player back to the road.
     const { did } = useTour();
@@ -80,6 +82,10 @@ export default function RewardsPage() {
     /** The reward whose rival-binder picker is open, if any. */
     const [snatchEntry, setSnatchEntry] = useState<RewardEntry | null>(null);
     const router = useRouter();
+    // A win's wheel isn't a prize to keep for later: it's spun before anything here is claimed.
+    useEffect(() => {
+        if (hasLoaded && unspun && !revealOpening) router.replace("/record-match");
+    }, [hasLoaded, unspun, revealOpening, router]);
     /** The reward whose wildcard card-picker modal is open, if any. */
     const [wildcardEntry, setWildcardEntry] = useState<RewardEntry | null>(null);
     /** The reward whose starlight full-catalog search modal is open, if any. */
@@ -94,7 +100,7 @@ export default function RewardsPage() {
     /** The reward whose relic is playing its opening. */
     const [opening, setOpening] = useState<string | null>(null);
 
-    const available = useMemo(() => rewards.filter((r) => r.status === "available"), [rewards]);
+    const available = useMemo(() => rewards.filter((r) => r.status === "available" && resolvePrizeKind(r.prizeId) !== "spin"), [rewards]);
     const claimed = useMemo(() => rewards.filter((r) => r.status === "claimed"), [rewards]);
     const current = available[Math.min(at, available.length - 1)];
     const canClaim = (r: RewardEntry) => resolvePrizeKind(r.prizeId) !== "redoer";
@@ -201,11 +207,10 @@ export default function RewardsPage() {
             case "ban":
             case "unban":
                 return { label: kind === "ban" ? "Ban a Card" : "Unban a Card", onClick: () => setBanEntry(entry) };
-            case "spin":
-                return { label: "Spin the Wheel", onClick: () => router.push(`/record-match?spin=${entry.id}`) };
             case "snatch":
                 return { label: "Steal a Card", onClick: () => setSnatchEntry(entry) };
             case "redoer":
+            case "spin":
                 return null;
         }
     };

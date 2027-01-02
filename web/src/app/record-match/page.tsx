@@ -20,7 +20,7 @@ import { resultLine, waitingLine } from "@/lib/guide/lines";
 import { guide } from "@/lib/guide/store";
 import PendingReportPanel from "@/components/record-match/PendingReportPanel";
 import { useAuth } from "@/context/AuthContext";
-import { wheelPrizesFor } from "@ygo/shared";
+import { SPIN_PRIZE, wheelPrizesFor } from "@ygo/shared";
 import { asset } from "@/lib/utils";
 import type { WheelPrize } from "@/lib/rewards";
 import DuelLauncher from "@/components/duel/DuelLauncher";
@@ -49,7 +49,8 @@ const ART = {
  *   DUO    → the reported result waits for the rival (or for this player to confirm it)
  *
  * Reporting the result books the reward (a wheel spin or pity packs) and advances the set;
- * a spin left for later is resumed with ?spin=<rewardId>.
+ * the wheel belongs to the win, so an unspun one comes up here before anything else (after a duel
+ * played in the app, or for one left unspun).
  */
 type Stage = "board" | "wheel" | "defeat";
 
@@ -78,18 +79,17 @@ export default function RecordMatchPage() {
             setLoading(false);
         }
         loadSets();
-        // /record-match?spin=<rewardId> comes back to spin a reward left unspun.
-        const query = new URLSearchParams(window.location.search);
         // /record-match?record=1 opens on recording a duel played elsewhere.
-        /* eslint-disable react-hooks/set-state-in-effect -- read once from the URL */
-        if (query.get("record")) setAct("record");
-        const pendingSpin = query.get("spin");
-        if (pendingSpin) {
-            setSpinRewardId(pendingSpin);
-            setStage("wheel");
-            /* eslint-enable react-hooks/set-state-in-effect */
-        }
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the URL
+        if (new URLSearchParams(window.location.search).get("record")) setAct("record");
     }, []);
+
+    // A win's wheel is spun then and there: one not spun yet takes the board before the next match.
+    const unspun = stage === "board" ? rewards.find((r) => r.status === "available" && r.prizeId === SPIN_PRIZE.id) : undefined;
+    if (unspun) {
+        setSpinRewardId(unspun.id);
+        setStage("wheel");
+    }
 
     // Win rate and current streak from match history
     const wins = matchHistory.filter((m) => m.winner === "player").length;

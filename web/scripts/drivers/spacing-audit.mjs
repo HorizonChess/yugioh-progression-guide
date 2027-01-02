@@ -30,7 +30,7 @@ const collection = Object.fromEntries([...MON.map((id) => [`${id}_LOB_Common`, 3
 const save = makeSave({
     name: "A run with a rather long name for it", currentSetIndex: 2, collection, savedDecks: [deck("d1", "Beatdown"), deck("d2", LONG)],
     matchHistory: [{ setIndex: 0, winner: "player" }, { setIndex: 1, winner: "opponent" }],
-    rewards: ["wheel-spin", "tournament-packs", "wildcard-rare", "ban", "snatch-steal", "wildcard-starlight"].map((prizeId) => reward({ prizeId, wonFromSetIndex: 1 })).concat(reward({ prizeId: "wildcard-ultra", status: "claimed" })),
+    rewards: ["tournament-packs", "wildcard-rare", "ban", "snatch-steal", "wildcard-starlight"].map((prizeId) => reward({ prizeId, wonFromSetIndex: 1 })).concat(reward({ prizeId: "wildcard-ultra", status: "claimed" })),
 });
 const guest = (saves = [save]) => ({ [STORE_KEY]: JSON.stringify({ saves, activeSaveId: saves[0]?.id ?? null }), "ygo-guide": "off", "ygo-pack-sound": "off" });
 

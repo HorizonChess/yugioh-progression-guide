@@ -22,6 +22,16 @@ const SPIN_MS = 3600;              // wheel-settle duration
 const SPIN_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 /**
+ * Each wedge's fill, light and dark in turn. Two colours can't alternate around an odd number of
+ * wedges, so one gets a colour of its own: Snatch Steal (the one only a wheel with a rival has), or the last.
+ */
+export function wedgeTones(prizes: readonly { id: string }[]): ('light' | 'dark' | 'odd')[] {
+    const snatch = prizes.findIndex((p) => p.id === 'snatch-steal');
+    const odd = prizes.length % 2 === 0 ? prizes.length : snatch >= 0 ? snatch : prizes.length - 1;
+    return prizes.map((_, i) => (i === odd ? 'odd' : (i < odd ? i : i + 1) % 2 === 0 ? 'light' : 'dark'));
+}
+
+/**
  * WinnersWheel — the "you won, spin for a prize" CONTENT (win path only).
  *
  * The WHEEL CONTENT of the win moment: heading → spinning wheel → spin/claim.
@@ -41,6 +51,7 @@ export default function WinnersWheel({ prizes, spin, onSpinComplete, onClaim }: 
     const [rotation, setRotation] = useState(0);
     const [result, setResult] = useState<WheelPrize | null>(null);
 
+    const tones = useMemo(() => wedgeTones(prizes), [prizes]);
     // Alternating GOLD-LEAF / dark-STONE wedges via a conic-gradient. Both fills
     // derive from --primary (see --wheel-wedge-* tokens) so a token swap re-themes
     // the whole face. Hard stops at each slice keep crisp wedge edges; a separate
@@ -49,11 +60,10 @@ export default function WinnersWheel({ prizes, spin, onSpinComplete, onClaim }: 
         const stops = prizes.map((_, i) => {
             const from = i * SLICE;
             const to = (i + 1) * SLICE;
-            const color = i % 2 === 0 ? 'var(--wheel-wedge-light)' : 'var(--wheel-wedge-dark)';
-            return `${color} ${from}deg ${to}deg`;
+            return `var(--wheel-wedge-${tones[i]}) ${from}deg ${to}deg`;
         }).join(', ');
         return `conic-gradient(from -${SLICE / 2}deg, ${stops})`;
-    }, [prizes, SLICE]);
+    }, [prizes, tones, SLICE]);
 
     const handleSpin = async () => {
         if (spinning || result) return;
@@ -154,7 +164,7 @@ export default function WinnersWheel({ prizes, spin, onSpinComplete, onClaim }: 
                                         // Contrast that re-themes with --primary: dark ink
                                         // on the light (metal) wedges, bright gold-white on
                                         // the dark (stone) wedges.
-                                        color: i % 2 === 0 ? 'var(--wheel-wedge-dark)' : 'var(--wheel-gold-bright)',
+                                        color: tones[i] === 'light' ? 'var(--wheel-wedge-dark)' : 'var(--wheel-gold-bright)',
                                     }}
                                 >
                                     {prize.short}

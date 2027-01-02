@@ -11,7 +11,7 @@ import { launchSeeded, makeSave, reward, outPath } from "./_lib.mjs";
 const label = process.argv[2] ?? "now";
 const PRIZES = [
     "tournament-packs", "pity-packs", "wildcard-common", "wildcard-rare", "wildcard-super", "wildcard-ultra",
-    "wildcard-ultimate-secret", "wildcard-starlight", "ban", "unban", "wheel-spin", "snatch-steal", "redoer-ticket",
+    "wildcard-ultimate-secret", "wildcard-starlight", "ban", "unban", "snatch-steal", "redoer-ticket",
 ];
 
 const save = makeSave({
