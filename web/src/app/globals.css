@@ -1216,7 +1216,17 @@ html::-webkit-scrollbar-corner,
   .closeup__side:has(.closeup__action) { display: flex; flex-direction: column; background: #0d0a07; box-shadow: 0 -2px 0 #6e5320; border-radius: 14px 14px 0 0; }
   .closeup__side:has(.closeup__action) .ps-plate { max-height: calc(var(--app-h, 100dvh) * 0.46 - 66px); padding-bottom: 12px; }
   .closeup__side .closeup__action { margin: 0; padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); }
-  .closeup__side .ps-plate { border-radius: 14px 14px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); max-height: calc(var(--app-h, 100dvh) * 0.46); overflow-y: auto; }
+  /* On shorter phones the sheet shrinks along with the card: everything in it is sized in --u, 1px on a tall phone. */
+  .closeup .ps-plate { --u: clamp(0.8px, calc(var(--app-h, 100dvh) / 800), 1px); padding: calc(10 * var(--u)) 10px; }
+  .closeup .ps-plate__name { padding-block: calc(6 * var(--u)); }
+  .closeup .ps-plate__name h3 { font-size: calc(19 * var(--u)); }
+  .closeup .ps-attr { width: calc(28 * var(--u)); height: calc(28 * var(--u)); font-size: calc(15 * var(--u)); }
+  .closeup .ps-plate__sub { min-height: calc(18 * var(--u)); margin-block: calc(6 * var(--u)) calc(7 * var(--u)); font-size: max(12px, calc(13 * var(--u))); }
+  .closeup .ps-lv { width: calc(17 * var(--u)); height: calc(17 * var(--u)); font-size: calc(11 * var(--u)); }
+  .closeup .ps-plate__box { padding-block: calc(8 * var(--u)); font-size: max(13px, calc(14 * var(--u))); line-height: 1.3; }
+  .closeup .ps-plate__stats { margin-top: calc(7 * var(--u)); padding-top: calc(4 * var(--u)); }
+  .closeup .ps-plate__foot { margin-top: calc(7 * var(--u)); font-size: max(10px, calc(11 * var(--u))); }
+  .closeup__side .ps-plate { border-radius: 14px 14px 0 0; padding-bottom: calc(18 * var(--u) + env(safe-area-inset-bottom)); max-height: calc(var(--app-h, 100dvh) * 0.46); overflow-y: auto; }
 }
 .ps-peek--react .ps-plate { animation: ps-fade-in 0.18s ease-out both; }
 
