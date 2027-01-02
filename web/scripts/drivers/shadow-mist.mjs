@@ -18,8 +18,8 @@ const open = async (page, name) => {
 };
 // (the wall alone, without the screen over it: whatever changes there is the mist)
 const moved = async (page) => {
-    await page.addStyleTag({ content: "main { visibility: hidden !important; }" });
-    const wall = { clip: { x: 0, y: page.viewportSize().height * 0.55, width: page.viewportSize().width * 0.3, height: page.viewportSize().height * 0.25 } };
+    await page.addStyleTag({ content: "main, main * { visibility: hidden !important; transition: none !important; }" });
+    const wall = { clip: { x: 0, y: page.viewportSize().height * 0.12, width: page.viewportSize().width, height: page.viewportSize().height * 0.7 } };
     const a = await page.screenshot(wall); await page.waitForTimeout(900); return !a.equals(await page.screenshot(wall)); // (the canvas is in the wall's layer, outside main)
 };
 try {
@@ -53,7 +53,7 @@ try {
         await open(page, "Shadow");
         await page.locator(".shadow-mist.is-shown").waitFor({ timeout: 15000 });
         await page.addStyleTag({ content: "nextjs-portal { display: none !important; } .wall-torch { animation: none !important; }" });
-        await page.waitForTimeout(1900);
+        await page.waitForTimeout(3500); // (faded in, and the page settled)
         check(!(await moved(page)), `${size}: then it stays still`);
         check(!errors.length, `${size}: no errors ${errors.slice(0, 2).join(" | ")}`);
         await context.close();
