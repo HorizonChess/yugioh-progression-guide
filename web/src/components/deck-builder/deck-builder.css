@@ -103,7 +103,7 @@
 .dp-count--short { box-shadow: 0 0 0 1px #b04f4f; } .dp-count--short b { color: #ffb4a8; }
 .dp-count--ok b { color: #a7e3a1; }
 /* the deck: folding rows of small cards; it scrolls above the drawer */
-.dp-deck { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px; transition: padding-bottom 0.3s; }
+.dp-deck { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px; transition: padding-bottom 0.3s; scrollbar-width: none; /* (the drawer covers half of its track: a phone painted a gold bar down the edge) */ }
 .dp-deck--low { padding-bottom: 132px; } .dp-deck--mid { padding-bottom: calc(46% + 10px); } .dp-deck--full { padding-bottom: 86%; }
 .dp-fold { margin: 0 0 8px; border-radius: 10px; background: rgba(10, 7, 4, 0.58); box-shadow: inset 0 0 0 1px rgba(224, 181, 79, 0.18); overflow: hidden; }
 .dp-fold > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 11px 12px; cursor: pointer; font: 800 13px/1 var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: #ffe08a; }
@@ -118,6 +118,7 @@
 @keyframes dp-land { from { transform: scale(1.6); box-shadow: 0 0 0 2px #ffe08a, 0 0 20px #ffe08a; } }
 .dp-slot { aspect-ratio: 813 / 1185; border-radius: 2px; background: rgba(255, 255, 255, 0.02); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
 .dp-empty { margin: 0; padding: 10px 12px 14px; text-align: center; font: 600 12px/1.4 var(--font-main); color: #a99d80; }
+.dp-grid > .dp-empty { grid-column: 1 / -1; padding-top: 22px; }
 /* the drawer */
 .dp-drawer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; flex-direction: column; border-radius: 16px 16px 0 0; background: linear-gradient(#1d1610, #0d0a07); box-shadow: 0 -2px 0 #8a6420, 0 -16px 30px rgba(0, 0, 0, 0.6); transition: height 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .dp-drawer--low { height: 120px; } .dp-drawer--mid { height: 46%; } .dp-drawer--full { height: 86%; }
