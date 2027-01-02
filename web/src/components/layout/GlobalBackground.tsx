@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { asset } from '@/lib/utils';
+import { useProgression } from "@/context/ProgressionContext";
+import ShadowMist from "./ShadowMist";
 import type { ArenaScene } from "./arena-scene";
 
 const DESKTOP = "(min-width: 768px)";
@@ -63,6 +65,9 @@ export default function GlobalBackground() {
 
     // The Bots Arena: the camera moves along the wall, round its corner, to the torch that lights it.
     const arena = pathname === '/bots-arena';
+    // A shadow match: violet mist on the campaign's wall.
+    const { series } = useProgression();
+    const mist = pathname === '/timeline' && !!series?.rival?.shadow;
 
     // The title screen draws its own background.
     if (pathname === '/') {
@@ -87,6 +92,7 @@ export default function GlobalBackground() {
             <div className="wall-torch hidden md:block" style={{ left: '12%', top: '30%' }}></div>
             <div className="wall-torch wall-torch--b hidden md:block" style={{ left: '88%', top: '26%' }}></div>
             <div className="fixed inset-0 z-[-1] pointer-events-none" style={{ background: 'radial-gradient(ellipse 70% 60% at 50% 40%, rgba(0,0,0,.25), rgba(0,0,0,.72) 100%)' }}></div>
+            {mist && <ShadowMist />}
             <ArenaWall arena={arena} />
         </>
     );

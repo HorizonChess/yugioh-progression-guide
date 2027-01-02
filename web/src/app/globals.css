@@ -843,6 +843,10 @@ html::-webkit-scrollbar-corner,
 .arena-3d { position: fixed; inset: 0; z-index: -1; width: 100vw; height: 100vh; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s 0.2s; }
 .arena-3d.is-shown { opacity: 1; visibility: visible; transition: opacity 0.2s; }
 @media (max-width: 767px) { .arena-3d { display: none; } }
+/* A shadow match's mist on the campaign's wall (lib/shadow-mist.ts). */
+.shadow-mist { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; }
+.shadow-mist.is-shown { opacity: 1; }
+.shadow-mist__canvas { display: block; width: 100%; height: 100%; }
 @keyframes flicker {
   0% { opacity: 1; } 7% { opacity: 0.82; } 12% { opacity: 0.97; } 31% { opacity: 0.88; } 38% { opacity: 1; }
   54% { opacity: 0.78; } 59% { opacity: 0.95; } 77% { opacity: 0.86; } 84% { opacity: 1; }
