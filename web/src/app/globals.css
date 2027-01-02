@@ -1165,7 +1165,7 @@ html::-webkit-scrollbar-corner,
 
 /* the close-up: the card large, its plate beside it (or a sheet under it on phones) */
 /* sized to the visible height (--app-h), so a phone browser's bottom bar never covers the plate */
-.closeup { touch-action: pan-y; position: fixed; inset: 0 0 auto; height: var(--app-h, 100dvh); z-index: 300; display: flex; align-items: center; justify-content: center; padding: 48px 16px 16px; background: rgba(4, 3, 8, 0.86); cursor: pointer; animation: ps-fade-in 0.25s ease-out both; }
+.closeup { touch-action: pan-y; position: fixed; inset: 0 0 auto; height: var(--app-h, 100dvh); z-index: 300; display: flex; align-items: center; justify-content: center; padding: 48px 16px 16px; background: rgba(4, 3, 8, 0.74); cursor: pointer; animation: ps-fade-in 0.25s ease-out both; }
 .closeup__body { display: flex; align-items: center; gap: 32px; max-height: 100%; }
 .closeup__card { position: relative !important; flex: none; height: min(calc(var(--app-h, 100dvh) * 0.72), 560px); aspect-ratio: 813 / 1185; cursor: default; animation: closeup-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
 .closeup__face { transform: none; }
@@ -1202,13 +1202,15 @@ html::-webkit-scrollbar-corner,
      bottom bar. */
   .closeup__body { flex-direction: column; justify-content: space-between; gap: 16px; width: 100%; height: 100%; min-height: 0; }
   .closeup__card {
-    flex: 1 1 0; min-height: 120px; width: auto; align-self: center; margin: 0 auto;
-    height: auto; max-height: min(calc(var(--app-h, 100dvh) * 0.52), calc(72vw * 1185 / 813));
+    flex: 1 1 0; min-height: 120px; width: auto; align-self: center; margin: auto; /* (in the middle of the room the sheet leaves) */
+    height: auto; max-height: calc(84vw * 1185 / 813);
   }
+  /* (on the card's corner, and never past the screen's edge) */
+  .closeup .closeup__mark { left: max(-50px, calc(50% - 50vw + 6px)); top: -14px; }
   .closeup__side { width: 100%; flex: none; }
   .closeup__nav { top: 40%; height: 60px; margin-top: -30px; }
-  .closeup__nav--prev { left: 6px; }
-  .closeup__nav--next { right: 6px; }
+  .closeup__nav--prev { left: -7px; }
+  .closeup__nav--next { right: -7px; }
   /* a pick: the card keeps its size; the plate and the button under it share the sheet the plate
      alone had, so the button is always on screen and close under the text */
   .closeup__side:has(.closeup__action) { display: flex; flex-direction: column; background: #0d0a07; box-shadow: 0 -2px 0 #6e5320; border-radius: 14px 14px 0 0; }
