@@ -114,13 +114,12 @@ k:SetOperation(function() for i=1,40 do for p=0,1 do local a,b=Duel.TossCoin(p,2
         expect(pips[0]! / n[0]!).toBeLessThan(3.4);
     });
 
-    it('duels of gamblers come out the same when rebuilt', () => {
+    // A test for each duel: all four in one ran past the time limit on a slow machine.
+    it.each([1, 2, 3, 4])('a duel of gamblers comes out the same when rebuilt (seed %i)', (seed) => {
         const gamble = [71625222, 71625222, 71625222, 74137509, 74137509, 74137509, 126218, 126218, 126218, 37313786, 37313786, 37313786];
         const main = [...gamble, ...deckOf('joey').main.filter((c) => !gamble.includes(c)).slice(0, 28)];
-        for (let seed = 1; seed <= 4; seed++) {
-            const s = { ...setup(seed, 'luck', ['joey', 'joey']), decks: [{ main, extra: [] }, { main, extra: [] }] as DuelSetup['decks'] }, one = play(s);
-            expect(words(play(s, one.duel.answers).said)).toBe(words(one.said));
-        }
+        const s = { ...setup(seed, 'luck', ['joey', 'joey']), decks: [{ main, extra: [] }, { main, extra: [] }] as DuelSetup['decks'] }, one = play(s);
+        expect(words(play(s, one.duel.answers).said)).toBe(words(one.said));
     });
 
     it("Pegasus's guesses leave the player's hand and Set cards as they are; anyone else's don't", () => {
