@@ -78,8 +78,8 @@ while (Date.now() - began < (film ? 300000 : 150000)) {
     if (text !== last) {
         await page.waitForTimeout(450);
         const covers = await page.evaluate(() => {
-            const a = document.querySelector(".coach__tablet")?.getBoundingClientRect(), ring = document.querySelector(".coach-ring"), b = ring?.getBoundingClientRect();
-            return !!a && !!b && ring.style.opacity === "1" && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+            const a = document.querySelector(".coach__tablet")?.getBoundingClientRect(), b = document.querySelector("[data-coach]")?.getBoundingClientRect();
+            return !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
         });
         console.log(`${((Date.now() - began) / 1000).toFixed(0)}s ${covers ? "COVERED " : ""}${text}${process.env.MEMORY ? ` [${await memory()}]` : ""}`);
         if (covers) errors.push(`he covers what he points at: ${text}`);
@@ -93,10 +93,9 @@ while (Date.now() - began < (film ? 300000 : 150000)) {
         await page.locator(".coach-veil").click({ timeout: 1000 }).catch(() => {});
         continue;
     }
-    // What the ring is on, or a zone that glows.
+    // What glows for him, or a zone that glows.
     const at = await page.evaluate(() => {
-        const ring = document.querySelector(".coach-ring");
-        const r = ring?.style.opacity === "1" ? ring.getBoundingClientRect() : document.querySelector(".df-zone.is-offered")?.getBoundingClientRect();
+        const r = (document.querySelector("[data-coach]") ?? document.querySelector(".df-zone.is-offered"))?.getBoundingClientRect();
         return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null;
     });
     if (at) await page.mouse.click(...at);

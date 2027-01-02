@@ -2,13 +2,21 @@
 
 /* ---------- the duel ---------- */
 .coach-veil { position: fixed; inset: 0; z-index: 130; border: 0; background: transparent; cursor: pointer; }
-.coach-ring {
-  position: fixed; z-index: 131; border-radius: 9px; pointer-events: none; opacity: 0; transition: opacity 0.2s;
-  box-shadow: 0 0 0 2.5px #ffd76a, 0 0 18px 4px rgba(255, 215, 106, 0.6); animation: coach-ring 1.4s ease-in-out infinite;
+/* What he points at glows in its own shape; what's to be tapped pulses, and a card in hand rises a little. */
+[data-coach] { filter: drop-shadow(0 0 3px #fff0bd) drop-shadow(0 0 9px #ffc83d) drop-shadow(0 0 20px rgba(255, 190, 50, 0.75)); }
+[data-coach="tap"] { animation: coach-glow 1.3s ease-in-out infinite alternate; }
+@keyframes coach-glow {
+  from { filter: drop-shadow(0 0 3px #fff0bd) drop-shadow(0 0 8px #ffc83d) drop-shadow(0 0 16px rgba(255, 190, 50, 0.6)) brightness(1.04); }
+  to { filter: drop-shadow(0 0 4px #fff6d6) drop-shadow(0 0 12px #ffc83d) drop-shadow(0 0 24px rgba(255, 190, 50, 0.85)) brightness(1.18); }
 }
-/* while he explains, the rest of the board steps back */
-.coach-ring--look { animation: none; box-shadow: 0 0 0 2.5px #ffd76a, 0 0 18px 4px rgba(255, 215, 106, 0.6), 0 0 0 200vmax rgba(5, 3, 8, 0.5); }
-@keyframes coach-ring { 50% { box-shadow: 0 0 0 3px #fff0bd, 0 0 28px 9px rgba(255, 215, 106, 0.85); } }
+.df-hand__card[data-coach="tap"] { translate: 0 -12px; z-index: 30 !important; }
+.df-hand__card { transition: translate 0.2s ease; }
+.df-card[data-coach] { z-index: 4; }
+/* Its own glow gives way to this one. */
+.df-hand__card[data-coach].is-glow { animation: coach-glow 1.3s ease-in-out infinite alternate; }
+.df-card[data-coach].is-glow .df-card__turn { animation: none; }
+.df-arena :is(.df-phase, .df-pop__btn, .df-opt)[data-coach="tap"] { border-color: #ffe9a6; background: linear-gradient(#ffe08a, #d59a22); color: #1d1408; }
+.df-arena :is(.df-pop__btn, .df-opt)[data-coach="tap"] small { color: #3a290c; }
 .coach { position: fixed; z-index: 132; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: flex-end; width: min(620px, 100vw - 16px); pointer-events: none; }
 .coach--high { bottom: auto; top: max(14px, env(safe-area-inset-top)); }
 .coach__yugi { flex: none; width: 92px; height: 112px; margin-right: -10px; overflow: hidden; z-index: 1; }
@@ -26,7 +34,7 @@
   .coach__yugi { width: 66px; height: 82px; margin-right: -6px; }
   .coach__tablet { padding: 11px 14px; font-size: 14.5px; }
 }
-@media (prefers-reduced-motion: reduce) { .coach-ring, .coach__tablet p { animation: none; } }
+@media (prefers-reduced-motion: reduce) { [data-coach="tap"], .df-hand__card[data-coach].is-glow, .coach__tablet p { animation: none; } }
 
 /* ---------- the lesson on decks ---------- */
 .lesson { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: clamp(8px, 1.6vh, 16px); width: min(960px, 100%); height: var(--app-h, 100dvh); margin: 0 auto; padding: 14px 16px max(14px, env(safe-area-inset-bottom)); }

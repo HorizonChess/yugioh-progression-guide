@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { DuelPrompt, DuelView } from "@ygo/shared";
 import { lesson } from "@ygo/duel/tutorial";
 import { Sfx } from "@/components/packs/stage/fx";
@@ -31,7 +31,7 @@ function find(target: string): Element | null {
 
 /**
  * Yugi at your side in the tutorial's duel. He explains a step a tap at a time (the board waits), then says what to do, which stays
- * up, with a ring on what to tap, until it's done. He speaks from the half of the screen that what he points at isn't in.
+ * up, with what to tap aglow, until it's done. He speaks from the half of the screen that what he points at isn't in.
  */
 export default function TutorialCoach({ prompt, view, won, onDone }: { prompt: DuelPrompt | null; view: DuelView; won: boolean; onDone: () => void }) {
     const at = prompt ? lesson(prompt, view) : null;
@@ -47,25 +47,28 @@ export default function TutorialCoach({ prompt, view, won, onDone }: { prompt: D
     const text = won ? WON : explaining ? say[step.line]!.text : at?.step.do;
     const target = won || !at ? "" : explaining ? say[step.line]!.at ?? "" : tapTarget(at.prompt);
 
-    const ring = useRef<HTMLDivElement>(null);
     const [high, setHigh] = useState(false);
+    // What he points at glows in its own shape. (By an attribute, which React leaves alone, put back whenever the board draws it anew.)
     useEffect(() => {
-        let frame = 0;
+        if (!target) return;
+        let frame = 0, lit: HTMLElement | null = null;
         const follow = () => {
             frame = requestAnimationFrame(follow);
-            const el = target ? find(target) : null, r = el?.getBoundingClientRect(), box = ring.current;
-            if (!box) return;
-            box.style.opacity = r ? "1" : "0";
-            if (!r) return;
-            Object.assign(box.style, { left: `${r.left - 5}px`, top: `${r.top - 5}px`, width: `${r.width + 10}px`, height: `${r.height + 10}px` });
+            const el = find(target) as HTMLElement | null;
+            if (el === lit) return;
+            lit?.removeAttribute("data-coach");
+            el?.setAttribute("data-coach", explaining ? "look" : "tap");
+            lit = el;
         };
         follow();
-        return () => cancelAnimationFrame(frame);
-    }, [target]);
+        return () => {
+            cancelAnimationFrame(frame);
+            lit?.removeAttribute("data-coach");
+        };
+    }, [target, explaining]);
     // Where he speaks from: settled as a line comes up, so he doesn't jump about while you act on it.
     useEffect(() => {
         const r = (target ? find(target) : null)?.getBoundingClientRect();
-         
         setHigh(r ? r.top + r.height / 2 > innerHeight / 2 : at?.prompt.kind === "place" || at?.prompt.kind === "cards");
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once per line
     }, [text]);
@@ -81,7 +84,6 @@ export default function TutorialCoach({ prompt, view, won, onDone }: { prompt: D
         <>
             {/* While he explains, a tap anywhere moves him on. */}
             {waits && <button type="button" className="coach-veil" onClick={next} aria-label="Next" />}
-            <div ref={ring} className={`coach-ring ${explaining ? "coach-ring--look" : ""}`} aria-hidden="true" />
             <div className={`coach ${high ? "coach--high" : ""}`} style={{ "--guide-stone": STONE } as React.CSSProperties}>
                 <span className="coach__yugi"><img src={asset(won ? "/sprites/yugi_happy_guide.webp" : "/sprites/yugi_neutral_guide.webp")} alt="" /></span>
                 <div className={`coach__tablet ${waits ? "" : "coach__tablet--do"}`} role="status">
