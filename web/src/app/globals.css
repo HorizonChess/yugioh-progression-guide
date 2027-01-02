@@ -933,20 +933,7 @@ html::-webkit-scrollbar-corner,
   font: 700 12px/1 var(--font-main); letter-spacing: 0.14em; text-transform: uppercase; color: #e9d9ad; text-decoration: none;
 }
 
-/* A shadow match says so on the campaign: violet and gold, over the stage's buttons; the same violet marks its rival in the bars and on the run's card. */
-.shadow-plate {
-  grid-column: 1 / -1; justify-self: center; display: flex; align-items: center; gap: 8px; margin: 0 0 4px; padding: 7px 14px 6px; border: 1px solid transparent; border-radius: 4px;
-  background: linear-gradient(#2b1640, #120819) padding-box, linear-gradient(160deg, #e6c8ff, #8a4fc4 45%, #46206b 70%, #b98ae0) border-box;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8), 0 0 18px rgba(154, 84, 220, 0.45);
-  font: 700 12px/1.1 var(--font-display); letter-spacing: 0.08em; color: #e3d3f2; white-space: nowrap;
-}
-.shadow-plate b { color: #ffe08a; text-transform: uppercase; letter-spacing: 0.14em; }
-/* (on a big screen it hangs in the room under the captions: in the column it pushed the scoreboard off the screen) */
-footer > .shadow-plate { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: clamp(4px, 1.4vh, 14px); }
-/* (a short one has no such room: beside the scoreboard, or in the column where the page scrolls anyway) */
-@media (max-height: 820px) { footer > .shadow-plate { bottom: 8vh; left: calc(50% + 100px); transform: none; margin: 0; } }
-@media (max-height: 820px) and (max-width: 1099px) { footer > .shadow-plate { position: static; } }
-@media (max-width: 400px) { .shadow-plate { padding-inline: 11px; gap: 6px; font-size: 11px; letter-spacing: 0.04em; } .shadow-plate b { letter-spacing: 0.1em; } }
+/* A shadow match's rival is violet in the bars and on the run's card. */
 .stage-rival--shadow, .run__meta .run__shadow { color: #cfa6f2; }
 
 /* ---------- phone shell: lacquer top bar with a gold meander, and a tab bar ---------- */
